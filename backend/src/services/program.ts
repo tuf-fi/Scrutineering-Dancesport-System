@@ -19,7 +19,7 @@ import { actor, fail, found, type Ctx } from '../core/context.ts'
 import { record } from '../core/audit.ts'
 import * as t from '../db/schema.ts'
 import { newId } from '../ids.ts'
-import { activeEntryRows, advancementOf, currentCompetition, fieldOf, heatsOfRound, planFor, reconcileHeats, roundAdvanced, roundsOfEvent } from './shared.ts'
+import { activeEntryRows, advancementOf, currentCompetition, fieldOf, heatsOfRound, planFor, reconcileHeats, removedByEvent, roundAdvanced, roundsOfEvent } from './shared.ts'
 
 type Slot = typeof t.programSlots.$inferSelect
 
@@ -93,10 +93,12 @@ function loadProgramData(ctx: Ctx, competitionId: string, eventIds: string[]) {
   const heatsByRound = new Map<string, string[][]>()
   const panelByEvent = new Map<string, string[]>()
   const setByKey = new Map<string, string[]>()
+  const removed = removedByEvent(ctx, eventIds)
   if (eventIds.length > 0) {
     const rounds = ctx.db.select().from(t.rounds).where(inArray(t.rounds.eventId, eventIds)).orderBy(asc(t.rounds.position)).all()
     for (const r of rounds) roundsByEvent.set(r.eventId, [...(roundsByEvent.get(r.eventId) ?? []), r])
     for (const e of ctx.db.select().from(t.entries).where(and(inArray(t.entries.eventId, eventIds), eq(t.entries.scratched, false))).all()) {
+      if (removed.get(e.eventId)?.has(e.competitorId)) continue
       entriesByEvent.set(e.eventId, [...(entriesByEvent.get(e.eventId) ?? []), e.competitorId])
     }
     const roundIds = rounds.map((r) => r.id)
@@ -144,7 +146,8 @@ function loadProgramData(ctx: Ctx, competitionId: string, eventIds: string[]) {
 
   // The same rule as fieldOf, from what was read above
   const heatSizes = (round: typeof t.rounds.$inferSelect): number[] => {
-    const saved = heatsByRound.get(round.id) ?? []
+    const gone = removed.get(round.eventId)
+    const saved = (heatsByRound.get(round.id) ?? []).map((ids) => ids.filter((id) => !gone?.has(id)))
     if (saved.length === 0) return []
     const previous = roundsOf(round.eventId).find((r) => r.position === round.position - 1)
     const entered = entriesByEvent.get(round.eventId) ?? []
@@ -283,13 +286,15 @@ export const program = {
   getEntriesByBackNumber(ctx: Ctx, competitionId: string, backNumber: number): string[] {
     competitionRow(ctx, competitionId)
     if (!Number.isInteger(backNumber)) return []
+    const removed = removedByEvent(ctx)
     return ctx.db
-      .select({ eventId: t.events.id })
+      .select({ eventId: t.events.id, competitorId: t.entries.competitorId })
       .from(t.entries)
       .innerJoin(t.events, eq(t.events.id, t.entries.eventId))
       .innerJoin(t.competitors, eq(t.competitors.id, t.entries.competitorId))
       .where(and(eq(t.events.competitionId, competitionId), eq(t.competitors.backNumber, backNumber), eq(t.entries.scratched, false)))
       .all()
+      .filter((r) => !removed.get(r.eventId)?.has(r.competitorId))
       .map((r) => r.eventId)
   },
 

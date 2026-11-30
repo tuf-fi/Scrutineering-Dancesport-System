@@ -42,6 +42,8 @@ import {
   isStaff,
   heatsOfRound,
   panelAdjudicatorIds,
+  removedByEvent,
+  removedFrom,
   roundAdjudicatorIds,
   roundAdvanced,
   roundsOfEvent,
@@ -126,15 +128,23 @@ function recallTable(ctx: Ctx, roundId: string): RecallTable {
       }
     })
 
+  // Staff keep the whole table, with the couple labelled; everyone else gets it without them
+  const removed = removedFrom(ctx, round.eventId)
+  const staff = isStaff(ctx)
+  const shown = staff
+    ? rows.map((r) => (removed.has(r.competitorId) ? { ...r, didNotDance: true } : r))
+    : rows.filter((r) => !removed.has(r.competitorId)).map((r, i) => ({ ...r, rank: i + 1 }))
+  const hiddenRecalled = staff ? 0 : rows.filter((r) => removed.has(r.competitorId) && r.outcome === 'recalled').length
+
   const tie = result.tie
   return {
     roundId,
     recallNumber: recall,
     adjudicatorCount: panel.length,
     submittedCount: panel.filter((id) => submitted.has(id)).length,
-    rows,
+    rows: shown,
     recalled: settled
-      ? through.size
+      ? through.size - hiddenRecalled
       : !tie
         ? rows.filter((r) => r.outcome === 'recalled').length
         : decision
@@ -142,6 +152,15 @@ function recallTable(ctx: Ctx, roundId: string): RecallTable {
           : recall,
     tie: tie && !settled ? { xCount: tie.xCount, count: tie.competitorIds.length, decision } : null,
   }
+}
+
+// Only couples cut before the final can be removed, so a final's table is never affected
+function withoutRemoved(ctx: Ctx, eventId: string, rows: SkatingRow[]): SkatingRow[] {
+  const removed = removedFrom(ctx, eventId)
+  if (removed.size === 0) return rows
+  if (isStaff(ctx)) return rows.map((r) => (removed.has(r.competitorId) ? { ...r, didNotDance: true } : r))
+  const gone = rows.filter((r) => removed.has(r.competitorId))
+  return rows.filter((r) => !removed.has(r.competitorId)).map((r) => ({ ...r, place: r.place - gone.filter((g) => g.place < r.place).length }))
 }
 
 function skatingTable(ctx: Ctx, roundId: string): SkatingTable {
@@ -196,7 +215,7 @@ function skatingTable(ctx: Ctx, roundId: string): SkatingTable {
       decidedBy: null,
     }))
     rows.sort((a, b) => b.total - a.total || byBackNumber(a, b))
-    return { roundId, kind: 'x', complete, adjudicators: adjudicatorList, places: 0, rows }
+    return { roundId, kind: 'x', complete, adjudicators: adjudicatorList, places: 0, rows: withoutRemoved(ctx, round.eventId, rows) }
   }
 
   const placings = roundMarks.filter((m) => m.kind === 'placing')
@@ -406,6 +425,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
   const rounds = all.filter((r) => r.status === RoundStatus.Published)
 
   const letters = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, a]))
+  const removed = removedFrom(ctx, eventId)
   const roundInputs = rounds.map((round) => {
     const marks = marksOf(ctx, round.id)
     const markedBy = new Set(marks.map((m) => m.adjudicatorId))
@@ -416,8 +436,8 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
         .filter((id) => markedBy.has(id))
         .map((id) => ({ id, letter: letters.get(id)?.letter ?? '?' }))
         .sort((a, b) => a.letter.localeCompare(b.letter)),
-      field: round.recallNumber === null ? [...new Set(marks.map((m) => m.competitorId))] : fieldOf(ctx, round),
-      marks: marks.map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance, kind: m.kind, placing: m.kind === 'placing' ? m.placing : null })),
+      field: (round.recallNumber === null ? [...new Set(marks.map((m) => m.competitorId))] : fieldOf(ctx, round)).filter((id) => !removed.has(id)),
+      marks: marks.filter((m) => !removed.has(m.competitorId)).map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance, kind: m.kind, placing: m.kind === 'placing' ? m.placing : null })),
     }
   })
 
@@ -513,11 +533,13 @@ function assertFinalTieSettled(ctx: Ctx, round: typeof t.rounds.$inferSelect) {
   }
 }
 
-// Works out the final places and the places of everyone cut before it, and stores them
-export function writeResults(ctx: Ctx, round: typeof t.rounds.$inferSelect, event: typeof t.events.$inferSelect, approvedBy: string) {
+// The final places and the places of everyone cut before it. A couple in excluded is placed as if never in the event;
+// no mark is changed, so who was recalled stays as it was
+export function computePlaces(ctx: Ctx, round: typeof t.rounds.$inferSelect, excluded: Set<string> = new Set()) {
   const final = finalOf(ctx, round)
 
-  const sequence = roundsOfEvent(ctx, event.id)
+  const sequence = roundsOfEvent(ctx, round.eventId)
+  const kept = (ids: string[]) => ids.filter((id) => !excluded.has(id))
   const outcomes: RoundOutcome[] = sequence
     .filter((r) => r.recallNumber !== null)
     .map((r) => {
@@ -526,46 +548,24 @@ export function writeResults(ctx: Ctx, round: typeof t.rounds.$inferSelect, even
       for (const m of marksOf(ctx, r.id)) xCounts[m.competitorId] = (xCounts[m.competitorId] ?? 0) + 1
       return {
         roundType: r.type,
-        competitorIds: fieldOf(ctx, r),
-        recalledIds: next ? fieldOf(ctx, next) : [],
+        competitorIds: kept(fieldOf(ctx, r)),
+        recalledIds: next ? kept(fieldOf(ctx, next)) : [],
         xCounts,
       }
     })
-  const eliminated = placeEliminated(outcomes)
+  return [
+    ...placesWithDecision(final, finalDecisionOf(ctx, round.id)).map((r) => ({ ...r, stage: 'final' as const })),
+    ...placeEliminated(outcomes).map((e) => ({ competitorId: e.competitorId, place: e.announcedPlace, placeFrom: e.from, placeTo: e.to, stage: e.roundType })),
+  ]
+}
 
+// Works out the places and stores them
+export function writeResults(ctx: Ctx, round: typeof t.rounds.$inferSelect, event: typeof t.events.$inferSelect, approvedBy: string) {
+  const places = computePlaces(ctx, round)
   const at = now()
   ctx.db.delete(t.results).where(eq(t.results.eventId, event.id)).run()
-  for (const r of placesWithDecision(final, finalDecisionOf(ctx, round.id))) {
-    ctx.db
-      .insert(t.results)
-      .values({
-        id: newId(),
-        eventId: event.id,
-        competitorId: r.competitorId,
-        place: r.place,
-        placeFrom: r.placeFrom,
-        placeTo: r.placeTo,
-        stage: 'final',
-        approvedBy,
-        approvedAt: at,
-      })
-      .run()
-  }
-  for (const e of eliminated) {
-    ctx.db
-      .insert(t.results)
-      .values({
-        id: newId(),
-        eventId: event.id,
-        competitorId: e.competitorId,
-        place: e.announcedPlace,
-        placeFrom: e.from,
-        placeTo: e.to,
-        stage: e.roundType,
-        approvedBy,
-        approvedAt: at,
-      })
-      .run()
+  for (const r of places) {
+    ctx.db.insert(t.results).values({ id: newId(), eventId: event.id, ...r, approvedBy, approvedAt: at }).run()
   }
   recomputeEventPoints(ctx, event.id)
 }
@@ -624,11 +624,13 @@ function announcements(ctx: Ctx): Announcement[] {
       (eventById.get(a.eventId)?.number ?? 0) - (eventById.get(b.eventId)?.number ?? 0) ||
       a.position - b.position,
   )
+  const removed = removedByEvent(ctx, events.map((e) => e.id))
   for (const round of inShowOrder) {
     const row = eventById.get(round.eventId)
     if (!row) continue
     const kept = currentHeatGroups(ctx, round)
-    const groups = kept.length > 0 ? kept : groupsFor(ctx, round, fieldOf(ctx, round))
+    const gone = removed.get(round.eventId)
+    const groups = (kept.length > 0 ? kept : groupsFor(ctx, round, fieldOf(ctx, round))).map((ids) => ids.filter((id) => !gone?.has(id)))
     const saved = heatsOfRound(ctx, round.id).length > 0
     groups.forEach((ids, i) => {
       if (ids.length === 0) return
@@ -653,7 +655,7 @@ function announcements(ctx: Ctx): Announcement[] {
     const roundOut = toRound(round)
     if (round.recallNumber !== null) {
       const next = roundsOfEvent(ctx, round.eventId).find((r) => r.position === round.position + 1)
-      const through = next ? heatsOfRound(ctx, next.id).flatMap((h) => h.competitorIds) : []
+      const through = next ? heatsOfRound(ctx, next.id).flatMap((h) => h.competitorIds).filter((id) => !removed.get(round.eventId)?.has(id)) : []
       day.push({ at: order(event.number, round.position), items: [{ ...base(event, roundOut), id: `recall:${round.id}`, kind: 'recall', numbers: numbersOf(through), entries: entriesOf(next?.type ?? round.type, through) }] })
       continue
     }

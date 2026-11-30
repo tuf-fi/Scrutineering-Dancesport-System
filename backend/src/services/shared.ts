@@ -337,6 +337,20 @@ export const activeEntryRows = (ctx: Ctx, eventId: string) =>
     .where(and(eq(t.entries.eventId, eventId), eq(t.entries.scratched, false)))
     .all()
 
+// Couples a confirmed incident has taken out of an event's public pages, by event
+export function removedByEvent(ctx: Ctx, eventIds?: string[]): Map<string, Set<string>> {
+  const rows = ctx.db
+    .select({ eventId: t.incidents.eventId, competitorId: t.incidents.competitorId })
+    .from(t.incidents)
+    .where(and(inArray(t.incidents.status, ['applied', 'undo_pending']), eventIds ? inArray(t.incidents.eventId, eventIds) : undefined))
+    .all()
+  const map = new Map<string, Set<string>>()
+  for (const r of rows) map.set(r.eventId, (map.get(r.eventId) ?? new Set<string>()).add(r.competitorId))
+  return map
+}
+
+export const removedFrom = (ctx: Ctx, eventId: string): Set<string> => removedByEvent(ctx, [eventId]).get(eventId) ?? new Set<string>()
+
 export const toRedance = (r: typeof t.redances.$inferSelect): Redance => ({
   id: r.id,
   roundId: r.roundId,

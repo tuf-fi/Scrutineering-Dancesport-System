@@ -17,14 +17,15 @@ export function HeatListPage() {
     <PrintState ctx={ctx} failed={assignments.isError || people.isError} onRetry={() => void Promise.all([assignments.refetch(), people.refetch()])}>
       {({ event, competition, round, adjudicators }) => {
         const byId = new Map((people.data ?? []).map((c) => [c.id, c]))
-        const heats = [...new Set((assignments.data ?? []).map((a) => a.heat))].sort((a, b) => a - b)
+        const dancing = (assignments.data ?? []).filter((a) => !a.didNotDance)
+        const heats = [...new Set(dancing.map((a) => a.heat))].sort((a, b) => a - b)
         return (
           <PrintSheet
             title={`Heat list: ${round ? ROUND_TYPE_LABEL[round.type] : ''}`}
             event={event}
             competition={competition}
             adjudicators={adjudicators}
-            footer={`${assignments.data?.length ?? 0} ${event.isSolo ? 'Solos' : 'Couples'} in ${heats.length} heat${heats.length === 1 ? '' : 's'}.`}
+            footer={`${dancing.length} ${event.isSolo ? 'Solos' : 'Couples'} in ${heats.length} heat${heats.length === 1 ? '' : 's'}.`}
           >
             <div className="flex flex-col gap-5">
               {heats.map((heat) => (
@@ -39,7 +40,7 @@ export function HeatListPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(assignments.data ?? [])
+                      {dancing
                         .filter((a) => a.heat === heat)
                         .map((a) => byId.get(a.competitorId))
                         .sort((a, b) => (a?.backNumber ?? 0) - (b?.backNumber ?? 0))

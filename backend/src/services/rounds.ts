@@ -33,6 +33,8 @@ import {
   roundAdjudicatorIds,
   floorRounds,
   planFor,
+  removedByEvent,
+  removedFrom,
   roundAdvanced,
   roundsOfEvent,
   saveHeats,
@@ -108,8 +110,9 @@ export const rounds = {
         .filter((s) => s.eventId && s.roundType)
         .map((s) => [`${s.eventId}:${s.roundType}`, s.sequence] as const),
     )
+    const removed = removedByEvent(ctx, events.map((e) => e.id))
     const rows = events.flatMap((event) => {
-      const entryCount = activeEntryRows(ctx, event.id).length
+      const entryCount = activeEntryRows(ctx, event.id).filter((e) => !removed.get(event.id)?.has(e.competitorId)).length
       return roundsOfEvent(ctx, event.id).map<RoundRow>((round) => ({
         roundId: round.id,
         eventId: event.id,
@@ -134,12 +137,13 @@ export const rounds = {
   // Every round's heats as back numbers, for the public live board
   getRoundHeats(ctx: Ctx, competitionId: string): RoundHeats[] {
     const events = ctx.db.select().from(t.events).where(eq(t.events.competitionId, competitionId)).all()
+    const removed = removedByEvent(ctx, events.map((e) => e.id))
     return events.flatMap((event) =>
       roundsOfEvent(ctx, event.id).map((round) => {
         const kept = currentHeatGroups(ctx, round)
         const groups = kept.length > 0 ? kept : groupsFor(ctx, round, fieldOf(ctx, round))
         const numbers = backNumbers(ctx, groups.flat())
-        const heats = groups.map((ids) => ids.flatMap((id) => numbers.get(id) ?? []).sort((a, b) => a - b))
+        const heats = groups.map((ids) => ids.filter((id) => !removed.get(event.id)?.has(id)).flatMap((id) => numbers.get(id) ?? []).sort((a, b) => a - b))
         return { eventId: event.id, roundType: round.type as RoundType, heats }
       }),
     )
@@ -149,7 +153,8 @@ export const rounds = {
     const round = getRoundRow(ctx, roundId)
     const kept = currentHeatGroups(ctx, round)
     const groups = kept.length > 0 ? kept : groupsFor(ctx, round, fieldOf(ctx, round))
-    return groups.flatMap((ids, i) => ids.map((competitorId) => ({ competitorId, heat: i + 1 })))
+    const removed = removedFrom(ctx, round.eventId)
+    return groups.flatMap((ids, i) => ids.map((competitorId) => ({ competitorId, heat: i + 1, ...(removed.has(competitorId) ? { didNotDance: true } : {}) })))
   },
 
   saveHeats(ctx: Ctx, roundId: string, assignments: HeatAssignment[]): void {

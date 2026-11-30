@@ -22,6 +22,7 @@ export function BlankSheetsPage() {
       {({ event, competition, round, adjudicators }) => {
         const byId = new Map((people.data ?? []).map((c) => [c.id, c]))
         const numbers = (assignments.data ?? [])
+          .filter((a) => !a.didNotDance)
           .map((a) => byId.get(a.competitorId)?.backNumber)
           .filter((n): n is number => typeof n === 'number')
           .sort((a, b) => a - b)

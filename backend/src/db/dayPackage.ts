@@ -55,6 +55,7 @@ const REPLACED: Array<{ table: string; where: string }> = [
   { table: 'final_tie_decisions', where: `round_id IN (${ROUNDS})` },
   { table: 'results', where: `event_id IN (${EVENTS})` },
   { table: 'ranking_points', where: 'competition_id = ?' },
+  { table: 'incidents', where: `event_id IN (${EVENTS})` },
 ]
 
 // Put back only if the online server does not have the row already

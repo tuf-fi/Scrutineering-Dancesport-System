@@ -911,6 +911,7 @@ export interface RoundRow {
 export interface HeatAssignment {
   competitorId: Id
   heat: number
+  didNotDance?: boolean
 }
 
 export interface RecallRow {
@@ -921,6 +922,8 @@ export interface RecallRow {
   rank: number
   // tied: on the cutoff with the same X count as someone outside it, and not decided yet
   outcome: 'recalled' | 'tied' | 'out'
+  // Staff only: removed from everything public by a confirmed incident
+  didNotDance?: boolean
 }
 
 export interface TieDecision {
@@ -980,6 +983,7 @@ export interface SkatingRow {
   // More than one dance: each dance's marks by adjudicator, its place, and in a final the Skating System working (counts per column, the ticked column)
   byDance: Array<{ dance: Dance; marks: Record<Id, number | null>; place: number | null; majority: number[]; placedColumn: number | null }>
   decidedBy: 'total' | 'rule10' | 'rule11' | 'shared' | null
+  didNotDance?: boolean
 }
 
 export interface SkatingTable {

@@ -53,6 +53,7 @@ describe('staff sidebar', () => {
       'Program',
       'Event list',
       'Results',
+      'Incidents',
       'Points table',
       'Payments',
       'Fees and payment details',
@@ -155,8 +156,8 @@ describe('staff sidebar', () => {
 
   it.each([
     [Role.Secretariat, '/secretariat', ['Events', 'Teams', 'Coaches', 'Athletes', 'Entry requests', 'Account links', 'Profile changes', 'Late entries', 'Schedule', 'Heats', 'Program', 'Panels', 'Security']],
-    [Role.Scrutineer, '/scrutineer', ['Rounds', 'Heats', 'Schedule', 'Program', 'Panels', 'Advancement', 'Live board', 'Paper marks', 'Recall', 'Results', 'Certificates', 'Security']],
-    [Role.Chairperson, '/scrutineer/live', ['Schedule', 'Program', 'Live board', 'Paper marks', 'Recall', 'Results', 'Security', 'Athletes']],
+    [Role.Scrutineer, '/scrutineer', ['Rounds', 'Heats', 'Schedule', 'Program', 'Panels', 'Advancement', 'Live board', 'Paper marks', 'Recall', 'Results', 'Incidents', 'Certificates', 'Security']],
+    [Role.Chairperson, '/scrutineer/live', ['Schedule', 'Program', 'Live board', 'Paper marks', 'Recall', 'Results', 'Incidents', 'Security', 'Athletes']],
   ])('gives the %s their own sections with icons', async (role, path, labels) => {
     renderApp(path, role)
     const links = (await sidebar()).getAllByRole('link').filter((l) => !['/account', '/notifications'].includes(l.getAttribute('href') ?? ''))

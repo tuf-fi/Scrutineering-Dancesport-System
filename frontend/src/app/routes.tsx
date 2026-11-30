@@ -38,6 +38,7 @@ import { CompetitorPage } from '../features/public/CompetitorPage.tsx'
 import { AthleteDirectoryPage } from '../features/public/AthleteDirectoryPage.tsx'
 import { RankingsPage } from '../features/public/RankingsPage.tsx'
 import { HeatsPage } from '../features/scrutineer/HeatsPage.tsx'
+import { IncidentsPage } from '../features/scrutineer/IncidentsPage.tsx'
 import { PaperMarksPage } from '../features/scrutineer/PaperMarksPage.tsx'
 import { LivePage } from '../features/scrutineer/LivePage.tsx'
 import { RecallPage } from '../features/scrutineer/RecallPage.tsx'
@@ -202,6 +203,7 @@ export const routes: RouteObject[] = [
               { path: 'past-competition', element: <PastImportPage /> },
               { path: 'site', element: <SitePage /> },
               { path: 'results', element: <ResultsPage /> },
+              { path: 'incidents', element: <IncidentsPage /> },
               { path: 'event-list', element: <EventListPage /> },
               { path: 'certificates', element: <CertificateLayoutPage /> },
               { path: 'security', element: <SecurityPage /> },
@@ -263,6 +265,7 @@ export const routes: RouteObject[] = [
               { path: 'live', element: <LivePage /> },
               { path: 'recall', element: <RecallPage /> },
               { path: 'results', element: <ResultsPage /> },
+              { path: 'incidents', element: <IncidentsPage /> },
               { path: 'security', element: <SecurityPage /> },
             ],
           },

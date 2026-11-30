@@ -1,5 +1,6 @@
 export * from './enums.ts'
 export type * from './types.ts'
+export * from './incidents.ts'
 export * from './csv.ts'
 export * from './api.ts'
 export * from './ageGroup.ts'

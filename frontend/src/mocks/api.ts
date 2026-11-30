@@ -1,5 +1,9 @@
 import { ApiError } from '../api/http.ts'
 import {
+  type Incident,
+  type IncidentReason,
+  type IncidentStep,
+  type RemovalPreview,
   DEFAULT_MEMBERSHIP_FEES,
   checkFee,
   feeOf,
@@ -2773,4 +2777,90 @@ export const deleteCompetitionFee = (actorId: string, id: string) =>
     for (const event of events) if (event.feeId === id) event.feeId = null
     record(actorId, 'Deleted fee', fee.name)
     return { id }
+  })
+
+// ---- Couples who did not dance ----
+// A simple stand-in: everyone below the removed couple moves up one. The server works the places out again from the rounds.
+
+const incidentList: Incident[] = []
+
+function removalPreview(eventId: string, competitorId: string): RemovalPreview {
+  const own = results.filter((r) => r.eventId === eventId)
+  const gone = own.find((r) => r.competitorId === competitorId)
+  if (!gone) throw new Error('This couple has no published place in the event.')
+  if (gone.stage === 'final') throw new Error('A finalist cannot be removed: the final would have to be worked out again.')
+  const from = (r: (typeof own)[number]) => r.placeFrom ?? r.place
+  const to = (r: (typeof own)[number]) => r.placeTo ?? r.place
+  const changes = own
+    .filter((r) => r === gone || to(r) >= from(gone))
+    .map((r) => {
+      const person = competitors.find((c) => c.id === r.competitorId)
+      const after = r === gone ? null : { from: from(r) > from(gone) ? from(r) - 1 : from(r), to: to(r) - 1 }
+      return { competitorId: r.competitorId, backNumber: person?.backNumber ?? null, names: person?.names ?? [], before: { from: from(r), to: to(r) }, after, pointsBefore: 0, pointsAfter: 0 }
+    })
+    .filter((c) => c.after === null || c.after.from !== c.before.from || c.after.to !== c.before.to)
+    .sort((a, b) => a.before.from - b.before.from)
+  return { marks: [], changes }
+}
+
+const incidentStep = (action: IncidentStep['action'], note: string | null = null): IncidentStep => ({ action, by: 'Sample official', at: new Date().toISOString(), note })
+
+const incidentOf = (id: string) => found(incidentList.find((i) => i.id === id), 'Incident')
+
+export const getIncidents = () => reply(incidentList)
+export const getRemovalPreview = (eventId: string, competitorId: string) => settle<RemovalPreview>(() => removalPreview(eventId, competitorId))
+
+export const requestRemoval = (actorId: string, eventId: string, competitorId: string, reason: IncidentReason, note: string) =>
+  settle<void>(() => {
+    const { changes, marks } = removalPreview(eventId, competitorId)
+    const event = found(events.find((e) => e.id === eventId), 'Event')
+    const person = found(competitors.find((c) => c.id === competitorId), 'Competitor')
+    incidentList.unshift({
+      id: `incident-${incidentList.length + 1}`,
+      competitionId: event.competitionId,
+      competitionName: competitions.find((c) => c.id === event.competitionId)?.name ?? '',
+      eventId,
+      eventNumber: event.number,
+      dances: event.dances,
+      ageGroup: event.ageGroup,
+      class: event.class,
+      competitorId,
+      backNumber: person.backNumber ?? null,
+      names: person.names,
+      reason,
+      note: note.trim(),
+      status: 'pending',
+      requestedAt: new Date().toISOString(),
+      marks,
+      changes,
+      blocked: null,
+      history: [incidentStep('requested', note.trim())],
+    })
+    record(actorId, 'Requested did-not-dance removal', person.names.join(' & '))
+  })
+
+export const confirmIncident = (actorId: string, id: string) =>
+  settle<void>(() => {
+    const incident = incidentOf(id)
+    const undo = incident.status === 'undo_pending'
+    incident.status = undo ? 'undone' : 'applied'
+    incident.history.push(incidentStep(undo ? 'undo_confirmed' : 'confirmed'))
+    record(actorId, undo ? 'Confirmed removal undo' : 'Confirmed did-not-dance removal', incident.names.join(' & '))
+  })
+
+export const cancelIncident = (actorId: string, id: string) =>
+  settle<void>(() => {
+    const incident = incidentOf(id)
+    const undo = incident.status === 'undo_pending'
+    incident.status = undo ? 'applied' : 'cancelled'
+    incident.history.push(incidentStep(undo ? 'undo_cancelled' : 'cancelled'))
+    record(actorId, 'Cancelled removal request', incident.names.join(' & '))
+  })
+
+export const requestRemovalUndo = (actorId: string, id: string, note: string) =>
+  settle<void>(() => {
+    const incident = incidentOf(id)
+    incident.status = 'undo_pending'
+    incident.history.push(incidentStep('undo_requested', note.trim()))
+    record(actorId, 'Requested removal undo', incident.names.join(' & '))
   })

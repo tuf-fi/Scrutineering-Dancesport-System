@@ -202,6 +202,12 @@ export const API_FUNCTIONS = [
   'getMemberChanges',
   'approveMemberChange',
   'rejectMemberChange',
+  'getIncidents',
+  'getRemovalPreview',
+  'requestRemoval',
+  'confirmIncident',
+  'cancelIncident',
+  'requestRemovalUndo',
 ] as const
 
 export type ApiFunction = (typeof API_FUNCTIONS)[number]

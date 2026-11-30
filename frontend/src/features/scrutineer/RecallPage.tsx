@@ -251,11 +251,8 @@ export function RecallPage() {
               {
                 key: 'outcome',
                 header: 'Outcome',
-                cell: (r) => (
-                  <Badge tone={OUTCOME[r.outcome].tone}>
-                    {OUTCOME[r.outcome].label}
-                  </Badge>
-                ),
+                cell: (r) =>
+                  r.didNotDance ? <Badge>Did not dance</Badge> : <Badge tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Badge>,
               },
             ]}
           />

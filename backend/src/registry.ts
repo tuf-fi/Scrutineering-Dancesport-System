@@ -6,6 +6,7 @@ import { site } from './services/site.ts'
 import { deleteImpact } from './services/cascade.ts'
 import { offlineDay } from './services/offlineDay.ts'
 import { redance } from './services/redance.ts'
+import { incidents } from './services/incidents.ts'
 import { advancement } from './services/advancement.ts'
 import { roundSets } from './services/roundSets.ts'
 import { signatures } from './services/signatures.ts'
@@ -77,6 +78,7 @@ const handlers: Record<string, Handler> = {
   ...offlineDay,
   ...signatures,
   ...redance,
+  ...incidents,
   ...roundSets,
   ...advancement,
   ...rounds,
@@ -271,6 +273,14 @@ const access: Record<string, Access> = {
   revealResults: [Role.Scrutineer, Role.Chairperson, Role.Compere],
   confirmTieDecision: [Role.Chairperson],
   confirmFinalTie: [Role.Chairperson],
+
+  // Couples who did not dance. Always two people: only the scrutineer asks, only the chairperson confirms
+  getIncidents: [Role.Admin, Role.Scrutineer, Role.Chairperson],
+  getRemovalPreview: SCRUTINEER,
+  requestRemoval: [Role.Scrutineer],
+  requestRemovalUndo: [Role.Scrutineer],
+  confirmIncident: [Role.Chairperson],
+  cancelIncident: SCRUTINEER,
 
   // Adjudicators, each only for themselves
   getAdjudicatorState: [Role.Adjudicator],

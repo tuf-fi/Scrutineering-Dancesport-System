@@ -1,5 +1,5 @@
 import { Dance, Discipline, PayMethod, PaymentStatus, ProgramKind, Role, RoundStatus, RoundType } from '@bis/shared'
-import type { AthleteNotification, CompetitorDetails, KindField, MembershipEvent, MemberChangeRequest, MembershipRequest, ProfileChangeRequest } from '@bis/shared'
+import type { IncidentMark, IncidentStep, PlaceChange, AthleteNotification, CompetitorDetails, KindField, MembershipEvent, MemberChangeRequest, MembershipRequest, ProfileChangeRequest } from '@bis/shared'
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 // Drizzle wants a non-empty tuple of the allowed strings
@@ -523,6 +523,29 @@ export const rankingPoints = sqliteTable(
     uniqueIndex('ranking_points_once_per_event').on(t.eventId, t.competitorId),
     index('ranking_points_category').on(t.ageGroup, t.class, t.discipline),
   ],
+)
+
+// A couple who did not dance, removed from an event's published results. The marks themselves are never changed.
+// competitorId has no foreign key, and the number and names are copied, so the record outlasts the competitor.
+export const incidents = sqliteTable(
+  'incidents',
+  {
+    id: id(),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    competitorId: text('competitor_id').notNull(),
+    backNumber: integer('back_number'),
+    names: text('names', { mode: 'json' }).$type<string[]>().notNull(),
+    reason: text('reason', { enum: ['absent', 'withdrew'] }).notNull(),
+    note: text('note').notNull(),
+    status: text('status', { enum: ['pending', 'applied', 'undo_pending', 'undone', 'cancelled'] }).notNull(),
+    requestedAt: text('requested_at').notNull(),
+    marks: text('marks', { mode: 'json' }).$type<IncidentMark[]>().notNull(),
+    changes: text('changes', { mode: 'json' }).$type<PlaceChange[]>().notNull(),
+    history: text('history', { mode: 'json' }).$type<IncidentStep[]>().notNull(),
+  },
+  (t) => [index('incidents_event').on(t.eventId)],
 )
 
 export const staffUsers = sqliteTable('staff_users', {

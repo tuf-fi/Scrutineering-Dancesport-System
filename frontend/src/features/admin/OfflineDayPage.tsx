@@ -28,6 +28,7 @@ const COUNT_LABEL: Record<string, string> = {
   redances: 'Redances',
   tie_decisions: 'Tie decisions',
   final_tie_decisions: 'Final tie decisions',
+  incidents: 'Incidents',
   competitors: 'New dancers',
   teams: 'New teams',
   coaches: 'New coaches',

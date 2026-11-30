@@ -2,6 +2,9 @@
 // Names and arguments match the sample API in ../mocks/api.ts, so screens and hooks do not change.
 // Writes still take the actor's id first, but the server ignores it and uses the signed-in session.
 import type {
+  Incident,
+  IncidentReason,
+  RemovalPreview,
   SimilarAccount,
   RoundHeats,
   ResultsRelease,
@@ -410,3 +413,13 @@ export const getCompetitionFees = (competitionId: string) => call<FeeItem[]>('ge
 export const saveCompetitionFee = (_adminId: string, competitionId: string, input: FeeItemInput, id?: string) =>
   call<FeeItem>('saveCompetitionFee', competitionId, input, id)
 export const deleteCompetitionFee = (_adminId: string, id: string) => call<{ id: string }>('deleteCompetitionFee', id)
+
+// ---- Couples who did not dance ----
+
+export const getIncidents = () => call<Incident[]>('getIncidents')
+export const getRemovalPreview = (eventId: string, competitorId: string) => call<RemovalPreview>('getRemovalPreview', eventId, competitorId)
+export const requestRemoval = (_actorId: string, eventId: string, competitorId: string, reason: IncidentReason, note: string) =>
+  call<void>('requestRemoval', eventId, competitorId, reason, note)
+export const confirmIncident = (_actorId: string, id: string) => call<void>('confirmIncident', id)
+export const cancelIncident = (_actorId: string, id: string) => call<void>('cancelIncident', id)
+export const requestRemovalUndo = (_actorId: string, id: string, note: string) => call<void>('requestRemovalUndo', id, note)

@@ -22,7 +22,8 @@ export function QualifiedPage() {
           return <EmptyState title="A final has no recall list" description="Print the final results instead." />
         }
         const byId = new Map((people.data ?? []).map((c) => [c.id, c]))
-        const through = (recall.data?.rows ?? [])
+        const danced = (recall.data?.rows ?? []).filter((r) => !r.didNotDance)
+        const through = danced
           .filter((r) => r.outcome === 'recalled')
           .sort((a, b) => (a.backNumber ?? 0) - (b.backNumber ?? 0))
         const noun = event.isSolo ? 'Solos' : 'Couples'
@@ -35,7 +36,7 @@ export function QualifiedPage() {
             adjudicators={adjudicators}
             footer={
               <>
-                {through.length} {noun}. (Total: {recall.data?.rows.length ?? 0} {noun})
+                {through.length} {noun}. (Total: {danced.length} {noun})
                 {recall.data?.tie && !recall.data.tie.decision?.confirmedBy && (
                   <span className="mt-1 block font-normal">The tie at the cutoff is not confirmed yet.</span>
                 )}

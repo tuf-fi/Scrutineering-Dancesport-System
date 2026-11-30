@@ -6,6 +6,8 @@ import { PrintState } from './PrintState.tsx'
 import { num, td, th, thRight } from './tableStyles.ts'
 import { usePrintContext } from './usePrintContext.ts'
 
+import { withoutAbsent } from './withoutAbsent.ts'
+
 // Every adjudicator's marks for a round, one row per competitor
 export function ScoresPage() {
   const { eventId = '' } = useParams()
@@ -18,6 +20,7 @@ export function ScoresPage() {
       {({ event, competition, round, adjudicators }) => {
         const data = table.data
         const placing = data?.kind === 'placing'
+        const rows = withoutAbsent(data?.rows ?? [])
         return (
           <PrintSheet
             title={`Scores sheet: ${round ? ROUND_TYPE_LABEL[round.type] : ''}`}
@@ -49,7 +52,7 @@ export function ScoresPage() {
                 </tr>
               </thead>
               <tbody>
-                {data?.rows.map((r) => (
+                {data && rows.map((r) => (
                   <tr key={r.competitorId}>
                     <td className={`${td} ${num}`}>{placing ? ordinal(r.place) : r.place}</td>
                     <td className={`${td} ${num}`}>{r.backNumber}</td>

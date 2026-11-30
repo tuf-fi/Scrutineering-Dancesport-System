@@ -1,6 +1,7 @@
 import type { SkatingRow, SkatingTable } from '@bis/shared'
 import type { ReactNode } from 'react'
 import { MajorityCell } from './MajorityCell.tsx'
+import { Badge } from './ui/Badge.tsx'
 import type { Column as TableColumn } from './ui/Table.tsx'
 import { DANCE_LABEL, competitorName, ordinal } from '../lib/format.ts'
 
@@ -33,7 +34,20 @@ const summaryCounts = (columns: number) => (r: SkatingRow) =>
   Array.from({ length: columns }, (_, i) => r.byDance.filter((d) => d.place !== null && Math.ceil(d.place) <= i + 1).length)
 
 const placeColumn = (cell: (r: SkatingRow) => ReactNode): Column => ({ key: 'place', header: 'Place', cell, widthClass: 'w-20', mono: true })
-const backColumn: Column = { key: 'back', header: 'Back no.', cell: (r) => r.backNumber ?? '–', mono: true }
+const backColumn: Column = {
+  key: 'back',
+  header: 'Back no.',
+  cell: (r) =>
+    r.didNotDance ? (
+      <span className="flex flex-col items-start gap-0.5">
+        <span>{r.backNumber ?? '–'}</span>
+        <Badge>Did not dance</Badge>
+      </span>
+    ) : (
+      (r.backNumber ?? '–')
+    ),
+  mono: true,
+}
 const whoColumn: Column = { key: 'who', header: 'Competitor', cell: (r) => <span className="font-medium">{competitorName(r.names)}</span>, hideBelow: 'md', detail: false }
 
 // More than one dance: one table per dance, then a summary table

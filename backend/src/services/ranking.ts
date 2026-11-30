@@ -12,24 +12,9 @@ export function recomputeEventPoints(ctx: Ctx, eventId: string) {
   if (!event) return
   const rows = ctx.db.select().from(t.results).where(eq(t.results.eventId, eventId)).all()
 
-  const finalists = rows
-    .filter((r) => r.stage === 'final')
-    .map((r) => ({ competitorId: r.competitorId, place: (r.placeFrom + r.placeTo) / 2, announcedPlace: r.placeFrom }))
-  const eliminated: EliminatedPlace[] = rows
-    .filter((r) => r.stage !== 'final')
-    .map((r) => ({
-      competitorId: r.competitorId,
-      roundType: r.stage,
-      from: r.placeFrom,
-      to: r.placeTo,
-      announcedPlace: r.placeFrom,
-      place: (r.placeFrom + r.placeTo) / 2,
-      xCount: null,
-    }))
-
   ctx.db.delete(t.rankingPoints).where(eq(t.rankingPoints.eventId, eventId)).run()
   if (!event.usesPoints) return
-  for (const p of rankingPoints(pointsRows(ctx), finalists, eliminated)) {
+  for (const p of pointsForResults(ctx, rows)) {
     if (p.points === 0) continue
     ctx.db
       .insert(t.rankingPoints)
@@ -45,6 +30,28 @@ export function recomputeEventPoints(ctx: Ctx, eventId: string) {
       })
       .run()
   }
+}
+
+export type PlacedResult = Pick<typeof t.results.$inferSelect, 'competitorId' | 'placeFrom' | 'placeTo' | 'stage'>
+
+// What each of an event's results is worth under the points table as it is now
+export function pointsForResults(ctx: Ctx, rows: PlacedResult[]) {
+  const finalists = rows
+    .filter((r) => r.stage === 'final')
+    .map((r) => ({ competitorId: r.competitorId, place: (r.placeFrom + r.placeTo) / 2, announcedPlace: r.placeFrom }))
+  const eliminated: EliminatedPlace[] = rows
+    .filter((r) => r.stage !== 'final')
+    .map((r) => ({
+      competitorId: r.competitorId,
+      roundType: r.stage,
+      from: r.placeFrom,
+      to: r.placeTo,
+      announcedPlace: r.placeFrom,
+      place: (r.placeFrom + r.placeTo) / 2,
+      xCount: null,
+    }))
+
+  return rankingPoints(pointsRows(ctx), finalists, eliminated)
 }
 
 export function recomputeAllPoints(ctx: Ctx) {
