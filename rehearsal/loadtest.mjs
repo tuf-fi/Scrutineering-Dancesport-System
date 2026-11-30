@@ -144,7 +144,7 @@ try {
     )
     marked++
     await call(scrutineer, 'approveRound', [round.roundId]).catch((e) => failures.push(`approveRound: ${e.message}`))
-    await call(scrutineer, 'publishRound', [round.roundId]).catch((e) => failures.push(`publishRound: ${e.message}`))
+    await call(admin, 'publishRound', [round.roundId]).catch((e) => failures.push(`publishRound: ${e.message}`))
   }
   crowd = false
   await Promise.all(readers)

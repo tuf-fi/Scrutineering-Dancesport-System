@@ -199,7 +199,8 @@ function RankingTable({ report }: { report: EventReport }) {
     { key: 'place', header: 'Rank', cell: placeText, mono: true, widthClass: 'w-32' },
     { key: 'who', header: 'Participant', cell: who },
     { key: 'no', header: 'No.', cell: (r) => r.backNumber ?? '–', mono: true, align: 'center', widthClass: 'w-20' },
-    ...report.rounds.map<Column<Row>>((round) => ({
+    // One column for every round, including rounds whose marks are not published
+    ...report.listing.map<Column<Row>>((round) => ({
       key: `round-${round.roundType}`,
       header: round.isFinal ? 'Final' : ROUND_TYPE_LABEL[round.roundType],
       cell: (r) => r.rounds.find((x) => x.roundType === round.roundType)?.value ?? '–',
@@ -222,7 +223,7 @@ function RankingTable({ report }: { report: EventReport }) {
 }
 
 // The sheet a public visitor reads after an event: who marked, the placings, and what each adjudicator gave
-export function EventReportView({ eventId, finalRoundId }: { eventId: string; finalRoundId: string }) {
+export function EventReportView({ eventId, finalRoundId }: { eventId: string; finalRoundId?: string }) {
   const report = useEventReport(eventId)
   // One part is open at a time: opening another closes the open one, and pressing the open one closes it
   const [openPart, setOpenPart] = useState<number | null>(1)
@@ -234,6 +235,9 @@ export function EventReportView({ eventId, finalRoundId }: { eventId: string; fi
   const final = data.rounds.find((r) => r.isFinal)
   const earlier = data.rounds.filter((r) => !r.isFinal)
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  // Without a published final there are no places yet, so only the published rounds' reports show
+  const placed = data.ranking.length > 0
+  const firstEarlier = 2 + (placed ? 2 : 0) + (final ? 1 : 0)
 
   return (
     <section aria-labelledby="sheet" className="flex flex-col gap-4">
@@ -251,21 +255,25 @@ export function EventReportView({ eventId, finalRoundId }: { eventId: string; fi
           )}
         </Part>
 
-        <Part index={2} title="Competition listing" meta={count(data.ranking.length, 'competitor', 'competitors')} {...at(2)}>
-          {data.listing.map((group) => (
-            <div key={group.roundType} className="flex flex-col gap-3">
-              <Subtitle>{group.isFinal ? 'Final' : ROUND_TYPE_LABEL[group.roundType]}</Subtitle>
-              <PlacedTable rows={group.rows} label={ROUND_TYPE_LABEL[group.roundType]} />
-            </div>
-          ))}
-        </Part>
+        {placed && (
+          <>
+            <Part index={2} title="Competition listing" meta={count(data.ranking.length, 'competitor', 'competitors')} {...at(2)}>
+              {data.listing.map((group) => (
+                <div key={group.roundType} className="flex flex-col gap-3">
+                  <Subtitle>{group.isFinal ? 'Final' : ROUND_TYPE_LABEL[group.roundType]}</Subtitle>
+                  <PlacedTable rows={group.rows} label={ROUND_TYPE_LABEL[group.roundType]} />
+                </div>
+              ))}
+            </Part>
 
-        <Part index={3} title="Ranking report" meta={count(data.ranking.length, 'competitor', 'competitors')} {...at(3)}>
-          <RankingTable report={data} />
-        </Part>
+            <Part index={3} title="Ranking report" meta={count(data.ranking.length, 'competitor', 'competitors')} {...at(3)}>
+              <RankingTable report={data} />
+            </Part>
+          </>
+        )}
 
-        {final && (
-          <Part index={4} title="Report of final round" meta={eventDances(final)} {...at(4)}>
+        {final && finalRoundId && (
+          <Part index={firstEarlier - 1} title="Report of final round" meta={eventDances(final)} {...at(firstEarlier - 1)}>
             {final.dances.map((_, i) => (
               <MarksTable key={final.dances[i]} round={final} danceIndex={i} />
             ))}
@@ -274,7 +282,7 @@ export function EventReportView({ eventId, finalRoundId }: { eventId: string; fi
         )}
 
         {earlier.map((round, i) => (
-          <Part key={round.roundType} index={5 + i} title={`Report of ${ROUND_TYPE_LABEL[round.roundType].toLowerCase()}`} meta={count(round.rows.length, 'couple', 'couples')} {...at(5 + i)}>
+          <Part key={round.roundType} index={firstEarlier + i} title={`Report of ${ROUND_TYPE_LABEL[round.roundType].toLowerCase()}`} meta={count(round.rows.length, 'couple', 'couples')} {...at(firstEarlier + i)}>
             {round.dances.map((_, k) => (
               <MarksTable key={round.dances[k]} round={round} danceIndex={k} />
             ))}

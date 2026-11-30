@@ -119,7 +119,7 @@ function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (va
         />
         <span className="flex flex-col">
           Hold the results until the awarding
-          <span className="text-neutral-600">Finals are published as usual but stay private. The scrutineer reveals every event at once at the awarding.</span>
+          <span className="text-neutral-600">Finals are published as usual but stay private. The admin reveals every event at once at the awarding.</span>
         </span>
       </label>
       <Input label="Entries close" hint="Optional. Later entries are flagged." type="date" value={values.entryDeadline} onChange={set('entryDeadline')} />

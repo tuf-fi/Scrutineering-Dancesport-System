@@ -17,7 +17,8 @@ export function EventResultsPage() {
   if (event.isError) return <ErrorState onRetry={() => void event.refetch()} />
   if (!event.data || !competition.data) return <Skeleton className="h-24 w-full max-w-xl" />
 
-  const published = (rounds.data ?? []).find((r) => r.recallNumber === null && r.status === RoundStatus.Published)
+  const published = (rounds.data ?? []).filter((r) => r.status === RoundStatus.Published)
+  const final = published.find((r) => r.recallNumber === null)
 
   return (
     <div className="flex flex-col gap-8">
@@ -33,12 +34,12 @@ export function EventResultsPage() {
         }
       />
 
-      {published ? (
-        <EventReportView eventId={eventId} finalRoundId={published.id} />
+      {published.length > 0 ? (
+        <EventReportView eventId={eventId} finalRoundId={final?.id} />
       ) : rounds.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <EmptyState title="No results yet" description="The results appear here once the scrutineer publishes the final." />
+        <EmptyState title="No results yet" description="The results appear here once they are published." />
       )}
     </div>
   )

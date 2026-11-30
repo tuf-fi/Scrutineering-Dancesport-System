@@ -159,7 +159,7 @@ describe('4. the day', () => {
           await app.ok('submitAdjudicatorMarks', [round.roundId, state.task.dances.map((dance) => ({ dance: dance as MarkSubmission['dance'], competitorIds: chosen }))], phone)
         }
         await app.ok('approveRound', [round.roundId], scrutineer)
-        await app.ok('publishRound', [round.roundId], scrutineer)
+        await app.ok('publishRound', [round.roundId], admin)
         moved++
       }
       expect(moved).toBeGreaterThan(0)

@@ -15,8 +15,8 @@ You run the rounds from your laptop. Keep its window open all day.
 2. **Live board**: watch each phone go from waiting to submitted. A phone quiet for 20 seconds is flagged. "Marks saved on the phone, not sent yet" means it has them and is waiting for the connection.
 3. **Recall** (early rounds) or **Results** (final): check the table. A tie at the cut-off: pick how to settle it, press **Propose decision**, and the chairperson presses **Confirm tie decision**.
 4. **Tie in the final:** if the marks cannot separate two couples, a **Tie in the final** section appears on **Results** and approving is blocked. Choose to keep the shared place, or settle it with a tie-break (the couples dance once more; type each couple's place from the sheet), press **Propose decision**, and the chairperson confirms.
-5. **Approve**, then **Publish results**. Approving saves the result, the ranking points and a backup. Publishing makes it public and shows it to the compere.
-6. **Results held until the awarding.** If the competition holds its results, a bar on **Results** says how many finals are waiting. Publishing keeps them private. At the awarding, press **Reveal results**: every event, its ranking points and the compere's Results slides go live at once. It cannot be undone. The chairperson can reveal too.
+5. **Approve results.** Approving saves the result, the ranking points and a backup, and sends the compere who goes through. Only the admin can publish, so tell the admin when a final is ready.
+6. **Results held until the awarding.** If the competition holds its results, a bar on **Results** says how many finals are waiting. Publishing keeps them private. At the awarding, the admin presses **Reveal results**: every event, its ranking points and the compere's Results slides go live at once. It cannot be undone.
 
 ## Problems
 - **Wrong round started:** **Take off the floor**, possible until a phone has submitted.

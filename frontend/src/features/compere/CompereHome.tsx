@@ -15,7 +15,6 @@ import { useSignOut } from '../../app/useSignOut.ts'
 import { useAuth } from '../../stores/auth.ts'
 import { CompereLive } from './CompereLive.tsx'
 import { FloorControl } from './CompereFloor.tsx'
-import { RevealResults } from './CompereReveal.tsx'
 import { HeatStrip, NextPanel } from './CompereNext.tsx'
 import { usePaging } from './Pager.tsx'
 import { CompereProgram } from './CompereProgram.tsx'
@@ -666,8 +665,6 @@ export function CompereHome() {
           )}
         </div>
       </div>
-
-      <RevealResults competitionId={latest?.id ?? ''} />
 
       {showEvents ? (
         <div key="program" className="flex flex-1 animate-fade-in flex-col gap-[2.4vmin]">

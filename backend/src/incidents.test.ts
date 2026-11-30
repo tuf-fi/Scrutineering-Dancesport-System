@@ -76,7 +76,7 @@ beforeAll(async () => {
       await app.ok('submitAdjudicatorMarks', [round.roundId, marks], phone)
     }
     await app.ok('approveRound', [round.roundId], scrutineer)
-    await app.ok('publishRound', [round.roundId], scrutineer)
+    await app.ok('publishRound', [round.roundId], admin)
   }
   original = results()
   originalPoints = points()

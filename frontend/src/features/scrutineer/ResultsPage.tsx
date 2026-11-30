@@ -12,7 +12,7 @@ import { RoundSelect } from './RoundSelect.tsx'
 import { useRoundChoice } from './useRoundChoice.ts'
 
 export function ResultsPage() {
-  const { competitionId, rounds, list, roundId, row, setRoundId, readOnly, isChairperson, noRounds } = useRoundChoice(true)
+  const { competitionId, rounds, list, roundId, row, setRoundId, readOnly, isAdmin, isChairperson, noRounds } = useRoundChoice(true)
   const skating = useSkatingTable(roundId)
   const undecided = row?.status === RoundStatus.Marking || row?.status === RoundStatus.Review
   const finalTie = useFinalTie(roundId, Boolean(row) && row?.recallNumber === null && undecided)
@@ -24,7 +24,9 @@ export function ResultsPage() {
   if (noRounds) return <NoRounds title="Results" description="Each adjudicator's marks and how the round works out." canPlan={!readOnly} />
 
   const status = row?.status
-  const action = status === RoundStatus.Review ? 'approve' : status === RoundStatus.Approved ? 'publish' : null
+  const action = status === RoundStatus.Review && !readOnly ? 'approve' : status === RoundStatus.Approved && isAdmin ? 'publish' : null
+  const isFinal = row?.recallNumber === null
+  const decided = status === RoundStatus.Approved || status === RoundStatus.Published
   const busy = approve.isPending || publish.isPending
 
   function run() {
@@ -74,17 +76,24 @@ export function ResultsPage() {
               <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
             </Button>
           )}
-          {row && row.recallNumber === null && (row.status === RoundStatus.Approved || row.status === RoundStatus.Published) && (
+          {row && !isFinal && decided && (
+            <ButtonLink variant="secondary" className="rounded-lg" to={`/print/scores/${row.eventId}?round=${roundId}`} target="_blank">
+              Print scores
+              <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
+            </ButtonLink>
+          )}
+          {row && isFinal && decided && (
             <ButtonLink variant="secondary" className="rounded-lg" to={`/print/certificates/${row.eventId}`} target="_blank">
               Print certificates
               <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
             </ButtonLink>
           )}
-          {!readOnly && action && (
+          {action && (
             <Button onClick={() => setConfirming(action)}>{action === 'approve' ? 'Approve results' : 'Publish results'}</Button>
           )}
         </ToolbarActions>
       </Toolbar>
+      {status === RoundStatus.Approved && !isAdmin && <p className="text-small text-neutral-600">Approved. Only the admin can publish it.</p>}
 
       {finalTie.data && finalTie.data.groups.length > 0 && undecided && (
         <FinalTieSection key={JSON.stringify(finalTie.data.decision)} tie={finalTie.data} readOnly={readOnly} isChairperson={isChairperson} />
@@ -107,8 +116,10 @@ export function ResultsPage() {
         title={confirming === 'approve' ? 'Approve these results?' : 'Publish these results?'}
         description={
           confirming === 'approve'
-            ? 'The marks are locked. You can then publish the round.'
-            : 'Publishing makes the results public on the website and the compere screen.'
+            ? 'The marks are locked. The admin can then publish the round.'
+            : isFinal
+              ? 'The final results become public on the website and the compere screen, with everyone’s place. Marks from earlier rounds stay private unless you publish those rounds.'
+              : 'Every adjudicator’s marks for this round become public on the website. To give a copy to only the person asking, use Print scores instead.'
         }
         actions={
           <>

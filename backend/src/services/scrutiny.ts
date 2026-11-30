@@ -38,7 +38,7 @@ import {
   fieldOf,
   getEventRow,
   getRoundRow,
-  hiddenEventIds,
+  heldEventIds,
   isStaff,
   heatsOfRound,
   panelAdjudicatorIds,
@@ -415,28 +415,33 @@ export const scrutiny = {
   },
 }
 
-// The public sheet of an event once its final is published: who marked, the placings, and every adjudicator's marks
+// The public sheet of an event. Adjudicators' marks show only for published rounds; the listing and ranking, which
+// cover every round, only once the final is published
 function eventReport(ctx: Ctx, eventId: string): EventReport {
   const event = getEventRow(ctx, eventId)
   const all = roundsOfEvent(ctx, eventId)
-  const final = all.find((r) => r.recallNumber === null)
-  if (!final || final.status !== RoundStatus.Published) return fail('These results are not published yet.', 403)
-  if (hiddenEventIds(ctx).has(eventId)) return fail('These results are held until the awarding.', 403)
   const rounds = all.filter((r) => r.status === RoundStatus.Published)
+  if (rounds.length === 0) return fail('These results are not published yet.', 403)
+  if (!isStaff(ctx) && heldEventIds(ctx).has(eventId)) return fail('These results are held until the awarding.', 403)
+  const finalOut = rounds.some((r) => r.recallNumber === null)
+  // Before the final is out, stop one round after the last published one, which says who was recalled from it
+  const counted = finalOut ? all : all.slice(0, all.indexOf(rounds.at(-1)!) + 2)
 
   const letters = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, a]))
   const removed = removedFrom(ctx, eventId)
-  const roundInputs = rounds.map((round) => {
-    const marks = marksOf(ctx, round.id)
+  const roundInputs = counted.map((round) => {
+    const decided = roundAdvanced(round.status)
+    const isFinal = decided && round.recallNumber === null
+    const marks = decided ? marksOf(ctx, round.id) : []
     const markedBy = new Set(marks.map((m) => m.adjudicatorId))
     return {
       type: round.type,
-      isFinal: round.recallNumber === null,
+      isFinal,
       adjudicators: roundAdjudicatorIds(ctx, round)
         .filter((id) => markedBy.has(id))
         .map((id) => ({ id, letter: letters.get(id)?.letter ?? '?' }))
         .sort((a, b) => a.letter.localeCompare(b.letter)),
-      field: (round.recallNumber === null ? [...new Set(marks.map((m) => m.competitorId))] : fieldOf(ctx, round)).filter((id) => !removed.has(id)),
+      field: (isFinal ? [...new Set(marks.map((m) => m.competitorId))] : fieldOf(ctx, round)).filter((id) => !removed.has(id)),
       marks: marks.filter((m) => !removed.has(m.competitorId)).map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance, kind: m.kind, placing: m.kind === 'placing' ? m.placing : null })),
     }
   })
@@ -450,6 +455,13 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
   const results = ctx.db.select().from(t.results).where(eq(t.results.eventId, eventId)).all()
   const competition = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, event.competitionId)).get(), 'Competition')
 
+  const built = buildEventReport({
+    rounds: roundInputs,
+    people,
+    results: results.map((r) => ({ competitorId: r.competitorId, place: r.place, placeFrom: r.placeFrom, placeTo: r.placeTo })),
+  })
+  const shown = new Set(rounds.map((r) => r.type))
+
   return {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
     scrutineer: staffName(ctx, results[0]?.approvedBy ?? null) ?? '',
@@ -458,11 +470,9 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
       .map((id) => letters.get(id))
       .flatMap((a) => (a ? [{ letter: a.letter, name: a.name }] : []))
       .sort((a, b) => a.letter.localeCompare(b.letter)),
-    ...buildEventReport({
-      rounds: roundInputs,
-      people,
-      results: results.map((r) => ({ competitorId: r.competitorId, place: r.place, placeFrom: r.placeFrom, placeTo: r.placeTo })),
-    }),
+    listing: finalOut ? built.listing : [],
+    ranking: finalOut ? built.ranking : [],
+    rounds: built.rounds.filter((r) => shown.has(r.roundType)),
   }
 }
 
@@ -471,7 +481,7 @@ function assertCanView<T>(ctx: Ctx, roundId: string, build: () => T): T {
   if (isStaff(ctx)) return build()
   const round = getRoundRow(ctx, roundId)
   if (round.status !== RoundStatus.Published) return fail('These results are not published yet.', 403)
-  if (hiddenEventIds(ctx).has(round.eventId)) return fail('These results are held until the awarding.', 403)
+  if (heldEventIds(ctx).has(round.eventId)) return fail('These results are held until the awarding.', 403)
   return build()
 }
 
@@ -646,8 +656,9 @@ function announcements(ctx: Ctx): Announcement[] {
 
   const holding = competition.holdResults
   const held = holding && !competition.resultsRevealedAt
-  const publishedRounds = allRounds.filter((r) => r.status === 'published').sort((a, b) => (a.publishedAt ?? '').localeCompare(b.publishedAt ?? ''))
-  for (const round of publishedRounds) {
+  // Who goes through is called as soon as a round is approved; a final waits until it is published
+  const announced = allRounds.filter((r) => (r.recallNumber === null ? r.status === 'published' : roundAdvanced(toRound(r).status)))
+  for (const round of announced) {
     const row = eventById.get(round.eventId)
     if (!row) continue
     if (round.recallNumber === null && held) continue

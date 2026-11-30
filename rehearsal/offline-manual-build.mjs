@@ -173,7 +173,7 @@ out.push(page(
   feat('Home', 'Open the address', 'The front page, the same as online.', ['Upcoming events and the latest competitions on the laptop.'], [I('venue-public/home', 'Home', { h: 1100 })], true),
   feat('Competitions', 'Menu: Competitions', 'The competitions in the laptop\'s copy. Press the one on the floor to open it.', [], [I('venue-public/competitions', 'Competitions')], true),
   feat('Program', 'Competition, Program', 'What is on the floor, what is next, and when everything starts. It updates as the scrutineer starts each round.', ['Search by name or back number, and filter by round.'], [I('venue-public/program', 'Program')], true),
-  feat('Results', 'Menu: Results', 'Published results appear as soon as the scrutineer publishes a round. If the competition holds its results until the awarding, finals stay private until the scrutineer or chairperson presses <b>Reveal results</b>.', [], [I('venue-public/results', 'Results')], true),
+  feat('Results', 'Menu: Results', 'Published results appear as soon as the admin publishes a round. If the competition holds its results until the awarding, finals stay private until the admin presses <b>Reveal results</b>.', [], [I('venue-public/results', 'Results')], true),
 ))
 out.push(page(`
 <h2>The public page, online and offline</h2>
@@ -204,11 +204,11 @@ out.push(page(
 // ================================================================================ 04 Scrutineer
 out.push(divider('Scrutineer', 'Runs every round. Use a laptop, on the venue Wi-Fi.', 'Rounds · Live board · Results'))
 out.push(page(
-  feat('Run the rounds', 'Staff sign-in, then Scrutineer, Rounds', 'Everything works as online: plan the rounds, split into heats, start a round, watch the live board, check the recall, approve and publish. Staff sign in at the laptop\'s address followed by <b>/staff-access</b>.', [
+  feat('Run the rounds', 'Staff sign-in, then Scrutineer, Rounds', 'Everything works as online: plan the rounds, split into heats, start a round, watch the live board, check the recall and approve; the admin publishes. Staff sign in at the laptop\'s address followed by <b>/staff-access</b>.', [
     'If a phone cannot send, take the paper sheet and type it in on <b>Paper marks</b>.',
     'Staff screens show <b>Offline</b> if the laptop cannot be reached, and catch up when it returns.',
   ], [I('venue-scrutineer/rounds', 'Rounds', { h: 520, mm: 110 }), I('venue-scrutineer/live', 'Live board', { h: 520, mm: 110 })]),
-  feat('Approve and publish', 'Scrutineer, Results', 'The same checks as online. Publishing puts the result on the public pages and the compere\'s screen on the laptop, and adds the ranking points.', [], [I('venue-scrutineer/results', 'Results', { h: 560, mm: 110 })]),
+  feat('Approve and publish', 'Scrutineer approves, admin publishes, Results', 'The same checks as online. Publishing puts the result on the public pages and the compere\'s screen on the laptop, and adds the ranking points.', [], [I('venue-scrutineer/results', 'Results', { h: 560, mm: 110 })]),
 ))
 
 // ================================================================================ 05 Chairperson

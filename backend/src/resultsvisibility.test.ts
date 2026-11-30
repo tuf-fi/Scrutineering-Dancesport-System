@@ -1,4 +1,5 @@
 // A round's marks and recalls are for staff until it is published, whoever else is signed in
+import type { EventReport } from '@bis/shared'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { startTestApp } from './testing.ts'
 
@@ -27,6 +28,8 @@ beforeAll(async () => {
 })
 afterAll(() => app.close())
 
+const eventOf = (roundId: string) => (app.sqlite.prepare('SELECT event_id AS id FROM rounds WHERE id = ?').get(roundId) as { id: string }).id
+
 const statuses = async (name: string, id: string, cookies: Array<string | undefined>) =>
   Promise.all(cookies.map(async (c) => (await app.call(name, [id], c)).status))
 
@@ -45,4 +48,30 @@ it('keeps a round that is not published from everyone but staff', async () => {
     expect((await app.call('getRecallTable', [recall], cookie)).status, who).toBe(403)
   }
   expect(await statuses('getRecallTable', recall, staff)).toEqual([200, 200, 200])
+})
+
+it('shows a published earlier round on its own, without any places', async () => {
+  const event = eventOf(recall)
+  app.sqlite.prepare("UPDATE rounds SET status = 'published' WHERE id = ?").run(recall)
+  expect((await app.call('getRecallTable', [recall])).status).toBe(200)
+  expect((await app.call('getSkatingTable', [round.id])).status).toBe(403)
+  const report = await app.ok<EventReport>('getEventReport', [event])
+  expect(report.rounds.map((r) => r.isFinal)).toEqual(report.rounds.map(() => false))
+  expect(report.ranking).toEqual([])
+  expect(report.listing).toEqual([])
+  expect(await app.ok<unknown[]>('getResults', [event])).toEqual([])
+  expect(await app.ok<string[]>('getResultEventIds', [round.competition])).toContain(event)
+})
+
+it('ranks everyone when only the final is published, and keeps the earlier marks private', async () => {
+  const event = eventOf(recall)
+  app.sqlite.prepare("UPDATE rounds SET status = 'approved' WHERE event_id = ?").run(event)
+  app.sqlite.prepare("UPDATE rounds SET status = 'published' WHERE id = ?").run(round.id)
+  const report = await app.ok<EventReport>('getEventReport', [event])
+  expect(report.rounds.map((r) => r.isFinal)).toEqual([true])
+  expect(report.listing.length).toBeGreaterThan(1)
+  const results = await app.ok<unknown[]>('getResults', [event])
+  expect(report.ranking).toHaveLength(results.length)
+  expect(report.ranking.some((r) => !r.rounds.some((x) => x.isFinal) && r.rounds.length > 0)).toBe(true)
+  for (const [who, cookie] of outsiders) expect((await app.call('getRecallTable', [recall], cookie)).status, who).toBe(403)
 })

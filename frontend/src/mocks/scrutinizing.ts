@@ -287,7 +287,7 @@ export function approveRoundResults(actorId: string, roundId: string): void {
 }
 
 export function publishRoundResults(actorId: string, roundId: string): void {
-  actorWithRole(actorId, Role.Scrutineer, 'scrutineer')
+  actorWithRole(actorId, Role.Admin, 'admin')
   const round = roundOf(roundId)
   if (round.status !== RoundStatus.Approved) throw new Error('Approve the round before publishing it.')
   round.status = RoundStatus.Published
@@ -297,23 +297,26 @@ export function publishRoundResults(actorId: string, roundId: string): void {
 export function eventReport(eventId: string): EventReport {
   const event = found(events.find((e) => e.id === eventId), 'Event')
   const all = rounds.filter((r) => r.eventId === eventId).sort((a, b) => (b.recallNumber ?? 0) - (a.recallNumber ?? 0))
-  const final = all.find((r) => r.recallNumber === null)
-  if (!final || statusOf(final) !== RoundStatus.Published) throw new Error('These results are not published yet.')
+  const published = all.filter((r) => statusOf(r) === RoundStatus.Published)
+  if (published.length === 0) throw new Error('These results are not published yet.')
+  const finalOut = published.some((r) => r.recallNumber === null)
+  const counted = finalOut ? all : all.slice(0, all.indexOf(published.at(-1)!) + 2)
   const competition = found(competitions.find((c) => c.id === event.competitionId), 'Competition')
 
-  const roundInputs = all
-    .filter((r) => statusOf(r) === RoundStatus.Published)
+  const roundInputs = counted
     .map((round) => {
-      const list = visibleMarks(round.id)
+      const decided = statusOf(round) === RoundStatus.Approved || statusOf(round) === RoundStatus.Published
+      const isFinal = decided && round.recallNumber === null
+      const list = decided ? visibleMarks(round.id) : []
       const markedBy = new Set(list.map((m) => m.adjudicatorId))
       return {
         type: round.type,
-        isFinal: round.recallNumber === null,
+        isFinal,
         adjudicators: panelOf(round)
           .filter((id) => markedBy.has(id))
           .map((id) => ({ id, letter: adjudicators.find((a) => a.id === id)?.letter ?? '?' }))
           .sort((a, b) => a.letter.localeCompare(b.letter)),
-        field: round.recallNumber === null ? [...new Set(list.map((m) => m.competitorId))] : roundField(round.id).map((c) => c.id),
+        field: isFinal ? [...new Set(list.map((m) => m.competitorId))] : roundField(round.id).map((c) => c.id),
         marks: list.map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance, kind: m.kind, placing: m.kind === 'placing' ? m.placing : null })),
       }
     })
@@ -325,17 +328,21 @@ export function eventReport(eventId: string): EventReport {
     }),
   )
   const mine = results.filter((r) => r.eventId === eventId)
+  const built = buildEventReport({
+    rounds: roundInputs,
+    people,
+    results: mine.map((r) => ({ competitorId: r.competitorId, place: r.place, placeFrom: r.placeFrom ?? r.place, placeTo: r.placeTo ?? r.place })),
+  })
+  const shown = new Set(published.map((r) => r.type))
   return {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
     scrutineer: staffUsers.find((u) => u.id === mine[0]?.approvedBy)?.name ?? '',
-    adjudicators: panelOf(final)
+    adjudicators: panelOf(published.at(-1)!)
       .flatMap((id) => adjudicators.filter((a) => a.id === id))
       .map((a) => ({ letter: a.letter, name: a.name }))
       .sort((a, b) => a.letter.localeCompare(b.letter)),
-    ...buildEventReport({
-      rounds: roundInputs,
-      people,
-      results: mine.map((r) => ({ competitorId: r.competitorId, place: r.place, placeFrom: r.placeFrom ?? r.place, placeTo: r.placeTo ?? r.place })),
-    }),
+    listing: finalOut ? built.listing : [],
+    ranking: finalOut ? built.ranking : [],
+    rounds: built.rounds.filter((r) => shown.has(r.roundType)),
   }
 }

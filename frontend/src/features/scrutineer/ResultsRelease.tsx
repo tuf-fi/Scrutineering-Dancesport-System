@@ -11,7 +11,7 @@ export function ResultsRelease({ competitionId }: { competitionId: string }) {
   const [confirming, setConfirming] = useState(false)
   const data = release.data
   if (!data?.hold) return null
-  const canReveal = role === Role.Scrutineer || role === Role.Chairperson
+  const canReveal = role === Role.Admin
 
   if (data.revealedAt) {
     return (

@@ -16,11 +16,11 @@ Your screen is a laptop or a projector, usually the LED wall. Open the address, 
 6. **Live.** How many adjudicators have sent their marks for each round on the floor. Several rounds at once sit side by side. It never shows the marks.
 
 ## Results held until the awarding
-If the competition holds its results, nothing about the final placings appears (no Finalists, no Results) until the scrutineer or chairperson presses **Reveal results**. Then the Results slides for every event appear in event order, ready to read.
+If the competition holds its results, nothing about the final placings appears (no Finalists, no Results) until the admin presses **Reveal results**. Then the Results slides for every event appear in event order, ready to read.
 
 ## If something looks wrong
-- **"Waiting for the next announcement":** the scrutineer has not published a round yet.
-- **A final shows nothing:** it has not been published, or its results are held until the awarding. Ask the scrutineer.
+- **"Waiting for the next announcement":** no round has been approved or published yet. Who goes through appears when the scrutineer approves a round; final results appear when the admin publishes them.
+- **A final shows nothing:** the admin has not published it, or its results are held until the awarding. Ask the admin.
 - **"Couldn't load this":** the connection failed. Press **Try again**.
 
 The compere cannot change anything about the competition.

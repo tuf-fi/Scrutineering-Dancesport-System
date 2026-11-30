@@ -25,8 +25,8 @@ describe('ResultsRelease', () => {
     expect(screen.queryByText(/held until the awarding/)).not.toBeInTheDocument()
   })
 
-  it('tells the scrutineer how many finals wait and asks before revealing', async () => {
-    show(Role.Scrutineer, { hold: true, revealedAt: null, waiting: 3, total: 6 })
+  it('tells the admin how many finals wait and asks before revealing', async () => {
+    show(Role.Admin, { hold: true, revealedAt: null, waiting: 3, total: 6 })
     expect(screen.getByText('Results are held until the awarding')).toBeInTheDocument()
     expect(screen.getByText(/3 of 6 finals are published and waiting/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reveal results' }))
@@ -34,13 +34,13 @@ describe('ResultsRelease', () => {
     expect(screen.getByText(/results of 3 events become public/)).toBeInTheDocument()
   })
 
-  it('cannot be revealed with nothing published, or by the admin', () => {
-    show(Role.Scrutineer, { hold: true, revealedAt: null, waiting: 0, total: 6 })
+  it('cannot be revealed with nothing published', () => {
+    show(Role.Admin, { hold: true, revealedAt: null, waiting: 0, total: 6 })
     expect(screen.getByRole('button', { name: 'Reveal results' })).toBeDisabled()
   })
 
-  it('gives the admin the status but no button', () => {
-    show(Role.Admin, { hold: true, revealedAt: null, waiting: 2, total: 6 })
+  it('gives the scrutineer the status but no button', () => {
+    show(Role.Scrutineer, { hold: true, revealedAt: null, waiting: 2, total: 6 })
     expect(screen.getByText('Results are held until the awarding')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reveal results' })).not.toBeInTheDocument()
   })

@@ -228,7 +228,12 @@ describe('the semi-final', () => {
     expect((await app.call('approveRound', [semiId], scrutineer)).status).toBe(409)
     // The phones are back to waiting
     expect((await app.ok<{ status: string }>('getAdjudicatorState', [], phones[0])).status).toBe('waiting')
-    await app.ok('publishRound', [semiId], scrutineer)
+    // The compere hears who goes through as soon as the round is approved, before the admin publishes it
+    const calls = await app.ok<Announcement[]>('getAnnouncements', [], scrutineer)
+    expect(calls.find((a) => a.kind === 'recall')?.numbers).toHaveLength(7)
+    expect((await app.call('getRecallTable', [semiId])).status).toBe(403)
+    expect((await app.call('publishRound', [semiId], scrutineer)).status).toBe(403)
+    await app.ok('publishRound', [semiId], admin)
     expect(app.hub.sent.some((m) => m.event === 'published')).toBe(true)
   })
 })
@@ -294,10 +299,13 @@ describe('the final', () => {
   it('shows guests nothing until it is published, then the results and a compere list', async () => {
     expect(await app.ok<unknown[]>('getResults', [eventId])).toEqual([])
     expect((await app.call('getSkatingTable', [finalId])).status).toBe(403)
-    expect((await app.call('getEventReport', [eventId])).status).toBe(403)
-    expect(await app.ok<string[]>('getResultEventIds', [competitionId])).toEqual([])
+    // The semi-final is published, so its sheet shows on its own: no places and nothing of the final
+    const early = await app.ok<EventReport>('getEventReport', [eventId])
+    expect(early.rounds.map((r) => [r.roundType, r.rows.filter((x) => x.recalled).length])).toEqual([['semi_final', 7]])
+    expect([early.listing, early.ranking]).toEqual([[], []])
+    expect(await app.ok<string[]>('getResultEventIds', [competitionId])).toEqual([eventId])
 
-    await app.ok('publishRound', [finalId], scrutineer)
+    await app.ok('publishRound', [finalId], admin)
     const guest = await app.ok<Array<{ place: number }>>('getResults', [eventId])
     expect(guest).toHaveLength(10)
     expect(await app.ok<string[]>('getResultEventIds', [competitionId])).toEqual([eventId])

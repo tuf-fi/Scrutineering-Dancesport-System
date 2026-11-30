@@ -8,6 +8,7 @@ import { renderApp } from '../../test-utils.tsx'
 // the live round starts with three of seven adjudicators in and finishes during the live board test
 const scrutineer = { id: 'staff-scrutineer', name: 'Teresita Quimpo' }
 const chairperson = { id: 'staff-chairperson', name: 'Gregorio Almazan' }
+const admin = { id: 'staff-admin', name: 'Amelia Rosales' }
 const bodyRows = () => screen.getAllByRole('row').slice(1)
 
 describe('rounds dashboard', () => {
@@ -97,19 +98,27 @@ describe('results', () => {
     expect(await screen.findByRole('button', { name: 'Print summary' })).toBeDisabled()
   })
 
-  it('shows each adjudicator’s marks, then approves and publishes after confirming', async () => {
+  it('shows each adjudicator’s marks, then approves after confirming, with no way to publish', async () => {
     renderApp('/scrutineer/results', Role.Scrutineer, scrutineer)
     expect(await screen.findByRole('columnheader', { name: 'A' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'G' })).toBeInTheDocument()
     await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
 
     await userEvent.click(await screen.findByRole('button', { name: 'Approve results' }))
-    let dialog = await screen.findByRole('dialog', { name: 'Approve these results?' })
+    const dialog = await screen.findByRole('dialog', { name: 'Approve these results?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
     expect(await screen.findByText('Results approved')).toBeInTheDocument()
 
+    expect(await screen.findByText('Approved. Only the admin can publish it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Publish results' })).not.toBeInTheDocument()
+  })
+
+  it('lets the admin publish an approved round after confirming', async () => {
+    // The round approved in the test above
+    renderApp('/admin/results', Role.Admin, admin)
+    expect(screen.queryByRole('button', { name: 'Approve results' })).not.toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Publish results' }))
-    dialog = await screen.findByRole('dialog', { name: 'Publish these results?' })
+    const dialog = await screen.findByRole('dialog', { name: 'Publish these results?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('Results published')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Publish results' })).not.toBeInTheDocument())

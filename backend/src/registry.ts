@@ -267,10 +267,10 @@ const access: Record<string, Access> = {
   proposeTieDecision: SCRUTINEER,
   proposeFinalTie: SCRUTINEER,
   approveRound: SCRUTINEER,
-  publishRound: SCRUTINEER,
-  getResultsRelease: [Role.Admin, Role.Scrutineer, Role.Chairperson, Role.Compere],
-  // The compere can release the held results at the awarding, so it never waits on the scrutineer
-  revealResults: [Role.Scrutineer, Role.Chairperson, Role.Compere],
+  // Only the admin makes results public
+  publishRound: ADMIN,
+  getResultsRelease: [Role.Admin, Role.Scrutineer, Role.Chairperson],
+  revealResults: ADMIN,
   confirmTieDecision: [Role.Chairperson],
   confirmFinalTie: [Role.Chairperson],
 

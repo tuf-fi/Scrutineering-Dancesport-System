@@ -9,6 +9,7 @@ import { startTestApp, type TestApp } from './testing.ts'
 const COMP = 'comp-sorsogon-2026'
 let app: TestApp
 let scrutineer = ''
+let admin = ''
 const phones = new Map<string, string>()
 let rounds: RoundRow[] = []
 
@@ -23,7 +24,7 @@ beforeAll(async () => {
     DELETE FROM results; DELETE FROM ranking_points; DELETE FROM rounds; UPDATE rounds SET on_floor_at = NULL;
     UPDATE payments SET status = 'paid_at_venue' WHERE status IN ('unpaid', 'for_checking', 'rejected');
   `)
-  const admin = await app.signIn.staff('admin')
+  admin = await app.signIn.staff('admin')
   await app.ok('generatePins', [COMP], admin)
   const pins = app.sqlite.prepare('SELECT adjudicator_id AS a, pin FROM adjudicator_pins WHERE competition_id = ?').all(COMP) as Array<{ a: string; pin: string }>
   for (const p of pins) phones.set(p.a, await app.signIn.adjudicator(p.pin))
@@ -62,7 +63,7 @@ describe('a whole competition', () => {
           await app.ok('submitAdjudicatorMarks', [round.roundId, state.task.dances.map((dance) => ({ dance: dance as MarkSubmission['dance'], competitorIds: chosen }))], phone)
         }
         await app.ok('approveRound', [round.roundId], scrutineer)
-        await app.ok('publishRound', [round.roundId], scrutineer)
+        await app.ok('publishRound', [round.roundId], admin)
         moved++
       }
       expect(moved, 'every pass must finish some round').toBeGreaterThan(0)

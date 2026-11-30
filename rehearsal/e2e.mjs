@@ -281,8 +281,9 @@ async function approveAndPublish(roundType) {
   await scr.goto(`${BASE}/scrutineer/results?round=${id}`)
   await scr.getByRole('button', { name: 'Approve results' }).click()
   await scr.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click()
-  await scr.getByRole('button', { name: 'Publish results' }).click()
-  await scr.getByRole('dialog').getByRole('button', { name: 'Publish', exact: true }).click()
+  // Only the admin publishes
+  await until('the round to be approved', async () => (await new Api().call('getRounds', id.slice(0, id.lastIndexOf(':')))).find((r) => r.id === id)?.status === 'approved')
+  await (await staff('admin')).call('publishRound', id)
   await until('the round to be published', async () => (await new Api().call('getRounds', id.slice(0, id.lastIndexOf(':')))).find((r) => r.id === id)?.status === 'published')
 }
 

@@ -56,23 +56,23 @@ describe('holding results until the awarding', () => {
     expect(release).toMatchObject({ hold: true, revealedAt: null, waiting: 6, total: 6 })
   })
 
-  it('only the scrutineer or chairperson can reveal', async () => {
-    expect((await app.call('revealResults', [competitionId], admin)).status).toBe(403)
+  it('only the admin can reveal', async () => {
+    expect((await app.call('revealResults', [competitionId], scrutineer)).status).toBe(403)
     expect((await app.call('revealResults', [competitionId])).status).toBe(401)
   })
 
   it('reveals every event at once, and only once', async () => {
-    await app.ok('revealResults', [competitionId], scrutineer)
+    await app.ok('revealResults', [competitionId], admin)
     expect((await app.ok<unknown[]>('getResults', [eventId])).length).toBeGreaterThan(0)
     expect(await app.ok<string[]>('getResultEventIds', [competitionId])).toContain(eventId)
     const guestPoints = await app.ok<Array<{ id: string }>>('getRankingPoints', [{}])
     expect(guestPoints.some((p) => p.id.startsWith(`${eventId}-p`))).toBe(true)
-    expect((await app.call('revealResults', [competitionId], scrutineer)).status).toBe(409)
+    expect((await app.call('revealResults', [competitionId], admin)).status).toBe(409)
     expect((await app.ok<ResultsRelease>('getResultsRelease', [competitionId], scrutineer)).revealedAt).not.toBeNull()
   })
 
   it('refuses to reveal a competition that does not hold its results', async () => {
-    expect((await app.call('revealResults', ['td-past-2'], scrutineer)).status).toBe(409)
+    expect((await app.call('revealResults', ['td-past-2'], admin)).status).toBe(409)
   })
 
   it('the admin can switch the hold on when saving a competition', async () => {

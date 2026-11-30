@@ -5,6 +5,8 @@ import * as t from '../db/schema.ts'
 import {
   heatsOfRound,
   hiddenEventIds,
+  isStaff,
+  heldEventIds,
   paymentDetail,
   catalogOf,
   pointsRows,
@@ -240,7 +242,7 @@ export const reads = {
   // Events that already have results, so the public site only links to what can be shown
   getResultEventIds: (ctx: Ctx, competitionId: string) => {
     const hidden = hiddenEventIds(ctx)
-    return ctx.db
+    const placed = ctx.db
       .selectDistinct({ id: t.events.id })
       .from(t.events)
       .innerJoin(t.results, eq(t.results.eventId, t.events.id))
@@ -248,6 +250,17 @@ export const reads = {
       .all()
       .map((r) => r.id)
       .filter((id) => !hidden.has(id))
+    // An earlier round published on its own also has something to show
+    const held = isStaff(ctx) ? new Set<string>() : heldEventIds(ctx)
+    const rounds = ctx.db
+      .selectDistinct({ id: t.events.id })
+      .from(t.events)
+      .innerJoin(t.rounds, eq(t.rounds.eventId, t.events.id))
+      .where(and(eq(t.events.competitionId, competitionId), eq(t.rounds.status, 'published')))
+      .all()
+      .map((r) => r.id)
+      .filter((id) => !held.has(id))
+    return [...new Set([...placed, ...rounds])]
   },
 }
 
