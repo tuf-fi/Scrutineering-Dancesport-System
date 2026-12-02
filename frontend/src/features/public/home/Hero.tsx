@@ -22,7 +22,7 @@ export function Hero() {
           ))}
         </ul>
         <p style={{ animationDelay: '120ms' }} className="mt-6 max-w-[31rem] text-pretty text-title font-normal leading-[1.7] text-white/70 motion-safe:animate-rise-in">
-          Scoring and results for dancesport competitions across Bicol. Adjudicators mark on their phones, the Skating System sets the placings,
+          Scoring and results for dancesport competitions. Adjudicators mark on their phones, the Skating System sets the placings,
           and approved results are published here.
         </p>
       </div>
