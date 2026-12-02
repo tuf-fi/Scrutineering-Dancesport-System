@@ -1,5 +1,5 @@
 import { PIN_LENGTH, Role, checkAgeGroup, checkClass, checkEventKind, freshId, type AccountKind, type Adjudicator, type AdjudicatorPin, type AgeGroupDef, type AgeGroupInput, type ClassDef, type ClassInput, type Competition, type CompetitionInput, type Panel, type PanelsResult, type EventKindDef, type EventKindInput, type PointsRow, type StaffUser } from '@bis/shared'
-import { and, eq, inArray, ne, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notInArray } from 'drizzle-orm'
 import { randomInt } from 'node:crypto'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import { confirmCascade, impactSummary, removeCascade } from './cascade.ts'
@@ -29,7 +29,7 @@ function startedEventIds(ctx: Ctx, ageGroup: string): Set<string> {
 }
 
 const existingAdjudicators = (ctx: Ctx, ids: string[]): string[] =>
-  Array.isArray(ids) && ids.length > 0 ? ctx.db.select({ id: t.adjudicators.id }).from(t.adjudicators).where(inArray(t.adjudicators.id, ids)).all().map((a) => a.id) : []
+  Array.isArray(ids) && ids.length > 0 ? ctx.db.select({ id: t.adjudicators.id }).from(t.adjudicators).where(and(inArray(t.adjudicators.id, ids), isNull(t.adjudicators.retiredAt))).all().map((a) => a.id) : []
 
 // A round that has started keeps the panel it started with
 const panelLocked = (ctx: Ctx, eventId: string) =>
@@ -274,11 +274,11 @@ export const admin = {
     if (!name) return fail('Enter a name.')
     if (!/^[A-J]$/.test(letter)) return fail('Pick a letter from A to J.')
     const photo = checkPhoto(input?.photo)
-    if (ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.letter, letter)).get()) {
+    if (ctx.db.select().from(t.adjudicators).where(and(eq(t.adjudicators.letter, letter), isNull(t.adjudicators.retiredAt))).get()) {
       return fail(`Letter ${letter} is already taken.`, 409)
     }
-    const row = { id: newId(), name, letter, photo }
-    ctx.db.insert(t.adjudicators).values(row).run()
+    const row = { id: newId(), name, letter, photo, retired: false }
+    ctx.db.insert(t.adjudicators).values({ id: row.id, name, letter, photo }).run()
     record(ctx.db, actor(ctx).id, 'Added adjudicator', `${letter} ${name}`)
     return row
   },
@@ -292,14 +292,14 @@ export const admin = {
     if (!photo) return fail('Add a photo.')
     ctx.db.update(t.adjudicators).set({ name, photo }).where(eq(t.adjudicators.id, id)).run()
     record(ctx.db, actor(ctx).id, 'Edited adjudicator', `${adjudicator.letter} ${name}`, { before: { name: adjudicator.name }, after: { name } })
-    return { id, name, letter: adjudicator.letter, photo }
+    return { id, name, letter: adjudicator.letter, photo, retired: false }
   },
 
   deleteAdjudicator(ctx: Ctx, id: string, cascade?: boolean): { id: string } {
-    const row = found(ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, id)).get(), 'Adjudicator')
+    const row = found(ctx.db.select().from(t.adjudicators).where(and(eq(t.adjudicators.id, id), isNull(t.adjudicators.retiredAt))).get(), 'Adjudicator')
     const impact = confirmCascade(ctx, 'adjudicator', id, cascade)
     removeCascade(ctx, 'adjudicator', id)
-    record(ctx.db, actor(ctx).id, 'Deleted adjudicator', `${row.letter} ${row.name}`, { before: { id, removed: impactSummary(impact) } })
+    record(ctx.db, actor(ctx).id, 'Deleted adjudicator', `${row.letter} ${row.name}`, { before: { id, letter: row.letter, name: row.name, removed: impactSummary(impact) } })
     return { id }
   },
 
@@ -319,7 +319,7 @@ export const admin = {
     }
     const targets = adjudicatorId
       ? [found(ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, adjudicatorId)).get(), 'Adjudicator')]
-      : ctx.db.select().from(t.adjudicators).all()
+      : ctx.db.select().from(t.adjudicators).where(isNull(t.adjudicators.retiredAt)).all()
     for (const a of targets) {
       const existing = inCompetition().find((p) => p.adjudicatorId === a.id)
       if (existing && !adjudicatorId) continue

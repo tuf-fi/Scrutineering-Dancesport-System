@@ -20,7 +20,8 @@ export function PinCardsPage() {
   }
   if (!competition.data || !adjudicators.data || !pins.data) return <Skeleton className="h-96 w-full" />
 
-  const cards = [...adjudicators.data]
+  const cards = adjudicators.data
+    .filter((a) => !a.retired)
     .sort((a, b) => a.letter.localeCompare(b.letter))
     .filter((a) => chosen.size === 0 || chosen.has(a.id))
     .flatMap((a) => {

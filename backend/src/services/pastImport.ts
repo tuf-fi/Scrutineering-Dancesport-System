@@ -10,7 +10,7 @@ import {
   type PastSheet,
   type PastWorkbook,
 } from '@bis/shared'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { record } from '../core/audit.ts'
 import { actor, fail, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
@@ -142,8 +142,8 @@ function buildPlan(ctx: Ctx, book: PastWorkbook, errors: PastIssue[]): Plan | nu
   }
 
   // ---- Adjudicators ----
-  const taken = new Set(ctx.db.select({ letter: t.adjudicators.letter }).from(t.adjudicators).all().map((a) => a.letter))
-  const existing = ctx.db.select().from(t.adjudicators).all()
+  const existing = ctx.db.select().from(t.adjudicators).where(isNull(t.adjudicators.retiredAt)).all()
+  const taken = new Set(existing.map((a) => a.letter))
   const adjudicators: Plan['adjudicators'] = []
   const letters = new Set<string>()
   each(get('Adjudicators'), (r, i) => {
@@ -363,7 +363,7 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
   }).run()
 
   // Adjudicators: by name when the system knows them, otherwise a new one on a free letter
-  const used = new Set(ctx.db.select({ letter: t.adjudicators.letter }).from(t.adjudicators).all().map((a) => a.letter))
+  const used = new Set(ctx.db.select({ letter: t.adjudicators.letter }).from(t.adjudicators).where(isNull(t.adjudicators.retiredAt)).all().map((a) => a.letter))
   const adjudicatorIds = new Map<string, string>()
   for (const a of plan.adjudicators) {
     if (a.id) {
@@ -442,6 +442,11 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
           counts.marks++
         }
         for (const letter of marked) ctx.db.insert(t.submissions).values({ roundId: id, adjudicatorId: adjudicatorIds.get(letter)!, submittedAt: at, enteredBy: user.id }).run()
+        // The sheet's own letters stay on the round, even when the person is "C" elsewhere in the system
+        for (const letter of marked) {
+          const name = plan.adjudicators.find((a) => a.letter === letter)?.name ?? ''
+          ctx.db.insert(t.roundAdjudicators).values({ roundId: id, adjudicatorId: adjudicatorIds.get(letter)!, letter, name }).onConflictDoNothing().run()
+        }
         counts.rounds++
         return ctx.db.select().from(t.rounds).where(eq(t.rounds.id, id)).get()!
       })

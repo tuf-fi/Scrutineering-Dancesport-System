@@ -230,14 +230,16 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
   const row = one('SELECT letter, name FROM adjudicators WHERE id = ?')
   if (!row) return fail('Adjudicator not found.', 404)
   const places = rows(ctx, 'SELECT p.event_id FROM panel_members m JOIN panels p ON p.id = m.panel_id WHERE m.adjudicator_id = ?', id)
+  const open = places.filter((p) => !adjudicatorKept(ctx, String(p.event_id)))
   const names = eventNames(ctx, places.map((p) => String(p.event_id)))
+  const kept = hasAdjudicatorHistory(ctx, id)
   return {
     ...base,
     name: String(row.name),
     items: [
-      ...listed('Taken off these panels', places.map((p) => names.full.get(String(p.event_id)) ?? names.of(p.event_id)), 'change'),
-      ...counted('Marks they gave', count(ctx, 'marks WHERE adjudicator_id = ?', id)),
-      ...counted('Submitted sheets', count(ctx, 'submissions WHERE adjudicator_id = ?', id)),
+      ...listed('Taken off these panels', open.map((p) => names.full.get(String(p.event_id)) ?? names.of(p.event_id)), 'change'),
+      // Past rounds keep this adjudicator: their letter, name and marks stay on every result
+      ...listed('Kept in past results', kept ? [`${row.letter} ${row.name}`] : [], 'change'),
       ...listed('PINs', column(ctx, 'SELECT c.name FROM adjudicator_pins p JOIN competitions c ON c.id = p.competition_id WHERE p.adjudicator_id = ?', id)),
     ],
   }
@@ -295,9 +297,34 @@ export function removeCascade(ctx: Ctx, kind: DeleteKind, id: string) {
   if (kind === 'competitor') return removeCompetitors(ctx, [id])
   if (kind === 'staff') return void ctx.sqlite.prepare('DELETE FROM staff_users WHERE id = ?').run(id)
   if (kind === 'athlete') return void ctx.sqlite.prepare('DELETE FROM athletes WHERE id = ?').run(id)
-  ctx.sqlite.prepare('DELETE FROM marks WHERE adjudicator_id = ?').run(id)
-  ctx.sqlite.prepare('DELETE FROM submissions WHERE adjudicator_id = ?').run(id)
-  ctx.sqlite.prepare('DELETE FROM adjudicators WHERE id = ?').run(id)
+  // The adjudicator comes off every panel not yet started and loses the PINs. Anyone who marked is kept, retired,
+  // so the results, marks and sheets already on the board stay as they were.
+  const keep = new Set((ctx.sqlite.prepare('SELECT p.event_id AS e FROM panel_members m JOIN panels p ON p.id = m.panel_id WHERE m.adjudicator_id = ?').all(id) as { e: string }[]).map((r) => r.e).filter((e) => adjudicatorKept(ctx, e)))
+  const history = hasAdjudicatorHistory(ctx, id)
+  for (const m of ctx.sqlite.prepare('SELECT p.event_id AS e, p.id AS panel FROM panel_members m JOIN panels p ON p.id = m.panel_id WHERE m.adjudicator_id = ?').all(id) as { e: string; panel: string }[]) {
+    if (keep.has(m.e)) continue
+    ctx.sqlite.prepare('DELETE FROM panel_members WHERE panel_id = ? AND adjudicator_id = ?').run(m.panel, id)
+  }
+  for (const s of ctx.sqlite.prepare('SELECT DISTINCT event_id AS e FROM round_sets WHERE adjudicator_id = ?').all(id) as { e: string }[]) {
+    if (!keep.has(s.e)) ctx.sqlite.prepare('DELETE FROM round_sets WHERE event_id = ? AND adjudicator_id = ?').run(s.e, id)
+  }
+  ctx.sqlite.prepare('DELETE FROM adjudicator_pins WHERE adjudicator_id = ?').run(id)
+  if (!history) return void ctx.sqlite.prepare('DELETE FROM adjudicators WHERE id = ?').run(id)
+  ctx.sqlite.prepare('UPDATE adjudicators SET retired_at = ?, session_version = session_version + 1 WHERE id = ?').run(new Date().toISOString(), id)
+}
+
+// An event with a round already started keeps the panel it started with
+const adjudicatorKept = (ctx: Ctx, eventId: string): boolean =>
+  count(ctx, "rounds WHERE event_id = ? AND status <> 'pending'", eventId) > 0
+
+// Whether anything on record says this adjudicator marked or was on the panel of a started event
+function hasAdjudicatorHistory(ctx: Ctx, id: string): boolean {
+  return (
+    count(ctx, 'marks WHERE adjudicator_id = ?', id) > 0 ||
+    count(ctx, 'submissions WHERE adjudicator_id = ?', id) > 0 ||
+    count(ctx, 'round_adjudicators WHERE adjudicator_id = ?', id) > 0 ||
+    (ctx.sqlite.prepare('SELECT p.event_id AS e FROM panel_members m JOIN panels p ON p.id = m.panel_id WHERE m.adjudicator_id = ?').all(id) as { e: string }[]).some((r) => adjudicatorKept(ctx, r.e))
+  )
 }
 
 // What the audit log says about a delete that took other rows with it

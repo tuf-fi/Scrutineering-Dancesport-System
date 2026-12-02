@@ -300,8 +300,16 @@ export const panelAdjudicatorIds = (ctx: Ctx, eventId: string): string[] =>
     .all()
     .map((r) => r.id)
 
-// Who marks a round: its set when one was chosen, otherwise the whole panel of the event
-export function roundAdjudicatorIds(ctx: Ctx, round: { eventId: string; type: string }): string[] {
+// What a round recorded about who marks it: the frozen list once it has started
+const frozenOf = (ctx: Ctx, roundId: string) =>
+  ctx.db.select().from(t.roundAdjudicators).where(eq(t.roundAdjudicators.roundId, roundId)).orderBy(asc(t.roundAdjudicators.letter)).all()
+
+// Who marks a round: the list frozen when it started, otherwise its set, otherwise the whole panel of the event
+export function roundAdjudicatorIds(ctx: Ctx, round: { id?: string; eventId: string; type: string }): string[] {
+  if (round.id) {
+    const frozen = frozenOf(ctx, round.id)
+    if (frozen.length > 0) return frozen.map((r) => r.adjudicatorId)
+  }
   const set = ctx.db
     .select({ id: t.adjudicators.id })
     .from(t.roundSets)
@@ -311,6 +319,24 @@ export function roundAdjudicatorIds(ctx: Ctx, round: { eventId: string; type: st
     .all()
     .map((r) => r.id)
   return set.length > 0 ? set : panelAdjudicatorIds(ctx, round.eventId)
+}
+
+// The letter and name each adjudicator had in this round. A letter given to someone else since, or an adjudicator
+// deleted since, does not change it.
+export function roundIdentities(ctx: Ctx, round: { id: string }): Map<string, { letter: string; name: string }> {
+  const live = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, { letter: a.letter, name: a.name }]))
+  for (const f of frozenOf(ctx, round.id)) live.set(f.adjudicatorId, { letter: f.letter, name: f.name })
+  return live
+}
+
+// Called when a round goes on the floor; clearing the floor calls it with clear
+export function freezeRound(ctx: Ctx, round: { id: string; eventId: string; type: string }, clear = false) {
+  ctx.db.delete(t.roundAdjudicators).where(eq(t.roundAdjudicators.roundId, round.id)).run()
+  if (clear) return
+  const ids = roundAdjudicatorIds(ctx, { eventId: round.eventId, type: round.type })
+  if (ids.length === 0) return
+  const rows = ctx.db.select().from(t.adjudicators).where(inArray(t.adjudicators.id, ids)).all()
+  for (const a of rows) ctx.db.insert(t.roundAdjudicators).values({ roundId: round.id, adjudicatorId: a.id, letter: a.letter, name: a.name }).run()
 }
 
 // The rounds on the floor, newest first. A competition can have several at once, each with its own adjudicators

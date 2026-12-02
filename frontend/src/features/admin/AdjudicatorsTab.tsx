@@ -50,7 +50,8 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
     return <ErrorState onRetry={() => void Promise.all([adjudicators.refetch(), pins.refetch()])} />
   }
 
-  const all = adjudicators.data ?? []
+  // A deleted adjudicator stays in past results but is no longer listed
+  const all = (adjudicators.data ?? []).filter((a) => !a.retired)
   const pinOf = (id: string) => pins.data?.find((p) => p.adjudicatorId === id)?.pin
   // The PINs come after the competition is known: until then nothing is missing and nothing is marked "Not set"
   const pinsKnown = competitionId !== "" && pins.data !== undefined

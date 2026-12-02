@@ -28,7 +28,8 @@ export function PanelsTab({ competitionId, competitions, onCompetitionChange }: 
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
 
-  const everyone = adjudicators.data ?? []
+  const known = adjudicators.data ?? []
+  const everyone = known.filter((a) => !a.retired)
   const panelOf = (eventId: string) => panels.data?.find((p) => p.eventId === eventId)?.adjudicatorIds ?? []
   const rows = (events.data ?? []).filter((e) => !needle || `${eventCode(e)} ${eventDances(e)} ${eventDanceNames(e)} ${eventGrade(e)}`.toLowerCase().includes(needle))
 
@@ -40,7 +41,7 @@ export function PanelsTab({ competitionId, competitions, onCompetitionChange }: 
   }
 
   const everyEvent = (events.data ?? []).map((e) => e.id)
-  const lettersOf = (eventId: string) => panelOf(eventId).map((id) => everyone.find((a) => a.id === id)?.letter ?? '')
+  const lettersOf = (eventId: string) => panelOf(eventId).map((id) => known.find((a) => a.id === id)?.letter ?? '')
   const setName = adjudicatorSets((events.data ?? []).map((e) => ({ adjudicators: lettersOf(e.id) })))
 
   // Says what was left alone, since an event that has started keeps its panel

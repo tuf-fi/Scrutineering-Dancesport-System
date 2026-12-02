@@ -46,6 +46,7 @@ const REPLACED: Array<{ table: string; where: string }> = [
   { table: 'program_slots', where: 'competition_id = ?' },
   { table: 'round_sets', where: `event_id IN (${EVENTS})` },
   { table: 'rounds', where: `event_id IN (${EVENTS})` },
+  { table: 'round_adjudicators', where: `round_id IN (${ROUNDS})` },
   { table: 'heats', where: `round_id IN (${ROUNDS})` },
   { table: 'heat_competitors', where: `heat_id IN (${HEATS})` },
   { table: 'marks', where: `round_id IN (${ROUNDS})` },
@@ -124,6 +125,22 @@ export function importDay(sqlite: Sqlite, pkg: DayPackage, options: { dryRun?: b
   const run = sqlite.transaction(() => {
     // Foreign keys are checked when the changes are kept, so tables can be emptied and refilled in any order within it
     sqlite.pragma('defer_foreign_keys = ON')
+
+    // An adjudicator is known by id. One deleted at the venue is retired here too, and one added there must not take a letter
+    // that is already someone else's online: the day's marks would point at the wrong person.
+    for (const row of pkg.added.adjudicators ?? []) {
+      const retiredAt = (row.retired_at as string | null | undefined) ?? null
+      const mine = sqlite.prepare('SELECT retired_at AS retiredAt FROM adjudicators WHERE id = ?').get(row.id as string) as { retiredAt: string | null } | undefined
+      if (mine) {
+        if (retiredAt && !mine.retiredAt) sqlite.prepare('UPDATE adjudicators SET retired_at = ?, session_version = session_version + 1 WHERE id = ?').run(retiredAt, row.id as string)
+        continue
+      }
+      if (retiredAt) continue
+      const clash = sqlite.prepare('SELECT name FROM adjudicators WHERE letter = ? AND retired_at IS NULL').get(row.letter as string) as { name: string } | undefined
+      if (clash) {
+        throw new Error(`${row.name} was added at the venue as adjudicator ${row.letter}, but ${clash.name} is already ${row.letter} online. Change one of them online, then import again.`)
+      }
+    }
 
     // Rows made at the venue first, because the day's rows point at them
     for (const spec of ADDED) {

@@ -9,7 +9,7 @@ function SetForm({ row, competitionId, onClose }: { row: ProgramRow; competition
   const adjudicators = useAdjudicators()
   const sets = useRoundSets(competitionId)
   const save = useSetRoundSet(competitionId)
-  const pool = (panel.data?.adjudicatorIds ?? []).flatMap((id) => adjudicators.data?.find((a) => a.id === id) ?? [])
+  const pool = (panel.data?.adjudicatorIds ?? []).flatMap((id) => adjudicators.data?.find((a) => a.id === id && !a.retired) ?? [])
   const current = sets.data?.find((s) => s.eventId === row.eventId && s.roundType === row.roundType)?.adjudicatorIds
   const [picked, setPicked] = useState<string[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)

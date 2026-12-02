@@ -1,6 +1,7 @@
 import { Dance, Discipline, PayMethod, PaymentStatus, ProgramKind, Role, RoundStatus, RoundType } from '@bis/shared'
 import type { IncidentMark, IncidentStep, PlaceChange, AthleteNotification, CompetitorDetails, KindField, MembershipEvent, MemberChangeRequest, MembershipRequest, ProfileChangeRequest } from '@bis/shared'
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
 
 // Drizzle wants a non-empty tuple of the allowed strings
 const oneOf = <T extends Record<string, string>>(values: T) =>
@@ -196,8 +197,27 @@ export const adjudicators = sqliteTable(
     photo: text('photo'),
     // See staff_users: a new PIN sign-in raises it, so an adjudicator is signed in on one phone at a time
     sessionVersion: integer('session_version').notNull().default(0),
+    // Set when deleted after marking: the row stays so past results keep their letter, name and marks, and the letter can be used again
+    retiredAt: text('retired_at'),
   },
-  (t) => [uniqueIndex('adjudicators_letter').on(t.letter)],
+  (t) => [uniqueIndex('adjudicators_letter').on(t.letter).where(sql`${t.retiredAt} IS NULL`)],
+)
+
+// Who marked a round, with the letter and name they had when it started. Past rounds read this, not the live panel,
+// so changing panels or reusing a letter never changes a result already on the board.
+export const roundAdjudicators = sqliteTable(
+  'round_adjudicators',
+  {
+    roundId: text('round_id')
+      .notNull()
+      .references(() => rounds.id, { onDelete: 'cascade' }),
+    adjudicatorId: text('adjudicator_id')
+      .notNull()
+      .references(() => adjudicators.id),
+    letter: text('letter').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roundId, t.adjudicatorId] })],
 )
 
 export const adjudicatorPins = sqliteTable(

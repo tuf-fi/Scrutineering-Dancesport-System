@@ -17,7 +17,7 @@ import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
 import { pointsForResults, recomputeEventPoints, type PlacedResult } from './ranking.ts'
 import { computePlaces } from './scrutiny.ts'
-import { backNumbers, fieldOf, getEventRow, removedFrom, roundsOfEvent } from './shared.ts'
+import { backNumbers, fieldOf, getEventRow, removedFrom, roundIdentities, roundsOfEvent } from './shared.ts'
 
 type Row = typeof t.incidents.$inferSelect
 type Event = typeof t.events.$inferSelect
@@ -85,8 +85,9 @@ function changesBetween(ctx: Ctx, event: Event, next: Places): PlaceChange[] {
 }
 
 function marksGiven(ctx: Ctx, eventId: string, competitorId: string): IncidentMark[] {
-  const adjudicators = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, a]))
-  return roundsOfEvent(ctx, eventId).flatMap((round) =>
+  return roundsOfEvent(ctx, eventId).flatMap((round) => {
+    const adjudicators = roundIdentities(ctx, round)
+    return (
     ctx.db
       .select()
       .from(t.marks)
@@ -99,8 +100,9 @@ function marksGiven(ctx: Ctx, eventId: string, competitorId: string): IncidentMa
         dance: m.dance,
         placing: m.placing,
       }))
-      .sort((a, b) => a.letter.localeCompare(b.letter)),
-  )
+      .sort((a, b) => a.letter.localeCompare(b.letter))
+    )
+  })
 }
 
 // Who is left out once the waiting request is confirmed: one more for a removal, one fewer for an undo

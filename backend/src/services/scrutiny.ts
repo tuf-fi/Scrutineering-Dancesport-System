@@ -42,6 +42,7 @@ import {
   isStaff,
   heatsOfRound,
   panelAdjudicatorIds,
+  roundIdentities,
   removedByEvent,
   removedFrom,
   roundAdjudicatorIds,
@@ -168,8 +169,8 @@ function skatingTable(ctx: Ctx, roundId: string): SkatingTable {
   const panel = roundAdjudicatorIds(ctx, round)
   const roundMarks = marksOf(ctx, roundId)
   const isPlacing = roundMarks.some((m) => m.kind === 'placing') || round.recallNumber === null
-  const letters = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, a.letter]))
-  const adjudicatorList = panel.map((id) => ({ id, letter: letters.get(id) ?? '?' }))
+  const who = roundIdentities(ctx, round)
+  const adjudicatorList = panel.map((id) => ({ id, letter: who.get(id)?.letter ?? '?' }))
   const markedBy = new Set(roundMarks.map((m) => m.adjudicatorId))
   const complete = panel.length > 0 && panel.every((id) => markedBy.has(id))
   const ids = [...new Set(roundMarks.map((m) => m.competitorId)), ...fieldOf(ctx, round)]
@@ -427,7 +428,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
   // Before the final is out, stop one round after the last published one, which says who was recalled from it
   const counted = finalOut ? all : all.slice(0, all.indexOf(rounds.at(-1)!) + 2)
 
-  const letters = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, a]))
+  const identities = new Map(counted.map((round) => [round.id, roundIdentities(ctx, round)]))
   const removed = removedFrom(ctx, eventId)
   const roundInputs = counted.map((round) => {
     const decided = roundAdvanced(round.status)
@@ -439,7 +440,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
       isFinal,
       adjudicators: roundAdjudicatorIds(ctx, round)
         .filter((id) => markedBy.has(id))
-        .map((id) => ({ id, letter: letters.get(id)?.letter ?? '?' }))
+        .map((id) => ({ id, letter: identities.get(round.id)?.get(id)?.letter ?? '?' }))
         .sort((a, b) => a.letter.localeCompare(b.letter)),
       field: (isFinal ? [...new Set(marks.map((m) => m.competitorId))] : fieldOf(ctx, round)).filter((id) => !removed.has(id)),
       marks: marks.filter((m) => !removed.has(m.competitorId)).map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance, kind: m.kind, placing: m.kind === 'placing' ? m.placing : null })),
@@ -466,10 +467,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
     scrutineer: staffName(ctx, results[0]?.approvedBy ?? null) ?? '',
     // Everyone who marked any round of the event
-    adjudicators: (rounds.length > 0 ? [...new Set(rounds.flatMap((r) => roundAdjudicatorIds(ctx, r)))] : panelAdjudicatorIds(ctx, eventId))
-      .map((id) => letters.get(id))
-      .flatMap((a) => (a ? [{ letter: a.letter, name: a.name }] : []))
-      .sort((a, b) => a.letter.localeCompare(b.letter)),
+    adjudicators: eventAdjudicators(ctx, eventId, rounds, identities),
     listing: finalOut ? built.listing : [],
     ranking: finalOut ? built.ranking : [],
     rounds: built.rounds.filter((r) => shown.has(r.roundType)),
@@ -698,4 +696,18 @@ function announcements(ctx: Ctx): Announcement[] {
 
   const inOrder = (list: typeof day) => [...list].sort((a, b) => a.at.localeCompare(b.at)).flatMap((d) => d.items)
   return [...call, ...inOrder(day), ...inOrder(awards)]
+}
+
+// Everyone who marked any round of the event, as they were in that round. One person shows once; a letter kept by two people shows for both.
+function eventAdjudicators(ctx: Ctx, eventId: string, published: { id: string; eventId: string; type: string }[], identities: Map<string, Map<string, { letter: string; name: string }>>) {
+  const found = new Map<string, { letter: string; name: string }>()
+  if (published.length === 0) {
+    const live = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, { letter: a.letter, name: a.name }]))
+    for (const id of panelAdjudicatorIds(ctx, eventId)) if (live.has(id)) found.set(id, live.get(id)!)
+  }
+  for (const round of published) {
+    const who = identities.get(round.id) ?? roundIdentities(ctx, round)
+    for (const id of roundAdjudicatorIds(ctx, round)) if (who.has(id) && !found.has(id)) found.set(id, who.get(id)!)
+  }
+  return [...found.values()].sort((a, b) => a.letter.localeCompare(b.letter) || a.name.localeCompare(b.name))
 }

@@ -265,6 +265,8 @@ export interface Adjudicator {
   letter: string
   // A picture of the adjudicator; a new adjudicator always has one
   photo?: string | null
+  // Deleted after marking: kept so past results show who marked; on no new panel, and the letter can be given again
+  retired?: boolean
 }
 
 export interface AdjudicatorPin {

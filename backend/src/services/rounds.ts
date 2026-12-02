@@ -30,6 +30,7 @@ import {
   heatsOfRound,
   openRedance,
   owedRedance,
+  freezeRound,
   roundAdjudicatorIds,
   floorRounds,
   planFor,
@@ -224,6 +225,7 @@ export const rounds = {
     saveHeats(ctx, roundId, kept.length > 0 ? kept : groupsFor(ctx, round, field))
 
     ctx.db.update(t.rounds).set({ status: 'marking', onFloorAt: now() }).where(eq(t.rounds.id, roundId)).run()
+    freezeRound(ctx, round)
     record(ctx.db, actor(ctx).id, 'Started round', `Event ${event.number}, ${round.type}`, { before: { status: round.status }, after: { status: 'marking' } })
     ctx.defer(() => {
       ctx.hub.floor(roundId)
@@ -238,6 +240,7 @@ export const rounds = {
       const hasMarks = ctx.db.select().from(t.submissions).where(eq(t.submissions.roundId, round.id)).get()
       if (round.status === 'marking' && hasMarks) return fail('Adjudicators have already submitted this round, so it cannot be taken off the floor.', 409)
       ctx.db.update(t.rounds).set({ onFloorAt: null, ...(round.status === 'marking' ? { status: 'pending' as const } : {}) }).where(eq(t.rounds.id, round.id)).run()
+      if (round.status === 'marking') freezeRound(ctx, round, true)
       record(ctx.db, actor(ctx).id, 'Cleared the floor', `Event ${getEventRow(ctx, round.eventId).number}, ${round.type}`, { before: { onFloorAt: round.onFloorAt } })
     }
     ctx.defer(() => ctx.hub.floor(null))

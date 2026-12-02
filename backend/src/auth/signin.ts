@@ -78,7 +78,7 @@ export function adjudicatorSession(ctx: Ctx, pin: string): SessionUser {
   const entry = pickCurrentCompetition(days === null ? matches : matches.filter((m) => competitionIsNear(m.date, days)))
   if (!entry) return fail(outsideWindow(matches, days!), 401)
   const adjudicator = ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, entry.adjudicatorId)).get()
-  if (!adjudicator) return fail(UNKNOWN_PIN, 401)
+  if (!adjudicator || adjudicator.retiredAt) return fail(UNKNOWN_PIN, 401)
   return { id: adjudicator.id, name: adjudicator.name, role: Role.Adjudicator, letter: adjudicator.letter }
 }
 
@@ -149,7 +149,7 @@ export function resolveSession(ctx: Ctx, given: Pick<SessionUser, 'id' | 'role'>
   }
   if (claims.role === Role.Adjudicator) {
     const row = ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, claims.id)).get()
-    return row && row.sessionVersion === version ? { id: row.id, name: row.name, role: Role.Adjudicator, letter: row.letter } : null
+    return row && !row.retiredAt && row.sessionVersion === version ? { id: row.id, name: row.name, role: Role.Adjudicator, letter: row.letter } : null
   }
   if (claims.role === Role.Athlete) {
     const row = ctx.db.select().from(t.athletes).where(eq(t.athletes.id, claims.id)).get()
