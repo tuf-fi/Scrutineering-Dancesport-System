@@ -26,10 +26,10 @@ const namesOf = (json: unknown): string => {
 }
 
 // An item with one line for each record that goes; a very long list is cut with a note
-function listed(label: string, lines: string[], effect: 'delete' | 'change' = 'delete'): DeleteImpactItem[] {
+function listed(label: string, lines: string[], effect: 'delete' | 'change' = 'delete', hint?: string): DeleteImpactItem[] {
   if (lines.length === 0) return []
   const shown = lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `and ${lines.length - MAX_LINES} more`] : lines
-  return [{ label, count: lines.length, lines: shown, effect }]
+  return [{ label, count: lines.length, lines: shown, effect, ...(hint ? { hint } : {}) }]
 }
 // An item that is only a number: marks, heat places and the like have nothing to read on their own
 function counted(label: string, n: number): DeleteImpactItem[] {
@@ -58,6 +58,23 @@ function eventNames(ctx: Ctx, ids: string[]) {
     }
   }
   return { full, short, of: (id: unknown) => short.get(String(id)) ?? '' }
+}
+
+// Events under the competition they belong to, newest competition first: event numbers repeat from one competition to the next.
+// One line per competition, with its events beneath; the count is of events.
+function byCompetition(ctx: Ctx, ids: string[], line: (eventId: string) => string, label: string, hint: string): DeleteImpactItem[] {
+  if (ids.length === 0) return []
+  const found = rows(ctx, `SELECT e.id, e.number, c.name AS competition, c.date FROM events e JOIN competitions c ON c.id = e.competition_id WHERE e.id IN (${inList(ids)})`, ...ids)
+  const groups = new Map<string, { date: string; events: Row[] }>()
+  for (const e of found) {
+    const group = groups.get(String(e.competition)) ?? { date: String(e.date), events: [] }
+    group.events.push(e)
+    groups.set(String(e.competition), group)
+  }
+  const grouped = [...groups]
+    .sort(([, a], [, b]) => b.date.localeCompare(a.date))
+    .map(([title, g]) => ({ title, lines: g.events.sort((a, b) => Number(a.number) - Number(b.number)).map((e) => line(String(e.id))) }))
+  return [{ label, count: ids.length, lines: [], effect: 'change', hint, groups: grouped }]
 }
 
 const ADJUDICATOR_LABEL = "a.letter || ' ' || a.name"
@@ -231,15 +248,42 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
   if (!row) return fail('Adjudicator not found.', 404)
   const places = rows(ctx, 'SELECT p.event_id FROM panel_members m JOIN panels p ON p.id = m.panel_id WHERE m.adjudicator_id = ?', id)
   const open = places.filter((p) => !adjudicatorKept(ctx, String(p.event_id)))
-  const names = eventNames(ctx, places.map((p) => String(p.event_id)))
+  // Every started event they sit on, with the rounds they marked there
+  const markedRounds = rows(
+    ctx,
+    `SELECT r.event_id, r.type, r.position FROM rounds r WHERE r.status <> 'pending' AND (
+       r.id IN (SELECT round_id FROM round_adjudicators WHERE adjudicator_id = ?)
+       OR r.id IN (SELECT round_id FROM submissions WHERE adjudicator_id = ?)
+       OR r.id IN (SELECT round_id FROM marks WHERE adjudicator_id = ?)) ORDER BY r.position`,
+    id, id, id,
+  )
+  const pastEvents = [...new Set([...places.filter((p) => adjudicatorKept(ctx, String(p.event_id))).map((p) => String(p.event_id)), ...markedRounds.map((r) => String(r.event_id))])]
+  const names = eventNames(ctx, [...places.map((p) => String(p.event_id)), ...pastEvents])
   const kept = hasAdjudicatorHistory(ctx, id)
+  const marks = count(ctx, 'marks WHERE adjudicator_id = ?', id)
   return {
     ...base,
     name: String(row.name),
+    ...(kept ? { note: 'They come off panels that have not started. Results already on the board keep their letter, name and marks, and the letter can be given to someone new.' } : {}),
     items: [
-      ...listed('Taken off these panels', open.map((p) => names.full.get(String(p.event_id)) ?? names.of(p.event_id)), 'change'),
-      // Past rounds keep this adjudicator: their letter, name and marks stay on every result
-      ...listed('Kept in past results', kept ? [`${row.letter} ${row.name}`] : [], 'change'),
+      // First, so it is clear nothing already on the board changes
+      ...byCompetition(
+        ctx,
+        pastEvents,
+        (e) => {
+          const played = markedRounds.filter((r) => String(r.event_id) === e).map((r) => String(r.type).replace(/_/g, ' '))
+          return `${names.full.get(e) ?? names.of(e)}\n${played.length > 0 ? played.join(', ') : 'On the panel, no marks'}`
+        },
+        'Stays in past results',
+        `${row.letter}, ${row.name} stays on ${pastEvents.length === 1 ? 'this event' : `these ${pastEvents.length} events`} as they were: the letter, the name and ${marks} ${marks === 1 ? 'mark' : 'marks'} given. Their results and printed sheets do not change.`,
+      ),
+      ...byCompetition(
+        ctx,
+        open.map((p) => String(p.event_id)),
+        (e) => names.full.get(e) ?? names.of(e),
+        'Taken off these panels',
+        'Events where this adjudicator is on the panel and no round has started. They are removed from these panels; other adjudicators stay.',
+      ),
       ...listed('PINs', column(ctx, 'SELECT c.name FROM adjudicator_pins p JOIN competitions c ON c.id = p.competition_id WHERE p.adjudicator_id = ?', id)),
     ],
   }

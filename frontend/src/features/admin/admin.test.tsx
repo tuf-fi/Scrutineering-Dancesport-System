@@ -1,7 +1,7 @@
 import { Role } from '@bis/shared'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as api from '../../api/index.ts'
 import { confirmDelete, renderApp } from '../../test-utils.tsx'
 
@@ -314,22 +314,26 @@ describe('staff accounts', () => {
 describe('adjudicators and panels', () => {
   const dialogFor = (name: string) => screen.findByRole('dialog', { name })
 
-  it('chooses whose PIN card to print', async () => {
+  it('chooses whose PIN card to print, and deletes several adjudicators at once', async () => {
     renderApp('/admin/adjudicators', Role.Admin)
-    // Nothing is chosen yet, so there is nothing to print
-    expect(await screen.findByRole('button', { name: 'Print PIN cards' })).toBeDisabled()
+    await screen.findByRole('button', { name: 'Edit Lorenzo V. Aguilar' })
+    // Nothing is chosen yet, so there are no group actions
+    expect(screen.queryByRole('region', { name: 'Group actions' })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Lorenzo V. Aguilar to print the PIN card' }))
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Patricia M. Dizon to print the PIN card' }))
-    const two = await screen.findByRole('link', { name: 'Print 2 PIN cards' })
-    expect(two.getAttribute('href')).toMatch(/^\/print\/pin-cards\/comp-sorsogon-2026\?ids=[^,]+,[^,]+$/)
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /^Select / })[1]!)
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /^Select / })[2]!)
+    const group = await screen.findByRole('region', { name: 'Group actions' })
+    await userEvent.click(within(group).getByRole('button', { name: 'Print PIN cards' }))
+    expect(open.mock.calls[0]?.[0]).toMatch(/^\/print\/pin-cards\/comp-sorsogon-2026\?ids=[^,]+,[^,]+$/)
+    open.mockRestore()
 
-    // The box in the header selects everyone, and a second click clears them again
-    const everyone = screen.getByRole('checkbox', { name: 'Select every adjudicator with a PIN' })
-    await userEvent.click(everyone)
-    expect(screen.getByRole('link', { name: /^Print \d+ PIN cards$/ })).toBeInTheDocument()
-    await userEvent.click(everyone)
-    expect(await screen.findByRole('button', { name: 'Print PIN cards' })).toBeDisabled()
+    // Printing clears the ticks; choose two again to delete them
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /^Select / })[1]!)
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /^Select / })[2]!)
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Group actions' })).getByRole('button', { name: 'Delete' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 adjudicators?' })
+    expect(within(dialog).getByText(/kept in past results/)).toBeInTheDocument()
   })
 
   it('adds an adjudicator in a modal with a free letter and generates the missing PIN', async () => {

@@ -36,7 +36,7 @@ afterAll(() => app.close())
 describe('deleting an adjudicator who marked', () => {
   it('says the past results stay as they are', async () => {
     const impact = await app.ok<DeleteImpact>('getDeleteImpact', ['adjudicator', marker.id], admin)
-    expect(impact.items.map((i) => i.label)).toContain('Kept in past results')
+    expect(impact.items.map((i) => i.label)).toContain('Stays in past results')
   })
 
   it('retires them: marks, sheets and the round list stay, and the letter is free for someone new', async () => {

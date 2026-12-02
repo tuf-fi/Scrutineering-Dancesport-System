@@ -11,7 +11,7 @@ export interface BulkTarget {
 }
 
 // One confirmation for deleting several rows at once. Rows with related data are kept and reported, never deleted behind the user's back
-export function BulkDeleteDialog({ noun, target, remove, onClose }: { noun: string; target: BulkTarget | null; remove: Remove; onClose: () => void }) {
+export function BulkDeleteDialog({ noun, target, remove, description, onClose }: { noun: string; target: BulkTarget | null; remove: Remove; description?: string; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const count = target?.rows.length ?? 0
   const plural = `${noun}${count === 1 ? '' : 's'}`
@@ -42,7 +42,7 @@ export function BulkDeleteDialog({ noun, target, remove, onClose }: { noun: stri
       open={target !== null}
       onClose={busy ? () => undefined : onClose}
       title={`Delete ${count} ${plural}?`}
-      description="This can't be undone. One that still has records connected to it is kept, and you are told which."
+      description={description ?? "This can't be undone. One that still has records connected to it is kept, and you are told which."}
       actions={
         <>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
@@ -54,7 +54,7 @@ export function BulkDeleteDialog({ noun, target, remove, onClose }: { noun: stri
         </>
       }
     >
-      <ul className="max-h-56 overflow-auto border-y border-neutral-200">
+      <ul className="max-h-56 overflow-auto">
         {(target?.rows ?? []).map((r) => (
           <li key={r.id} className="border-t border-neutral-200 py-2 text-small text-neutral-900 first:border-t-0">
             {r.label}

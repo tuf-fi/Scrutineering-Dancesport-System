@@ -1,5 +1,5 @@
 import type { Adjudicator } from '@bis/shared'
-import { ClipboardCheck, KeyRound, LogOut, Pencil, Trash2 } from 'lucide-react'
+import { ClipboardCheck, KeyRound, LogOut, Pencil, Printer, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Avatars } from '../../components/Avatars.tsx'
 import {
@@ -14,6 +14,7 @@ import {
   Tooltip,
   toast,
 } from '../../components/ui/index.ts'
+import { BulkDeleteDialog, type BulkTarget } from '../../components/BulkDeleteDialog.tsx'
 import { DeleteDialog } from '../../components/DeleteDialog.tsx'
 import {
   useAdjudicatorPins,
@@ -43,8 +44,7 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
   const [editing, setEditing] = useState<Adjudicator | 'new' | null>(null)
   const [toDelete, setToDelete] = useState<Adjudicator | null>(null)
   const [signOut, setSignOut] = useState<SignOutTarget | null>(null)
-  // The adjudicators whose PIN cards are to be printed; none chosen prints every card
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkDelete, setBulkDelete] = useState<BulkTarget | null>(null)
 
   if (adjudicators.isError || pins.isError) {
     return <ErrorState onRetry={() => void Promise.all([adjudicators.refetch(), pins.refetch()])} />
@@ -58,30 +58,6 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
   const missing = pinsKnown ? all.filter((a) => !pinOf(a.id)).length : 0
   const needle = query.trim().toLowerCase()
   const visible = all.filter((a) => !needle || a.name.toLowerCase().includes(needle) || a.letter.toLowerCase() === needle)
-  const withPin = visible.filter((a) => pinOf(a.id))
-  const chosen = all.filter((a) => selected.has(a.id) && pinOf(a.id))
-  const allChosen = withPin.length > 0 && withPin.every((a) => selected.has(a.id))
-  const printPath = `/print/pin-cards/${competitionId}?ids=${chosen.map((a) => a.id).join(',')}`
-
-  function toggle(id: string) {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
-  }
-
-  function toggleAll() {
-    setSelected((current) => {
-      const next = new Set(current)
-      for (const a of withPin) {
-        if (allChosen) next.delete(a.id)
-        else next.add(a.id)
-      }
-      return next
-    })
-  }
-
   const lettersFree = LETTERS.some((l) => !all.some((a) => a.letter === l))
 
   function run(adjudicatorId?: string) {
@@ -101,17 +77,6 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
         <SearchField className="w-full sm:w-72" label="Search adjudicators" value={query} onChange={setQuery} />
         {competitions.length > 0 && <CompetitionSelect list={competitions} value={competitionId} onChange={onCompetitionChange} />}
         <ToolbarActions>
-          {competitionId && pins.data && pins.data.length > 0 && (
-            chosen.length > 0 ? (
-              <ButtonLink variant="secondary" to={printPath} target="_blank">
-                Print {chosen.length} PIN {chosen.length === 1 ? 'card' : 'cards'}
-              </ButtonLink>
-            ) : (
-              <Button variant="secondary" disabled title="Choose whose PIN card to print">
-                Print PIN cards
-              </Button>
-            )
-          )}
           {competitionId && missing > 0 && (
             <Button variant="secondary" disabled={generate.isPending} onClick={() => run()}>
               Generate {missing} missing
@@ -132,6 +97,24 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
         minWidthClass="min-w-0"
         paginationLabel="Adjudicators pagination"
         detailTitle={(a) => a.name}
+        bulk={{
+          noun: 'adjudicator',
+          actions: [
+            ...(competitionId && pins.data && pins.data.length > 0
+              ? [{
+                  label: 'Print PIN cards',
+                  icon: Printer,
+                  run: (picked: Adjudicator[], done: () => void) => {
+                    const withPin = picked.filter((a) => pinOf(a.id))
+                    if (withPin.length === 0) return toast.error('None of the chosen adjudicators has a PIN yet.')
+                    window.open(`/print/pin-cards/${competitionId}?ids=${withPin.map((a) => a.id).join(',')}`, '_blank')
+                    done()
+                  },
+                }]
+              : []),
+            { label: 'Delete', icon: Trash2, tone: 'danger' as const, run: (picked: Adjudicator[], done: () => void) => setBulkDelete({ rows: picked.map((a) => ({ id: a.id, label: `${a.letter} ${a.name}` })), done }) },
+          ],
+        }}
         detailSections={(a) => [{ id: 'assignments', label: 'Assignments', icon: ClipboardCheck, content: <AdjudicatorAssignments adjudicatorId={a.id} /> }]}
         empty={
           needle
@@ -139,33 +122,6 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
             : { title: 'No adjudicators yet', description: competitionId ? 'Add the first adjudicator.' : 'Add the first adjudicator. PINs are made once there is a competition.' }
         }
         columns={[
-          {
-            key: 'select',
-            header: '',
-            detail: false,
-            widthClass: 'w-12',
-            headerCell: (
-              <input
-                type="checkbox"
-                aria-label="Select every adjudicator with a PIN"
-                checked={allChosen}
-                disabled={withPin.length === 0}
-                onChange={toggleAll}
-                className="size-4 accent-gold-500"
-              />
-            ),
-            cell: (a) => (
-              <input
-                type="checkbox"
-                aria-label={`Select ${a.name} to print the PIN card`}
-                checked={selected.has(a.id) && Boolean(pinOf(a.id))}
-                disabled={!pinOf(a.id)}
-                onChange={() => toggle(a.id)}
-                onClick={(e) => e.stopPropagation()}
-                className="size-4 accent-gold-500"
-              />
-            ),
-          },
           {
             key: 'name',
             header: 'Adjud',
@@ -217,6 +173,14 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
         adjudicator={editing === 'new' ? null : editing}
         takenLetters={all.map((a) => a.letter)}
         onClose={() => setEditing(null)}
+      />
+
+      <BulkDeleteDialog
+        noun="adjudicator"
+        target={bulkDelete}
+        remove={{ mutateAsync: ({ id }) => remove.mutateAsync({ id, cascade: true }) }}
+        description="Anyone who has marked is kept in past results with their letter, name and marks, and loses their PIN. The rest are removed. Their letters can be given again."
+        onClose={() => setBulkDelete(null)}
       />
 
       <DeleteDialog kind="adjudicator" target={toDelete ? { id: toDelete.id, label: toDelete.name } : null} remove={remove} onClose={() => setToDelete(null)} />

@@ -1154,6 +1154,10 @@ export interface DeleteImpactItem {
   lines: string[]
   // 'delete' rows go; 'change' rows stay (people, adjudicators) and only lose a link to what is being deleted
   effect: 'delete' | 'change'
+  // One sentence under the label saying what the list is
+  hint?: string
+  // Lines under a heading each (events under their competition); a line's second row, after a line break, is its detail
+  groups?: Array<{ title: string; lines: string[] }>
 }
 
 export interface DeleteImpact {
@@ -1162,6 +1166,8 @@ export interface DeleteImpact {
   name: string
   // Set when it cannot be deleted yet, such as a team that still has dancers
   blocked: string | null
+  // Replaces the usual line under the title, when the delete keeps the record (an adjudicator who marked is retired)
+  note?: string
   items: DeleteImpactItem[]
 }
 
