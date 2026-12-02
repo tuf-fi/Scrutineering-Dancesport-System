@@ -291,7 +291,7 @@ async function finish(round, { proposeFinalTie = null } = {}) {
     }
   }
   await call('approveRound', [round.roundId], scr)
-  await call('publishRound', [round.roundId], scr)
+  await call('publishRound', [round.roundId], admin)
 }
 
 async function danceEvent(n, types, options = {}) {
