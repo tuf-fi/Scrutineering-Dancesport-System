@@ -121,6 +121,13 @@ describe('athletes and their entries', () => {
     await userEvent.type(field, '1')
     await userEvent.click(within(numberDialog).getByRole('button', { name: 'Save' }))
     expect(await within(numberDialog).findByText(/Back number 1 is already taken/)).toBeInTheDocument()
+
+    // The same dialog opens from the # on the athlete's row
+    await userEvent.keyboard('{Escape}')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await userEvent.click(screen.getAllByRole('button', { name: 'Set back number for Zed Testerson' })[0]!)
+    expect(await screen.findByRole('dialog', { name: 'Back number' })).toBeInTheDocument()
   })
 
   it('asks if a dancer already on file is the same person, and adds nobody on "Yes"', async () => {

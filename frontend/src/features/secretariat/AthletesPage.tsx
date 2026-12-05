@@ -1,5 +1,5 @@
 import { membershipPaidText, Role, type AthleteRecord, type AthleteRow, type CompetitorRow } from '@bis/shared'
-import { Check, ListPlus, Pencil, Trash2, X } from 'lucide-react'
+import { Check, Hash, ListPlus, Pencil, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Badge, Button, Dialog, ErrorState, IconButton, Input, PageHeader, SearchField, Select, Table, Textarea, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
@@ -125,7 +125,7 @@ export function AthletesPage() {
   // Entry details being added for an athlete who has none, by name
   const [entryFor, setEntryFor] = useState<string | null>(null)
   // An athlete in more than one entry is asked which one
-  const [choosing, setChoosing] = useState<{ name: string; entries: CompetitorRow[] } | null>(null)
+  const [choosing, setChoosing] = useState<{ name: string; entries: CompetitorRow[]; then: 'enter' | 'number' } | null>(null)
   const events = useEvents(scoped ? competitionId : undefined)
   const entryList = useCompetitionEntries(scoped ? competitionId : '')
 
@@ -394,7 +394,16 @@ export function AthletesPage() {
                   <IconButton
                     icon={ListPlus}
                     label={`Enter ${row.name} in events`}
-                    onClick={() => (entries.length === 1 ? setEntering(entries[0]!) : setChoosing({ name: row.name, entries }))}
+                    onClick={() => (entries.length === 1 ? setEntering(entries[0]!) : setChoosing({ name: row.name, entries, then: 'enter' }))}
+                  />
+                ) : null
+              const entered = entries.filter((c) => enteredIn.has(c.id))
+              const numberButton =
+                entered.length > 0 ? (
+                  <IconButton
+                    icon={Hash}
+                    label={`Set back number for ${row.name}`}
+                    onClick={() => (entered.length === 1 ? setNumbering(entered[0]!) : setChoosing({ name: row.name, entries: entered, then: 'number' }))}
                   />
                 ) : null
               const paidButton = (
@@ -418,6 +427,7 @@ export function AthletesPage() {
                 return (
                   <div className="flex justify-end gap-0.5">
                     {enter}
+                    {numberButton}
                     {paidButton}
                     {entries[0] && <IconButton icon={Pencil} label={`Edit ${row.name}`} onClick={() => setEditingEntry(entries[0]!)} />}
                   </div>
@@ -427,6 +437,7 @@ export function AthletesPage() {
                 return (
                   <div className="flex justify-end gap-0.5">
                     {enter}
+                    {numberButton}
                     {paidButton}
                     <IconButton icon={Pencil} label={`Edit ${row.name}`} onClick={() => setEditingRecord(row.r)} />
                     <IconButton icon={Trash2} tone="danger" label={`Delete ${row.name}`} onClick={() => setRecordToDelete(row.r)} />
@@ -437,6 +448,7 @@ export function AthletesPage() {
               return (
                 <div className="flex justify-end gap-0.5">
                   {enter}
+                  {numberButton}
                   {a.request && isWaiting(a) && (
                     <>
                       <IconButton
@@ -499,7 +511,8 @@ export function AthletesPage() {
         numbered={scoped}
         onChoose={(entry) => {
           setChoosing(null)
-          setEntering(entry)
+          if (choosing?.then === 'number') setNumbering(entry)
+          else setEntering(entry)
         }}
         onClose={() => setChoosing(null)}
       />
