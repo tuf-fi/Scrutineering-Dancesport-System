@@ -183,7 +183,7 @@ export function AthletesPage() {
       if (rowTeam !== chosenTeam && !entriesFor(row).some((c) => c.teamId === teamId)) return false
     }
     const own = row.kind === 'account' ? [row.a.name, row.a.email, row.a.teamName, row.a.membershipId ?? ''] : row.kind === 'record' ? [row.name, teamName(row.r.teamId), row.r.membershipId ?? ''] : [row.name, row.teamName]
-    const text = [...own, ...entriesFor(row).flatMap((c) => [...c.names, c.backNumber === null ? '' : String(c.backNumber)])]
+    const text = [...own, ...entriesFor(row).flatMap((c) => [...c.names, ...(c.allBackNumbers ?? (c.backNumber === null ? [] : [c.backNumber])).map(String)])]
     return !needle || text.some((v) => v.toLowerCase().includes(needle))
   })
 

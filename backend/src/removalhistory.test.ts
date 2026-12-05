@@ -51,6 +51,13 @@ describe('back numbers', () => {
   })
 })
 
+describe('searching by back number', () => {
+  it('gets every number held when no competition is asked for', async () => {
+    const rows = await app.ok<CompetitorRow[]>('getCompetitorRows', [], secretariat)
+    expect(rows.find((c) => c.id === ids.dancer)!.allBackNumbers).toContain(7)
+  })
+})
+
 describe('what is already danced stays', () => {
   it('keeps the team of a started competition when the dancer moves', async () => {
     await app.ok('updateCompetitor', [ids.dancer, { names: ['Rina Past'], teamId: ids.other }], secretariat)

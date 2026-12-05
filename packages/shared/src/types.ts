@@ -445,6 +445,8 @@ export interface CompetitorRow extends Competitor {
   teamName: string
   // Entries that are not scratched, across all competitions
   entryCount: number
+  // Only when no competition is asked for: every number held, so a search by number still finds them
+  allBackNumbers?: number[]
 }
 
 // A late entry with its event and what the team owes for it

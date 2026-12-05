@@ -84,6 +84,14 @@ function competitorRow(ctx: Ctx, c: typeof t.competitors.$inferSelect, registere
   return { ...toCompetitor(c, reg), teamName, entryCount: entryCount ?? 0 }
 }
 
+function numbersByCompetitor(ctx: Ctx) {
+  const held = new Map<string, number[]>()
+  for (const r of ctx.db.select().from(t.competitionCompetitors).all()) {
+    if (r.backNumber !== null) held.set(r.competitorId, [...(held.get(r.competitorId) ?? []), r.backNumber])
+  }
+  return held
+}
+
 function checkBackNumber(ctx: Ctx, competitionId: string, competitorId: string, backNumber: number | null) {
   if (backNumber === null) return
   if (!Number.isInteger(backNumber) || backNumber < 1) return fail('A back number is a whole number from 1.')
@@ -255,13 +263,14 @@ export const secretariat = {
   // With a competition: its back numbers and teams, and anyone removed since who danced in it
   getCompetitorRows: (ctx: Ctx, competitionId?: string): CompetitorRow[] => {
     const registered = competitionId ? registrationsOf(ctx, competitionId) : undefined
+    const held = competitionId ? undefined : numbersByCompetitor(ctx)
     return ctx.db
       .select()
       .from(t.competitors)
       .orderBy(desc(sql`rowid`))
       .all()
       .filter((c) => !c.retiredAt || registered?.has(c.id))
-      .map((c) => competitorRow(ctx, c, registered))
+      .map((c) => ({ ...competitorRow(ctx, c, registered), ...(held && { allBackNumbers: held.get(c.id) ?? [] }) }))
   },
 
   // Records already on file with the same dancers (on any team), so the form can ask whether this is the same person
