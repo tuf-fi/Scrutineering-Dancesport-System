@@ -122,6 +122,16 @@ describe('athletes and their entries', () => {
     await userEvent.click(within(numberDialog).getByRole('button', { name: 'Save' }))
     expect(await within(numberDialog).findByText(/Back number 1 is already taken/)).toBeInTheDocument()
 
+    // With no competition chosen, the panel still offers it and the dialog asks which one
+    await userEvent.keyboard('{Escape}')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await userEvent.selectOptions(screen.getByLabelText('Competition'), 'all')
+    await userEvent.click((await screen.findAllByText('Zed Testerson'))[0]!)
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Zed Testerson' })).getByRole('button', { name: 'Set back number' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Back number' })).getByLabelText('Competition')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getAllByLabelText('Competition')[0]!, currentCompetitionId)
+
     // The same dialog opens from the # on the athlete's row
     await userEvent.keyboard('{Escape}')
     await userEvent.keyboard('{Escape}')

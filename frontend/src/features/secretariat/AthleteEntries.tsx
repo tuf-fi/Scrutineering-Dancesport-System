@@ -7,7 +7,7 @@ import { entryLabel } from './entryLabel.ts'
 
 export interface EntryActions {
   onEnter: (entry: CompetitorRow) => void
-  onNumber?: (entry: CompetitorRow) => void
+  onNumber: (entry: CompetitorRow) => void
   onEdit: (entry: CompetitorRow) => void
   onDelete: (entry: CompetitorRow) => void
   onAddDetails: () => void
@@ -40,11 +40,9 @@ export function AthleteEntries({ athlete, entries, plain, actions, competitionCh
               <Button variant="secondary" size="sm" onClick={() => actions.onEnter(entry)}>
                 Enter in events
               </Button>
-              {actions.onNumber && (
-                <Button variant="secondary" size="sm" onClick={() => actions.onNumber?.(entry)}>
-                  Set back number
-                </Button>
-              )}
+              <Button variant="secondary" size="sm" onClick={() => actions.onNumber(entry)}>
+                Set back number
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => actions.onEdit(entry)}>
                 Edit entry
               </Button>

@@ -318,7 +318,7 @@ export function AthletesPage() {
             entries={entriesFor(row)}
             plain={plain}
             competitionChosen={scoped}
-            actions={readOnly ? undefined : { onEnter: setEntering, onNumber: scoped ? setNumbering : undefined, onEdit: setEditingEntry, onDelete: setEntryToDelete, onAddDetails: () => setEntryFor(row.name) }}
+            actions={readOnly ? undefined : { onEnter: setEntering, onNumber: setNumbering, onEdit: setEditingEntry, onDelete: setEntryToDelete, onAddDetails: () => setEntryFor(row.name) }}
           />
         )}
         detailSections={(row) => ACTIVITY.map((a) => ({ id: a.id, label: a.label, icon: a.icon, content: <ActivityOf athlete={row.name} entries={entriesFor(row)} plain={plain} render={a.render} /> }))}
@@ -502,7 +502,7 @@ export function AthletesPage() {
       <CompetitorDialog open={editingEntry !== null} competitor={editingEntry} onClose={() => setEditingEntry(null)} />
       <DeleteDialog kind="competitor" target={entryToDelete ? { id: entryToDelete.id, label: competitorName(entryToDelete.names) } : null} remove={removeEntry} onClose={() => setEntryToDelete(null)} />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
-      <BackNumberDialog competitionId={competitionId} competitor={numbering} onClose={() => setNumbering(null)} />
+      <BackNumberDialog competitionId={scoped ? competitionId : null} competitor={numbering} onClose={() => setNumbering(null)} />
       <RegistrationDialog competitor={entering} onClose={() => setEntering(null)} />
       <EntryChooser
         athlete={choosing?.name ?? null}

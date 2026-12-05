@@ -1,7 +1,7 @@
 import type { CompetitorRow } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
-import { Button, Dialog, Input, toast } from '../../components/ui/index.ts'
-import { useSetBackNumber } from '../../hooks/index.ts'
+import { Button, Dialog, Input, Select, toast } from '../../components/ui/index.ts'
+import { useCompetitions, useCompetitorRows, useSetBackNumber } from '../../hooks/index.ts'
 import { competitorName } from '../../lib/format.ts'
 
 const FORM_ID = 'back-number-form'
@@ -43,7 +43,33 @@ function BackNumberForm({ competitionId, competitor, onDone }: { competitionId: 
   )
 }
 
-export function BackNumberDialog({ competitionId, competitor, onClose }: { competitionId: string; competitor: CompetitorRow | null; onClose: () => void }) {
+// With no competition chosen on the page, the dialog asks which one, starting at the next to be held
+function BackNumberFields({ competitionId, competitor, onDone }: { competitionId: string | null; competitor: CompetitorRow; onDone: () => void }) {
+  const competitions = useCompetitions()
+  const [picked, setPicked] = useState('')
+  const byDate = [...(competitions.data ?? [])].sort((a, b) => a.date.localeCompare(b.date))
+  const today = new Date().toLocaleDateString('en-CA')
+  const id = competitionId ?? (picked || (byDate.find((c) => c.date >= today) ?? byDate.at(-1))?.id)
+  const rows = useCompetitorRows(id)
+  const current = competitionId ? competitor : rows.data?.find((c) => c.id === competitor.id)
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!competitionId && (
+        <Select label="Competition" value={id ?? ''} onChange={(e) => setPicked(e.target.value)}>
+          {[...byDate].reverse().map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+      )}
+      {id && current && <BackNumberForm key={`${id}:${competitor.id}`} competitionId={id} competitor={current} onDone={onDone} />}
+    </div>
+  )
+}
+
+export function BackNumberDialog({ competitionId, competitor, onClose }: { competitionId: string | null; competitor: CompetitorRow | null; onClose: () => void }) {
   return (
     <Dialog
       open={competitor !== null}
@@ -61,7 +87,7 @@ export function BackNumberDialog({ competitionId, competitor, onClose }: { compe
         </>
       }
     >
-      {competitor && <BackNumberForm key={competitor.id} competitionId={competitionId} competitor={competitor} onDone={onClose} />}
+      {competitor && <BackNumberFields key={competitor.id} competitionId={competitionId} competitor={competitor} onDone={onClose} />}
     </Dialog>
   )
 }
