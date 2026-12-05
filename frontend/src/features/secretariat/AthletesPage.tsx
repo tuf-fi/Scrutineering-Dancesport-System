@@ -94,13 +94,14 @@ export function AthletesPage() {
   const [editingRecord, setEditingRecord] = useState<AthleteRecord | null>(null)
   const [recordToDelete, setRecordToDelete] = useState<AthleteRecord | null>(null)
   const records = useAthleteRecords()
-  const competitors = useCompetitorRows()
+  const [competitionId, setCompetitionId] = useState('all')
+  const scoped = competitionId !== 'all'
+  const competitors = useCompetitorRows(scoped ? competitionId : undefined)
   const teamList = useTeams()
   const removeRecord = useDeleteAthleteRecord()
   const competitions = useCompetitions()
   const assign = useAssignBackNumbers()
   const removeEntry = useDeleteCompetitor()
-  const [competitionId, setCompetitionId] = useState('all')
   const [eventId, setEventId] = useState('all')
   // The team filter lives in the address (?team=<id>), so the teams page can link to one team's athletes
   const [params, setParams] = useSearchParams()
@@ -125,7 +126,6 @@ export function AthletesPage() {
   const [entryFor, setEntryFor] = useState<string | null>(null)
   // An athlete in more than one entry is asked which one
   const [choosing, setChoosing] = useState<{ name: string; entries: CompetitorRow[] } | null>(null)
-  const scoped = competitionId !== 'all'
   const events = useEvents(scoped ? competitionId : undefined)
   const entryList = useCompetitionEntries(scoped ? competitionId : '')
 
@@ -135,7 +135,7 @@ export function AthletesPage() {
   const teamName = (id: string | null) => teamList.data?.find((t) => t.id === id)?.name ?? ''
   const known = new Set([...(athletes.data ?? []).map((x) => plain(x.name)), ...(records.data ?? []).map((x) => plain(x.name))])
   const dancers = new Map<string, Row>()
-  for (const c of competitors.data ?? []) {
+  for (const c of (competitors.data ?? []).filter((x) => !x.retired)) {
     for (const name of c.names) {
       const key = plain(name)
       if (!known.has(key) && !dancers.has(key)) dancers.set(key, { key: 'dancer-' + key, kind: 'dancer', name, teamName: teamName(c.teamId) })
@@ -149,7 +149,7 @@ export function AthletesPage() {
 
   // The entries an athlete dances in (a solo, a couple), found by name
   const entriesOf = new Map<string, CompetitorRow[]>()
-  for (const c of competitors.data ?? []) {
+  for (const c of (competitors.data ?? []).filter((x) => !x.retired)) {
     for (const name of c.names) entriesOf.set(plain(name), [...(entriesOf.get(plain(name)) ?? []), c])
   }
   const entriesFor = (row: Row) => entriesOf.get(plain(row.name)) ?? []
@@ -157,7 +157,6 @@ export function AthletesPage() {
   const yearOf = (row: Row) => (row.kind === 'account' ? row.a.memberYear : row.kind === 'record' ? row.r.memberYear : Math.max(0, ...entriesFor(row).map((c) => c.details?.memberYear ?? 0)) || null)
   const isPaid = (row: Row) => membershipPaidText(yearOf(row), new Date().getFullYear()) === 'Paid'
   const paid = all.filter(isPaid).length
-  const missing = (competitors.data ?? []).filter((c) => c.backNumber === null).length
   // With a competition (and event) chosen: what each entry is entered in
   const eventNumber = new Map((events.data ?? []).map((e) => [e.id, e.number]))
   const enteredIn = new Map<string, number[]>()
@@ -168,6 +167,8 @@ export function AthletesPage() {
     }
   }
   const eventsOf = (row: Row) => entriesFor(row).flatMap((c) => enteredIn.get(c.id) ?? []).sort((x, y) => x - y)
+  // Entered in the chosen competition and still without a number there
+  const missing = scoped ? (competitors.data ?? []).filter((c) => c.backNumber === null && (entryList.data ?? []).some((e) => e.competitorId === c.id && !e.scratched)).length : 0
   const entryCount = (row: Row) => entriesFor(row).reduce((n, c) => n + (scoped ? (enteredIn.get(c.id)?.length ?? 0) : c.entryCount), 0)
   const chosenTeam = teamList.data?.find((c) => c.id === teamId)?.name
 
@@ -207,7 +208,7 @@ export function AthletesPage() {
   }
 
   function assignAll() {
-    assign.mutate(undefined, {
+    assign.mutate(competitionId, {
       onSuccess: (n) => toast.success(`Assigned ${n} back number${n === 1 ? '' : 's'}`),
       onError: (e) => toast.error(e.message),
     })
@@ -316,7 +317,8 @@ export function AthletesPage() {
             athlete={row.name}
             entries={entriesFor(row)}
             plain={plain}
-            actions={readOnly ? undefined : { onEnter: setEntering, onNumber: setNumbering, onEdit: setEditingEntry, onDelete: setEntryToDelete, onAddDetails: () => setEntryFor(row.name) }}
+            competitionChosen={scoped}
+            actions={readOnly ? undefined : { onEnter: setEntering, onNumber: scoped ? setNumbering : undefined, onEdit: setEditingEntry, onDelete: setEntryToDelete, onAddDetails: () => setEntryFor(row.name) }}
           />
         )}
         detailSections={(row) => ACTIVITY.map((a) => ({ id: a.id, label: a.label, icon: a.icon, content: <ActivityOf athlete={row.name} entries={entriesFor(row)} plain={plain} render={a.render} /> }))}
@@ -358,18 +360,18 @@ export function AthletesPage() {
             mono: true,
             muted: true,
           },
-          {
+          ...(scoped ? [{
             key: 'back',
             header: 'Back no.',
-            cell: (row) => {
-              const numbers = entriesFor(row).map((c) => c.backNumber)
+            cell: (row: Row) => {
+              const numbers = entriesFor(row).filter((c) => !c.retired).map((c) => c.backNumber)
               return numbers.length === 0 ? '–' : numbers.map((n) => n ?? '–').join(', ')
             },
             mono: true,
             muted: true,
-            align: 'center',
-            hideBelow: 'md',
-          },
+            align: 'center' as const,
+            hideBelow: 'md' as const,
+          }] : []),
           ...(scoped ? [{ key: 'events', header: 'Events', cell: (row: Row) => eventsOf(row).map((n) => `E${n}`).join(', ') || '–', mono: true, muted: true, hideBelow: 'md' as const }] : []),
           { key: 'entries', header: 'Entries', cell: (row) => entryCount(row), mono: true, align: 'center', hideBelow: 'md' },
           { key: 'account', header: 'Account', cell: (row) => (row.kind === 'account' ? 'Account' : row.kind === 'record' ? 'No account yet' : 'Entry form only'), muted: true, hideBelow: 'md', detailOnly: true },
@@ -488,12 +490,13 @@ export function AthletesPage() {
       <CompetitorDialog open={editingEntry !== null} competitor={editingEntry} onClose={() => setEditingEntry(null)} />
       <DeleteDialog kind="competitor" target={entryToDelete ? { id: entryToDelete.id, label: competitorName(entryToDelete.names) } : null} remove={removeEntry} onClose={() => setEntryToDelete(null)} />
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
-      <BackNumberDialog competitor={numbering} onClose={() => setNumbering(null)} />
+      <BackNumberDialog competitionId={competitionId} competitor={numbering} onClose={() => setNumbering(null)} />
       <RegistrationDialog competitor={entering} onClose={() => setEntering(null)} />
       <EntryChooser
         athlete={choosing?.name ?? null}
         entries={choosing?.entries ?? []}
         plain={plain}
+        numbered={scoped}
         onChoose={(entry) => {
           setChoosing(null)
           setEntering(entry)

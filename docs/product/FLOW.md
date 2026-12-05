@@ -48,7 +48,7 @@ Staff sign in at `/staff-access`, which is not linked from the public site. Ever
 | Events | `/secretariat` (Events) | Add each event: age group, class, discipline, dances, solo or couple, and its kind (Beginners, Ranking, Inter-school, Closed to a province) so it is priced and checked correctly |
 | Teams and coaches | `/secretariat/teams`, `/secretariat/coaches` | The teams and coaches named on the entry forms, once each, with the year their membership was paid |
 | Athletes | `/secretariat/athletes` | **Add athlete** or **Import CSV**: the dancer and partner, team, province, coach, dates of birth, contact |
-| Back numbers | `/secretariat/athletes` → **Assign back numbers** | Every entry gets a number; one can be changed in the athlete's side panel |
+| Back numbers | `/secretariat/athletes` → choose the competition → **Assign back numbers** | Everyone entered gets a number for that competition; one can be changed in the athlete's side panel |
 
 ### 1.4 People make accounts and link to their records
 

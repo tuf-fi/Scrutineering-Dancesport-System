@@ -101,6 +101,11 @@ describe('athletes and their entries', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add athlete' }))
     expect(await screen.findByText('Added Zed Testerson')).toBeInTheDocument()
 
+    // Back numbers belong to a competition, so they show once one is chosen and the athlete is entered in it
+    const zed = competitors.find((c) => c.names[0] === 'Zed Testerson')!
+    const event = events.find((e) => e.competitionId === currentCompetitionId && e.isSolo)!
+    entries.push({ id: 'en-zed', eventId: event.id, competitorId: zed.id, scratched: false, paymentId: null })
+    await userEvent.selectOptions(screen.getByLabelText('Competition'), currentCompetitionId)
     await userEvent.click(await screen.findByRole('button', { name: 'Assign 1 back number' }))
     expect(await screen.findByText('Assigned 1 back number')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Assign / })).not.toBeInTheDocument())
@@ -270,7 +275,7 @@ describe('editing and removing', () => {
     await waitFor(() => expect(bodyRows()[0]).toHaveTextContent(/\d/))
     await userEvent.click(bodyRows()[0].querySelectorAll('td')[0])
     const dialog = await screen.findByRole('dialog')
-    for (const label of ['Back no.', 'Team', 'Entries']) {
+    for (const label of ['Team', 'Entries']) {
       expect(within(dialog).getAllByText(label).length).toBeGreaterThan(0)
     }
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument()

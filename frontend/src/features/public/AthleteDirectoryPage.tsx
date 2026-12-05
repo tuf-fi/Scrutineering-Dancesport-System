@@ -33,10 +33,11 @@ export function AthleteDirectoryPage() {
       byAthlete.set(p.competitorId, entry)
     }
     return (competitors.data ?? [])
+      .filter((c) => !c.retired)
       .map((c) => {
         const scored = byAthlete.get(c.id)
         const age = scored ? [...scored.byAge].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined
-        return { competitor: c, team: teamById.get(c.teamId), age }
+        return { competitor: c, team: c.teamName ?? teamById.get(c.teamId), age }
       })
       .sort((a, b) => competitorName(a.competitor.names).localeCompare(competitorName(b.competitor.names)))
   }, [competitors.data, teams.data, points.data])

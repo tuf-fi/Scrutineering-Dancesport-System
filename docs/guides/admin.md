@@ -14,7 +14,7 @@ Your menu also holds the secretariat's screens (Events, Competitors, Teams, Coac
 **Payments**: a record of what each team owes and has paid. Open one to see what it covers and who recorded it. Press **Confirm payment** on an unpaid one once the money has arrived. The secretariat can also confirm payments, but only the admin has this record.
 
 ## Teams
-**Teams**: add, edit or delete the teams on the entry forms. A team that still has competitors cannot be deleted. A team can make its own account and ask to be linked to its record; the secretariat approves the link and enters the dancers, or approves the entries the team sends online.
+**Teams**: add, edit or delete the teams on the entry forms. Deleting a team or coach with history keeps past results and payments as they were; the name can be used again. A deleted team's dancers stay, and cannot be entered again until moved to another team. A team can make its own account and ask to be linked to its record; the secretariat approves the link and enters the dancers, or approves the entries the team sends online.
 
 ## Before a competition
 Check the server's clock, make sure `ADJUDICATOR_PIN_DAYS` suits the event, and take a backup (deploy/README.md). An adjudicator's PIN works only one day either side of the competition date.

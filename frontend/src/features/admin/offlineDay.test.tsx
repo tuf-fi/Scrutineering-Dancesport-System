@@ -18,7 +18,7 @@ describe('Offline day', () => {
     await userEvent.click((await screen.findAllByRole('button', { name: /^Load the day file of/ }))[0]!)
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('button', { name: 'Load it' })).toBeDisabled()
-    await userEvent.upload(within(dialog).getByLabelText('Day file'), new File(['{"format":"bis-day-1"}'], 'day.json', { type: 'application/json' }))
+    await userEvent.upload(within(dialog).getByLabelText('Day file'), new File(['{"format":"bis-day-2"}'], 'day.json', { type: 'application/json' }))
     expect(await within(dialog).findByText(/The file is fine/)).toBeInTheDocument()
     expect(within(dialog).getByText('Marks')).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Load it' }))

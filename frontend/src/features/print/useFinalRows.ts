@@ -1,5 +1,5 @@
 import { RoundType } from '@bis/shared'
-import { useCompetitorRows, useResults, useRounds, useSkatingTable } from '../../hooks/index.ts'
+import { useEventCompetitorRows, useResults, useRounds, useSkatingTable } from '../../hooks/index.ts'
 
 // The placed finalists of an event, best first, with who they are; empty until the scrutineer has approved the final
 export function useFinalRows(eventId: string) {
@@ -7,7 +7,7 @@ export function useFinalRows(eventId: string) {
   const final = rounds.data?.find((r) => r.type === RoundType.Final)
   const results = useResults(eventId)
   const finalTable = useSkatingTable(final?.id ?? '')
-  const people = useCompetitorRows()
+  const people = useEventCompetitorRows(eventId)
 
   const finalists = new Set((finalTable.data?.rows ?? []).map((r) => r.competitorId))
   const byId = new Map((people.data ?? []).map((c) => [c.id, c]))

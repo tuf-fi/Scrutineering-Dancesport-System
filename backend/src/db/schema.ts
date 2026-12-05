@@ -40,6 +40,8 @@ export const teams = sqliteTable('teams', {
   contactName: text('contact_name').notNull().default(''),
   contactEmail: text('contact_email').notNull().default(''),
   contactPhone: text('contact_phone').notNull().default(''),
+  // Set when deleted with history: past results and payments keep the team
+  retiredAt: text('retired_at'),
 })
 
 // The prices a competition charges for its events
@@ -99,13 +101,33 @@ export const competitors = sqliteTable(
     birthDate: text('birth_date'),
     // The rest of the entry form: province, coach, each dancer's details, and membership
     details: text('details', { mode: 'json' }).$type<CompetitorDetails>(),
-    // Null until the secretariat assigns one; unique once assigned
-    backNumber: integer('back_number'),
     teamId: text('team_id')
       .notNull()
       .references(() => teams.id),
+    // Set when deleted after dancing: the row stays so past results keep who they were
+    retiredAt: text('retired_at'),
   },
-  (t) => [uniqueIndex('competitors_back_number').on(t.backNumber), index('competitors_team').on(t.teamId)],
+  (t) => [index('competitors_team').on(t.teamId)],
+)
+
+// A dancer or couple in one competition: their back number there, and the team and coach they danced for.
+// Triggers (migration 0063) add the row with the first entry and keep team and coach current until a round starts.
+export const competitionCompetitors = sqliteTable(
+  'competition_competitors',
+  {
+    competitionId: text('competition_id')
+      .notNull()
+      .references(() => competitions.id, { onDelete: 'cascade' }),
+    competitorId: text('competitor_id')
+      .notNull()
+      .references(() => competitors.id, { onDelete: 'cascade' }),
+    backNumber: integer('back_number'),
+    teamId: text('team_id').notNull(),
+    teamName: text('team_name').notNull(),
+    coachId: text('coach_id'),
+    coachName: text('coach_name').notNull().default(''),
+  },
+  (t) => [primaryKey({ columns: [t.competitionId, t.competitorId] }), uniqueIndex('back_number_per_competition').on(t.competitionId, t.backNumber)],
 )
 
 export interface PaymentSettles {
@@ -138,6 +160,7 @@ export const coaches = sqliteTable('coaches', {
   membershipId: text('membership_id').unique(),
   // The dates the coach attended a Coaches Summit
   summits: text('summits', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  retiredAt: text('retired_at'),
 })
 
 export const payments = sqliteTable('payments', {
@@ -595,9 +618,11 @@ export const staffUsers = sqliteTable('staff_users', {
 export const athletes = sqliteTable('athletes', {
   id: id(),
   name: text('name').notNull(),
-  email: text('email').notNull().unique(),
+  email: text('email').notNull(),
   // Given once, the first time the membership fee is paid: A-00001
   membershipId: text('membership_id').unique(),
+  // Set when deleted after paying or dancing: no sign-in, and the email can be used again
+  retiredAt: text('retired_at'),
   passwordHash: text('password_hash').notNull(),
   birthDate: text('birth_date').notNull().default(''),
   phone: text('phone').notNull().default(''),
@@ -622,7 +647,7 @@ export const athletes = sqliteTable('athletes', {
   // The athlete record this account asked to be linked to; the secretariat decides
   claimId: text('claim_id'),
   claimedAt: text('claimed_at'),
-})
+}, (t) => [uniqueIndex('athletes_email_unique').on(t.email).where(sql`${t.retiredAt} IS NULL`)])
 
 // A one-time link sent by email: to confirm an address, or to choose a new password. Only a hash of the token is kept.
 export const emailTokens = sqliteTable('email_tokens', {

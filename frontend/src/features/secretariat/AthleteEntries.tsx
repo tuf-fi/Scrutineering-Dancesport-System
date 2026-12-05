@@ -7,14 +7,14 @@ import { entryLabel } from './entryLabel.ts'
 
 export interface EntryActions {
   onEnter: (entry: CompetitorRow) => void
-  onNumber: (entry: CompetitorRow) => void
+  onNumber?: (entry: CompetitorRow) => void
   onEdit: (entry: CompetitorRow) => void
   onDelete: (entry: CompetitorRow) => void
   onAddDetails: () => void
 }
 
 // In the athlete's side panel: each entry the athlete dances in, with what can be done to it
-export function AthleteEntries({ athlete, entries, plain, actions }: { athlete: string; entries: CompetitorRow[]; plain: (name: string) => string; actions?: EntryActions }) {
+export function AthleteEntries({ athlete, entries, plain, actions, competitionChosen }: { athlete: string; entries: CompetitorRow[]; plain: (name: string) => string; actions?: EntryActions; competitionChosen?: boolean }) {
   if (entries.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3">
@@ -33,16 +33,18 @@ export function AthleteEntries({ athlete, entries, plain, actions }: { athlete: 
         <section key={entry.id} aria-label={`Entry: ${competitorName(entry.names)}`} className="flex flex-col gap-3 border-t border-neutral-200 pt-4 first:border-t-0 first:pt-0">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-small font-semibold text-neutral-900">{entryLabel(entry, athlete, plain)}</h3>
-            <span className="font-mono text-small tabular-nums text-neutral-600">{entry.backNumber === null ? 'No back number' : `No. ${entry.backNumber}`}</span>
+            {competitionChosen && <span className="font-mono text-small tabular-nums text-neutral-600">{entry.backNumber === null ? 'No back number' : `No. ${entry.backNumber}`}</span>}
           </div>
           {actions && (
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" onClick={() => actions.onEnter(entry)}>
                 Enter in events
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => actions.onNumber(entry)}>
-                Set back number
-              </Button>
+              {actions.onNumber && (
+                <Button variant="secondary" size="sm" onClick={() => actions.onNumber?.(entry)}>
+                  Set back number
+                </Button>
+              )}
               <Button variant="secondary" size="sm" onClick={() => actions.onEdit(entry)}>
                 Edit entry
               </Button>

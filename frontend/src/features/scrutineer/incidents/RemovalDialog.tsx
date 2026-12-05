@@ -22,7 +22,7 @@ export function RemovalDialog({ open, onClose }: { open: boolean; onClose: () =>
     .filter((r) => r.type === RoundType.Final && r.status === RoundStatus.Published)
     .sort((a, b) => a.eventNumber - b.eventNumber)
   const results = useResults(eventId)
-  const people = useCompetitorRows()
+  const people = useCompetitorRows(competitionId)
   // Finalists cannot be removed, so they are not offered
   const couples = (eventId ? (results.data ?? []) : [])
     .filter((r) => r.stage !== 'final')

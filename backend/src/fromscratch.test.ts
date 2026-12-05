@@ -83,8 +83,8 @@ describe('2. secretariat registers', () => {
   })
 
   it('gives every competitor a back number', async () => {
-    expect(await app.ok<number>('assignBackNumbers', [], secretariat)).toBe(48)
-    expect(app.sqlite.prepare('SELECT count(DISTINCT back_number) AS n FROM competitors WHERE back_number IS NOT NULL').get()).toEqual({ n: 48 })
+    expect(await app.ok<number>('assignBackNumbers', [competitionId], secretariat)).toBe(48)
+    expect(app.sqlite.prepare('SELECT count(DISTINCT back_number) AS n FROM competition_competitors WHERE back_number IS NOT NULL').get()).toEqual({ n: 48 })
   })
 })
 
@@ -187,9 +187,9 @@ describe('5. results', () => {
   it('finalists are the lowest back numbers (all adjudicators marked alike)', async () => {
     for (const [size, eventId] of eventOf) {
       const rows = app.sqlite
-        .prepare('SELECT r.place, c.back_number AS b FROM results r JOIN competitors c ON c.id = r.competitor_id WHERE r.event_id = ? ORDER BY r.place')
+        .prepare('SELECT r.place, c.back_number AS b FROM results r JOIN competition_competitors c ON c.competitor_id = r.competitor_id AND c.competition_id = (SELECT competition_id FROM events WHERE id = r.event_id) WHERE r.event_id = ? ORDER BY r.place')
         .all(eventId) as Array<{ place: number; b: number }>
-      const all = app.sqlite.prepare('SELECT c.back_number AS b FROM entries e JOIN competitors c ON c.id = e.competitor_id WHERE e.event_id = ? ORDER BY c.back_number').all(eventId) as Array<{ b: number }>
+      const all = app.sqlite.prepare('SELECT c.back_number AS b FROM entries e JOIN competition_competitors c ON c.competitor_id = e.competitor_id AND c.competition_id = (SELECT competition_id FROM events WHERE id = e.event_id) WHERE e.event_id = ? ORDER BY c.back_number').all(eventId) as Array<{ b: number }>
       const finalists = Math.min(size, size >= 8 ? 6 : size)
       expect(rows.filter((r) => r.place <= finalists).map((r) => r.b)).toEqual(all.slice(0, finalists).map((r) => r.b))
     }

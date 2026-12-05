@@ -27,8 +27,7 @@ try {
   console.log(`${yes ? 'Imported' : 'Would import'} ${pkg.competitionName} (made ${pkg.exportedAt}):`)
   for (const [table, n] of Object.entries(counts.replaced)) if (n > 0) console.log(`  ${table}: ${n}`)
   for (const [table, n] of Object.entries(counts.added)) if (n > 0) console.log(`  ${table} added: ${n}`)
-  console.log(`  back numbers: ${counts.backNumbers}`)
-  if (!yes) console.log('Nothing was changed. Run again with --yes to keep it.')
+    if (!yes) console.log('Nothing was changed. Run again with --yes to keep it.')
 } catch (error) {
   console.error((error as Error).message)
   process.exitCode = 1

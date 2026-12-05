@@ -10,7 +10,7 @@ import { readPaymentSettings } from '../paymentSettings.ts'
 import { confirmCascade, removeCascade } from './cascade.ts'
 import { claimOf } from './athleteRecords.ts'
 import { reads } from './reads.ts'
-import { changeMemberPassword, isMember, markMemberNotificationsRead, memberCompetitors, memberNotifications, signOutMember } from './members.ts'
+import { changeMemberPassword, isMember, markMemberNotificationsRead, memberHistory, memberNotifications, signOutMember } from './members.ts'
 import { markStaffNotificationsRead, staffNotifications } from './staffAlerts.ts'
 import { MIN_PASSWORD, checkPhoto, clean, giveAthleteMembershipId, syncMembership, syncPerson } from './shared.ts'
 
@@ -69,7 +69,7 @@ export function createAthlete(ctx: Ctx, input: AthleteSignUp): SessionUser {
   if (!EMAIL.test(email) || email.length > 200) return fail('Enter a valid email address.')
   if (password.length < MIN_PASSWORD || password.length > 128) return fail(`Use a password of at least ${MIN_PASSWORD} characters.`)
   const photo = checkPhoto(input?.photo)
-  if (ctx.db.select().from(t.athletes).where(eq(t.athletes.email, email)).get()) {
+  if (ctx.db.select().from(t.athletes).where(and(eq(t.athletes.email, email), isNull(t.athletes.retiredAt))).get()) {
     return fail('An account with this email already exists. Sign in instead.', 409)
   }
   // With a mail provider the address is confirmed from the link in the email; without one it cannot be
@@ -80,9 +80,9 @@ export function createAthlete(ctx: Ctx, input: AthleteSignUp): SessionUser {
 }
 
 // The results and entries of some competitors, read straight from the database
-function activityOf(ctx: Ctx, competitorRows: Array<typeof t.competitors.$inferSelect>): MyActivity {
+function activityOf(ctx: Ctx, competitorRows: Array<typeof t.competitors.$inferSelect>, includes: (competitionId: string, competitorId: string) => boolean = () => true): MyActivity {
   const competitorIds = competitorRows.map((c) => c.id)
-  const results = competitorIds.flatMap((id) => reads.getCompetitorHistory(ctx, id))
+  const results = competitorIds.flatMap((id) => reads.getCompetitorHistory(ctx, id)).filter((r) => includes(r.competitionId, r.competitorId))
   const entries =
     competitorIds.length === 0
       ? []
@@ -93,6 +93,7 @@ function activityOf(ctx: Ctx, competitorRows: Array<typeof t.competitors.$inferS
           .innerJoin(t.competitions, eq(t.competitions.id, t.events.competitionId))
           .where(inArray(t.entries.competitorId, competitorIds))
           .all()
+          .filter(({ entry, competition }) => includes(competition.id, entry.competitorId))
           .map(({ entry, event, competition }) => ({
             entryId: entry.id,
             eventId: event.id,
@@ -134,8 +135,8 @@ export const athletes = {
     }
     const teamId = clean(input.teamId) || null
     const coachId = clean(input.coachId) || null
-    if (teamId && !ctx.db.select().from(t.teams).where(eq(t.teams.id, teamId)).get()) return fail('Choose a team from the list.')
-    if (coachId && !ctx.db.select().from(t.coaches).where(eq(t.coaches.id, coachId)).get()) return fail('Choose a coach from the list.')
+    if (teamId && !ctx.db.select().from(t.teams).where(and(eq(t.teams.id, teamId), isNull(t.teams.retiredAt))).get()) return fail('Choose a team from the list.')
+    if (coachId && !ctx.db.select().from(t.coaches).where(and(eq(t.coaches.id, coachId), isNull(t.coaches.retiredAt))).get()) return fail('Choose a coach from the list.')
     // A first team or coach is set straight away; changing one that is already there goes to the secretariat
     const nextTeam = row.teamId === null ? teamId : row.teamId
     const nextCoach = row.coachId === null ? coachId : row.coachId
@@ -225,7 +226,10 @@ export const athletes = {
   // Everything the database holds for the competitors that carry this athlete's name: no claim, no approval
   getMyActivity(ctx: Ctx): MyActivity {
     // A coach or team sees the activity of their own dancers
-    if (isMember(ctx)) return activityOf(ctx, memberCompetitors(ctx))
+    if (isMember(ctx)) {
+      const history = memberHistory(ctx)
+      return activityOf(ctx, history.competitors, history.includes)
+    }
     const me = normal(mine(ctx).name)
     const competitorRows = ctx.db.select().from(t.competitors).all().filter((c) => c.names.some((n) => normal(n) === me))
     return activityOf(ctx, competitorRows)
@@ -243,6 +247,7 @@ export const athletes = {
     return ctx.db
       .select()
       .from(t.athletes)
+      .where(isNull(t.athletes.retiredAt))
       .orderBy(desc(sql`rowid`))
       .all()
       .map((r) => ({
@@ -266,7 +271,7 @@ export const athletes = {
   },
 
   approveProfileChange(ctx: Ctx, id: string): void {
-    const row = found(ctx.db.select().from(t.athletes).where(eq(t.athletes.id, id)).get(), 'Athlete')
+    const row = found(ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), isNull(t.athletes.retiredAt))).get(), 'Athlete')
     const change = row.changeRequest
     if (!change || change.rejectedReason) return fail('This athlete has no change waiting.', 409)
     ctx.db
@@ -280,7 +285,7 @@ export const athletes = {
   },
 
   rejectProfileChange(ctx: Ctx, id: string, reason: string): void {
-    const row = found(ctx.db.select().from(t.athletes).where(eq(t.athletes.id, id)).get(), 'Athlete')
+    const row = found(ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), isNull(t.athletes.retiredAt))).get(), 'Athlete')
     if (!row.changeRequest || row.changeRequest.rejectedReason) return fail('This athlete has no change waiting.', 409)
     const rejectedReason = clean(reason)
     if (!rejectedReason) return fail('Say why it was turned down.')
@@ -290,7 +295,7 @@ export const athletes = {
   },
 
   confirmMembership(ctx: Ctx, id: string): void {
-    const row = found(ctx.db.select().from(t.athletes).where(eq(t.athletes.id, id)).get(), 'Athlete')
+    const row = found(ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), isNull(t.athletes.retiredAt))).get(), 'Athlete')
     if (!row.request) return fail('This athlete has no payment waiting.', 409)
     if (row.request.rejectedReason) return fail('This payment was already turned down. The athlete has to send it again.', 409)
     const membershipHistory = withEvent(row, { at: now(), kind: 'confirmed', year: row.request.year, method: row.request.method })
@@ -316,7 +321,7 @@ export const athletes = {
   },
 
   rejectMembership(ctx: Ctx, id: string, reason: string): void {
-    const row = found(ctx.db.select().from(t.athletes).where(eq(t.athletes.id, id)).get(), 'Athlete')
+    const row = found(ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), isNull(t.athletes.retiredAt))).get(), 'Athlete')
     if (!row.request) return fail('This athlete has no payment waiting.', 409)
     const rejectedReason = clean(reason)
     if (!rejectedReason) return fail('Say why it could not be confirmed.')
@@ -328,7 +333,7 @@ export const athletes = {
 
   // The one way to fix a wrong name or birth date
   correctAthlete(ctx: Ctx, id: string, input: { name: string; birthDate: string }): AthleteRow {
-    const row = found(ctx.db.select().from(t.athletes).where(eq(t.athletes.id, id)).get(), 'Athlete')
+    const row = found(ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), isNull(t.athletes.retiredAt))).get(), 'Athlete')
     const name = clean(input?.name)
     if (!name || name.length > 100) return fail('Enter the name.')
     const birthDate = clean(input?.birthDate)
@@ -340,7 +345,7 @@ export const athletes = {
   },
 
   deleteAthlete(ctx: Ctx, id: string, cascade?: boolean): void {
-    const row = found(ctx.db.select().from(t.athletes).where(eq(t.athletes.id, id)).get(), 'Athlete')
+    const row = found(ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), isNull(t.athletes.retiredAt))).get(), 'Athlete')
     confirmCascade(ctx, 'athlete', id, cascade)
     removeCascade(ctx, 'athlete', id)
     record(ctx.db, actor(ctx).id, 'Deleted an athlete account', row.name)

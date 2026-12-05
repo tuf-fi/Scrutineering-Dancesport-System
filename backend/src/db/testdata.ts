@@ -6,6 +6,7 @@ import type { Db } from './client.ts'
 import { priceSampleEvents } from './sample-fees.ts'
 import { sampleCompetitionImage } from './seed.ts'
 import * as t from './schema.ts'
+import { numberSamples, usedBackNumbers } from './seedNumbers.ts'
 
 // Test data for trying every screen: teams, coaches, athletes, adjudicators and competitions with events.
 // Nothing here can sign in (the athletes get a password nobody knows), so it is safe on a staging server.
@@ -85,7 +86,8 @@ export function addTestData(db: Db): TestDataReport {
     .run()
 
   // ---- Athletes: an account and the dancer record that carries the same name
-  const used = new Set(db.select({ n: t.competitors.backNumber }).from(t.competitors).all().map((c) => c.n).filter((n): n is number => n !== null))
+  const used = usedBackNumbers(db)
+  const numbers: Array<{ id: string; backNumber: number }> = []
   let nextBack = 1
   const competitors: Array<{ id: string; ageGroup: AgeGroup; teamId: string; name: string }> = []
   ATHLETES.forEach((name, i) => {
@@ -102,15 +104,14 @@ export function addTestData(db: Db): TestDataReport {
       .run()
     const id = `td-competitor-${i + 1}`
     while (used.has(nextBack)) nextBack++
-    const backNumber = db.select().from(t.competitors).where(eq(t.competitors.id, id)).get() ? undefined : nextBack
-    if (backNumber !== undefined) used.add(backNumber)
+    used.add(nextBack)
+    numbers.push({ id, backNumber: nextBack })
     db.insert(t.competitors)
       .values({
         id,
         names: [name],
         ageGroup,
         birthDate,
-        backNumber: backNumber ?? null,
         teamId: teamIds[team]!,
         details: { province: PROVINCES[team]!, coachId: coachIds[team]!, dancers: [{ birthDate, address, email, phone }], memberYear: 2026 },
       })
@@ -230,6 +231,7 @@ export function addTestData(db: Db): TestDataReport {
   const approver = db.select().from(t.staffUsers).where(eq(t.staffUsers.role, 'scrutineer')).get()?.id ?? 'td-seed'
   PAST.forEach((c, i) => make(c, `past-${i + 1}`, true, i + 1))
   UPCOMING.forEach((c, i) => make(c, `upcoming-${i + 1}`, false, i + 1))
+  numberSamples(db, numbers)
 
   priceSampleEvents(db, (e) => e.competitionId.startsWith('td-'))
   return {

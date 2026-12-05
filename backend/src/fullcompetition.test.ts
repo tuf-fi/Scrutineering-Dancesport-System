@@ -76,7 +76,7 @@ describe('a whole competition', () => {
     const events = app.sqlite.prepare('SELECT DISTINCT event_id AS id FROM rounds').all() as Array<{ id: string }>
     for (const { id } of events) {
       const results = app.sqlite
-        .prepare('SELECT r.competitor_id AS c, r.place, c.back_number AS b FROM results r JOIN competitors c ON c.id = r.competitor_id WHERE r.event_id = ? ORDER BY r.place, c.back_number')
+        .prepare('SELECT r.competitor_id AS c, r.place, c.back_number AS b FROM results r JOIN competition_competitors c ON c.competitor_id = r.competitor_id AND c.competition_id = (SELECT competition_id FROM events WHERE id = r.event_id) WHERE r.event_id = ? ORDER BY r.place, c.back_number')
         .all(id) as Array<{ c: string; place: number; b: number }>
       expect(results.length, `results for ${id}`).toBeGreaterThan(0)
       expect(new Set(results.map((r) => r.c)).size).toBe(results.length)

@@ -13,7 +13,20 @@ export const useCompetition = (id: string) =>
 
 export const useTeams = () => useQuery({ queryKey: ['teams'], queryFn: api.getTeams })
 export const useCompetitors = () =>
-  useQuery({ queryKey: ['competitors'], queryFn: api.getCompetitors })
+  useQuery({ queryKey: ['competitors'], queryFn: () => api.getCompetitors() })
+
+// The competitors as they were in an event's competition: back number and team
+export function useEventCompetitors(eventId: string) {
+  const event = useQuery({ queryKey: ['event', eventId], queryFn: () => api.getEvent(eventId), enabled: Boolean(eventId) })
+  const competitionId = event.data?.competitionId
+  const people = useQuery({ queryKey: ['competitors', competitionId], queryFn: () => api.getCompetitors(competitionId), enabled: Boolean(competitionId) })
+  return {
+    data: people.data,
+    isLoading: event.isLoading || people.isLoading,
+    isError: event.isError || people.isError,
+    refetch: () => Promise.all([event.refetch(), people.refetch()]),
+  }
+}
 
 // The events an adjudicator was on the panel of; only loaded while their detail panel is open
 export const useAdjudicatorAssignments = (adjudicatorId: string | undefined) =>

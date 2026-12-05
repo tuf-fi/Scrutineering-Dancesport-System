@@ -36,7 +36,9 @@ The fees come from the registration fees the admin set (the organizer's 2026 ent
 
 ## Before the event
 1. **Athletes**: check names and teams. **Import CSV** adds a list; **Add athlete** adds one.
-2. Assign back numbers: **Assign back numbers** gives every competitor one. Change a single one with **Set back number** in the athlete's side panel.
+2. Back numbers belong to one competition, so a number can go to someone else at the next. Choose the competition on **Athletes**, then **Assign back numbers** gives everyone entered one. Change a single one with **Set back number** in the athlete's side panel.
+
+   Deleting an athlete or dancer who has danced or paid keeps their past results. They come off events that have not started, and an athlete can no longer sign in. The delete box lists what stays and what goes.
 3. **Events**: check each event's entries. **Schedule**: put the events in running order.
 4. **Rounds**: how many couples go through each round comes from the scrutineer's **Advancement** table (by number of entries). In an event's Rounds dialog, **Use the table** puts its rounds back; you can still change one event until it starts.
 5. **Heats**: split a big round into groups (choose the round and how many per heat, **Split evenly**, **Save heats**). The program and its printout show each round's heats, for example 7 | 8. The scrutineer and admin have the same page.

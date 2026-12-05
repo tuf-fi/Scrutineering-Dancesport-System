@@ -1,5 +1,5 @@
 import { useParams } from 'react-router'
-import { useCompetitorRows, useHeatAssignments } from '../../hooks/index.ts'
+import { useEventCompetitorRows, useHeatAssignments } from '../../hooks/index.ts'
 import { ROUND_TYPE_LABEL, competitorName } from '../../lib/format.ts'
 import { PrintSheet } from './PrintSheet.tsx'
 import { PrintState } from './PrintState.tsx'
@@ -11,7 +11,7 @@ export function HeatListPage() {
   const { eventId = '' } = useParams()
   const ctx = usePrintContext(eventId)
   const assignments = useHeatAssignments(ctx.round?.id ?? '')
-  const people = useCompetitorRows()
+  const people = useEventCompetitorRows(eventId)
 
   return (
     <PrintState ctx={ctx} failed={assignments.isError || people.isError} onRetry={() => void Promise.all([assignments.refetch(), people.refetch()])}>

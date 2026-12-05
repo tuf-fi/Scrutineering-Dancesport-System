@@ -1,6 +1,6 @@
 import { useParams } from 'react-router'
 import { EmptyState } from '../../components/ui/index.ts'
-import { useCompetitorRows, useRecallTable } from '../../hooks/index.ts'
+import { useEventCompetitorRows, useRecallTable } from '../../hooks/index.ts'
 import { ROUND_TYPE_LABEL, competitorName } from '../../lib/format.ts'
 import { PrintSheet } from './PrintSheet.tsx'
 import { PrintState } from './PrintState.tsx'
@@ -13,7 +13,7 @@ export function QualifiedPage() {
   const ctx = usePrintContext(eventId)
   const hasRecall = ctx.round?.recallNumber != null
   const recall = useRecallTable(ctx.round?.id ?? '', hasRecall)
-  const people = useCompetitorRows()
+  const people = useEventCompetitorRows(eventId)
 
   return (
     <PrintState ctx={ctx} failed={recall.isError || people.isError} onRetry={() => void Promise.all([recall.refetch(), people.refetch()])}>

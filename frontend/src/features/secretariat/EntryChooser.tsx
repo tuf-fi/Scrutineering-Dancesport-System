@@ -9,12 +9,15 @@ export function EntryChooser({
   athlete,
   entries,
   plain,
+  numbered,
   onChoose,
   onClose,
 }: {
   athlete: string | null
   entries: CompetitorRow[]
   plain: (name: string) => string
+  // Back numbers show only when a competition is chosen
+  numbered?: boolean
   onChoose: (entry: CompetitorRow) => void
   onClose: () => void
 }) {
@@ -33,7 +36,7 @@ export function EntryChooser({
                 <span className="truncate text-small text-neutral-600">{entry.teamName}</span>
               </span>
               <span className="flex shrink-0 items-center gap-3">
-                <span className="font-mono text-small tabular-nums text-gold-700">{entry.backNumber === null ? 'No number' : `No. ${entry.backNumber}`}</span>
+                {numbered && <span className="font-mono text-small tabular-nums text-gold-700">{entry.backNumber === null ? 'No number' : `No. ${entry.backNumber}`}</span>}
                 <ArrowRight aria-hidden className="size-4 text-neutral-400 transition-all group-hover:-rotate-45 group-hover:text-gold-600" />
               </span>
             </button>

@@ -1,5 +1,5 @@
 import { Role, listedInBicolAthletes, type AdjudicatorAssignment, type CompetitorHistoryLine, type PaymentStatus, type RankingFilter } from '@bis/shared'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql, isNull } from 'drizzle-orm'
 import { found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
 import {
@@ -21,7 +21,7 @@ import {
   toRankingPoint,
   toResult,
   toRound,
-  toStaff,
+  toStaff, registrationsOf
 } from './shared.ts'
 
 export const reads = {
@@ -47,17 +47,20 @@ export const reads = {
     ctx.db.select().from(t.entries).where(eq(t.entries.eventId, eventId)).all().map(toEntry),
 
   // Everyone but admin and secretariat gets names, back number and team only; birth dates and contact details stay private
-  getCompetitors: (ctx: Ctx) => {
+  // With a competition, back numbers and teams are the ones of that competition
+  getCompetitors: (ctx: Ctx, competitionId?: string) => {
+    const registered = competitionId ? registrationsOf(ctx, competitionId) : null
+    const teams = new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
     const sees = ctx.user?.role === Role.Admin || ctx.user?.role === Role.Secretariat
     return ctx.db
       .select()
       .from(t.competitors)
       .orderBy(asc(t.competitors.id))
       .all()
-      .map((c) => toCompetitor(sees ? c : { ...c, details: null }))
+      .map((c) => toCompetitor(sees ? c : { ...c, details: null }, registered?.get(c.id), teams.get(c.teamId)))
   },
 
-  getTeams: (ctx: Ctx) => ctx.db.select().from(t.teams).orderBy(desc(sql`rowid`)).all().map(toTeam),
+  getTeams: (ctx: Ctx) => ctx.db.select().from(t.teams).where(isNull(t.teams.retiredAt)).orderBy(desc(sql`rowid`)).all().map(toTeam),
 
   getAdjudicators: (ctx: Ctx) =>
     ctx.db

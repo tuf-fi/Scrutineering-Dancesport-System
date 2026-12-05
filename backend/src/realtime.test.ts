@@ -67,7 +67,7 @@ describe('live updates', () => {
     const staffGot = listen(watcher, ['changed', 'submissions'])
     const guestGot = listen(guest, ['changed', 'submissions', 'floor'])
 
-    expect((await call('assignBackNumbers', [], staff)).status).toBe(200)
+    expect((await call('assignBackNumbers', ['comp-sorsogon-2026'], staff)).status).toBe(200)
     await settle()
     expect(staffGot.some((m) => m.event === 'changed' && m.payload.scope === 'assignBackNumbers')).toBe(true)
     expect(guestGot).toEqual([])
@@ -151,7 +151,7 @@ describe('live updates', () => {
     const forged = await connect('bis_session=not.a.token')
     const got = listen(forged, ['changed'])
     const staff = await signIn('/api/auth/staff', { username: 'secretariat@sample.example', password: SAMPLE_PASSWORD })
-    await call('assignBackNumbers', [], staff)
+    await call('assignBackNumbers', ['comp-sorsogon-2026'], staff)
     await settle()
     expect(got).toEqual([])
   })

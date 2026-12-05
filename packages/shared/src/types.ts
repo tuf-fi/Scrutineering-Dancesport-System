@@ -68,7 +68,6 @@ export interface OfflineDayInfo {
 export interface OfflineDayCounts {
   replaced: Record<string, number>
   added: Record<string, number>
-  backNumbers: number
 }
 
 export interface Event {
@@ -119,8 +118,13 @@ export interface Competitor {
   id: Id
   // A couple has two names; a solo dancer has one
   names: string[]
+  // The back number in the competition asked for; null when none was asked for or none is given yet
   backNumber: number | null
+  // The team danced for in that competition, otherwise the current one
   teamId: Id
+  teamName?: string
+  // Removed after dancing: kept so past results show who danced; on no new entry
+  retired?: boolean
   details?: CompetitorDetails
 }
 

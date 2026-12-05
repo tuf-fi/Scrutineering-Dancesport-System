@@ -17,7 +17,7 @@ import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
 import { pointsForResults, recomputeEventPoints, type PlacedResult } from './ranking.ts'
 import { computePlaces } from './scrutiny.ts'
-import { backNumbers, fieldOf, getEventRow, removedFrom, roundIdentities, roundsOfEvent } from './shared.ts'
+import { backNumbers, competitionIdOf, fieldOf, getEventRow, removedFrom, roundIdentities, roundsOfEvent } from './shared.ts'
 
 type Row = typeof t.incidents.$inferSelect
 type Event = typeof t.events.$inferSelect
@@ -67,7 +67,7 @@ function changesBetween(ctx: Ctx, event: Event, next: Places): PlaceChange[] {
   const nextOf = new Map<string, PlacedResult>(next.map((r) => [r.competitorId, r]))
   const ids = [...new Set([...beforeOf.keys(), ...nextOf.keys()])]
   const people = new Map(ids.length === 0 ? [] : ctx.db.select().from(t.competitors).where(inArray(t.competitors.id, ids)).all().map((c) => [c.id, c]))
-  const numbers = backNumbers(ctx, ids)
+  const numbers = backNumbers(ctx, event.competitionId, ids)
   const range = (r: PlacedResult | undefined) => (r ? { from: r.placeFrom, to: r.placeTo } : null)
   return ids
     .map((competitorId) => ({
@@ -215,7 +215,7 @@ export const incidents = {
       id: newId(),
       eventId,
       competitorId,
-      backNumber: competitor.backNumber,
+      backNumber: backNumbers(ctx, competitionIdOf(ctx, eventId), [competitorId]).get(competitorId) ?? null,
       names: competitor.names,
       reason,
       note: text,

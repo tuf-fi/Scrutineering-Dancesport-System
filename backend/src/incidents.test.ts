@@ -45,7 +45,7 @@ beforeAll(async () => {
   `)
   await app.ok('generatePins', [COMP], admin)
   const biggest = app.sqlite
-    .prepare('SELECT e.event_id AS id, count(*) AS n FROM entries e JOIN events ev ON ev.id = e.event_id JOIN competitors c ON c.id = e.competitor_id WHERE ev.competition_id = ? AND e.scratched = 0 AND c.back_number IS NOT NULL AND json_array_length(ev.dances) = 1 GROUP BY e.event_id ORDER BY n DESC LIMIT 1')
+    .prepare('SELECT e.event_id AS id, count(*) AS n FROM entries e JOIN events ev ON ev.id = e.event_id JOIN competition_competitors c ON c.competitor_id = e.competitor_id AND c.competition_id = ev.competition_id WHERE ev.competition_id = ? AND e.scratched = 0 AND c.back_number IS NOT NULL AND json_array_length(ev.dances) = 1 GROUP BY e.event_id ORDER BY n DESC LIMIT 1')
     .get(COMP) as { id: string; n: number }
   eventId = biggest.id
   expect(biggest.n, 'enough couples for two cuts').toBeGreaterThanOrEqual(8)

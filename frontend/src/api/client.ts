@@ -126,7 +126,7 @@ export const getCompetition = (id: string) => call<Competition>('getCompetition'
 export const getEvents = (competitionId?: string) => call<Event[]>('getEvents', competitionId)
 export const getEvent = (id: string) => call<Event>('getEvent', id)
 export const getEntries = (eventId: string) => call<Entry[]>('getEntries', eventId)
-export const getCompetitors = () => call<Competitor[]>('getCompetitors')
+export const getCompetitors = (competitionId?: string) => call<Competitor[]>('getCompetitors', competitionId)
 export const getTeams = () => call<Team[]>('getTeams')
 export const getAdjudicators = () => call<Adjudicator[]>('getAdjudicators')
 export const getAdjudicatorPins = (competitionId: string) => call<AdjudicatorPin[]>('getAdjudicatorPins', competitionId)
@@ -197,15 +197,15 @@ export const getCompetitionEntries = (competitionId: string) => call<Entry[]>('g
 export const getEntryRows = (eventId: string) => call<EntryRow[]>('getEntryRows', eventId)
 export const setEntryScratched = (_actorId: string, entryId: string, scratched: boolean) =>
   call<EntryRow>('setEntryScratched', entryId, scratched)
-export const getCompetitorRows = () => call<CompetitorRow[]>('getCompetitorRows')
+export const getCompetitorRows = (competitionId?: string) => call<CompetitorRow[]>('getCompetitorRows', competitionId)
 export const addAthlete = (_actorId: string, input: { names: string[]; teamId: string; details?: CompetitorDetails }) =>
   call<CompetitorRow>('addAthlete', input)
 export const findSimilarCompetitors = (names: string[]) => call<CompetitorRow[]>('findSimilarCompetitors', names)
 export const createCompetitor = (_actorId: string, input: { names: string[]; teamId: string; details?: CompetitorDetails }) =>
   call<CompetitorRow>('createCompetitor', input)
-export const setBackNumber = (_actorId: string, competitorId: string, backNumber: number | null) =>
-  call<CompetitorRow>('setBackNumber', competitorId, backNumber)
-export const assignBackNumbers = (_actorId: string) => call<number>('assignBackNumbers')
+export const setBackNumber = (_actorId: string, competitionId: string, competitorId: string, backNumber: number | null) =>
+  call<CompetitorRow>('setBackNumber', competitionId, competitorId, backNumber)
+export const assignBackNumbers = (_actorId: string, competitionId: string) => call<number>('assignBackNumbers', competitionId)
 export const importCompetitors = (_actorId: string, rows: Array<{ names: string[]; teamName: string }>) =>
   call<ImportResult>('importCompetitors', rows)
 // The server reads the file itself, so quoted fields with commas come through intact

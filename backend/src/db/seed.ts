@@ -31,6 +31,7 @@ import { newId } from '../ids.ts'
 import { priceSampleEvents } from './sample-fees.ts'
 import type { Db } from './client.ts'
 import * as t from './schema.ts'
+import { numberSamples } from './seedNumbers.ts'
 
 interface SampleData {
   currentCompetitionId: string
@@ -170,7 +171,7 @@ export function seedSampleData(db: Db) {
       tx.insert(t.competitions).values(batch.map((c) => ({ ...c, image: sampleCompetitionImage() }))).run(),
     )
     insertAll(data.teams, (batch) => tx.insert(t.teams).values(batch).run())
-    insertAll(data.competitors, (batch) => tx.insert(t.competitors).values(batch).run())
+    insertAll(data.competitors, (batch) => tx.insert(t.competitors).values(batch.map(({ backNumber: _, teamName: __, retired: ___, ...c }) => c)).run())
 
     // Events run in event-number order until the secretariat moves them
     const position = new Map<string, number>()
@@ -209,6 +210,7 @@ export function seedSampleData(db: Db) {
     insertAll(data.entries, (batch) =>
       tx.insert(t.entries).values(batch.map((e) => ({ id: e.id, eventId: e.eventId, competitorId: e.competitorId, scratched: e.scratched, paymentId: e.paymentId, late: e.late ?? false }))).run(),
     )
+    numberSamples(tx as unknown as Db, data.competitors)
 
     insertAll(data.adjudicators, (batch) => tx.insert(t.adjudicators).values(batch).run())
     insertAll(data.adjudicatorPins, (batch) => tx.insert(t.adjudicatorPins).values(batch).run())
@@ -380,7 +382,7 @@ export function addSampleAthleteData(db: Db) {
 
   // A competitor carrying the athlete's name, as it is now: the account finds results, rankings and entries by name
   db.insert(t.competitors)
-    .values({ id: 'c-ana-cruz', names: [athlete.name], backNumber: 401, teamId, ageGroup: 'junior_1', birthDate: '2012-04-18' })
+    .values({ id: 'c-ana-cruz', names: [athlete.name], teamId, ageGroup: 'junior_1', birthDate: '2012-04-18' })
     .onConflictDoUpdate({ target: t.competitors.id, set: { names: [athlete.name] } })
     .run()
   const POINTS = [200, 180, 160, 140, 120, 100]
@@ -414,6 +416,7 @@ export function addSampleAthleteData(db: Db) {
       db.insert(t.entries).values({ id: `en-ana-${event.id}`, eventId: event.id, competitorId: 'c-ana-cruz', scratched: competitionId === 'comp-naga-2027' && i === 1 }).onConflictDoNothing().run()
     })
   }
+  numberSamples(db, [{ id: 'c-ana-cruz', backNumber: 401 }])
 }
 
 const PROVINCES = ['Albay', 'Camarines Sur', 'Camarines Norte', 'Sorsogon', 'Catanduanes', 'Masbate']

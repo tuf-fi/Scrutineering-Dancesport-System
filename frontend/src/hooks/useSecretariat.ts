@@ -14,8 +14,21 @@ export const useCompetitionEntries = (competitionId: string) =>
 export const useEntryRows = (eventId: string) =>
   useQuery({ queryKey: ['entry-rows', eventId], queryFn: () => api.getEntryRows(eventId) })
 
-export const useCompetitorRows = () =>
-  useQuery({ queryKey: ['competitor-rows'], queryFn: api.getCompetitorRows })
+// With a competition: its back numbers and teams
+export const useCompetitorRows = (competitionId?: string) =>
+  useQuery({ queryKey: ['competitor-rows', competitionId ?? ''], queryFn: () => api.getCompetitorRows(competitionId) })
+
+export function useEventCompetitorRows(eventId: string) {
+  const event = useQuery({ queryKey: ['event', eventId], queryFn: () => api.getEvent(eventId), enabled: Boolean(eventId) })
+  const competitionId = event.data?.competitionId
+  const people = useQuery({ queryKey: ['competitor-rows', competitionId], queryFn: () => api.getCompetitorRows(competitionId), enabled: Boolean(competitionId) })
+  return {
+    data: people.data,
+    isLoading: event.isLoading || people.isLoading,
+    isError: event.isError || people.isError,
+    refetch: () => Promise.all([event.refetch(), people.refetch()]),
+  }
+}
 
 export const useLateEntries = (competitionId: string) =>
   useQuery({ queryKey: ['late-entries', competitionId], queryFn: () => api.getLateEntries(competitionId) })
@@ -49,12 +62,12 @@ export const useCreateCompetitor = () =>
 
 export const useSetBackNumber = () =>
   useWrite(
-    (v: { id: string; backNumber: number | null }) => api.setBackNumber(actor(), v.id, v.backNumber),
+    (v: { competitionId: string; id: string; backNumber: number | null }) => api.setBackNumber(actor(), v.competitionId, v.id, v.backNumber),
     ['competitor-rows', 'entry-rows'],
   )
 
 export const useAssignBackNumbers = () =>
-  useWrite(() => api.assignBackNumbers(actor()), ['competitor-rows', 'entry-rows'])
+  useWrite((competitionId: string) => api.assignBackNumbers(actor(), competitionId), ['competitor-rows', 'entry-rows'])
 
 // The file's text goes to the server, which reads it (quoted fields with commas included)
 export const useImportCompetitors = () =>

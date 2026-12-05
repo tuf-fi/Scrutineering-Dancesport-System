@@ -6,6 +6,7 @@ import type { Db } from './client.ts'
 import { priceSampleEvents } from './sample-fees.ts'
 import { sampleCompetitionImage } from './seed.ts'
 import * as t from './schema.ts'
+import { numberSamples, usedBackNumbers } from './seedNumbers.ts'
 
 // A small competition for trying rounds that run side by side. Every id starts with "td-", so db:testdata:clear removes it.
 // E1 (A, B, C), E2 (D, E, F) and E3 (G, H, I) have different adjudicators, so all three can start together. E4 to E8 share adjudicators with them and cannot start while those are marking.
@@ -40,13 +41,15 @@ export function addFloorDemo(db: Db): { competitionId: string; missing: string[]
     .onConflictDoNothing()
     .run()
 
-  const used = new Set(db.select({ n: t.competitors.backNumber }).from(t.competitors).all().map((c) => c.n).filter((n): n is number => n !== null))
+  const used = usedBackNumbers(db)
+  const numbers: Array<{ id: string; backNumber: number }> = []
   let back = 1
   const noPassword = hashPassword(randomBytes(24).toString('hex'))
   const competitorIds = NAMES.map((name, i) => {
     const id = `td-floor-competitor-${i + 1}`
     while (used.has(back)) back++
     used.add(back)
+    numbers.push({ id, backNumber: back })
     const birthDate = `2017-0${1 + i}-1${i}`
     const email = `floor-${i + 1}@testdata.example`
     db.insert(t.athletes)
@@ -54,7 +57,7 @@ export function addFloorDemo(db: Db): { competitionId: string; missing: string[]
       .onConflictDoNothing()
       .run()
     db.insert(t.competitors)
-      .values({ id, names: [name], ageGroup, birthDate, backNumber: back, teamId: 'td-floor-team', details: { province: 'Camarines Sur', coachId: null, dancers: [{ birthDate, address: 'Rizal Street, Naga City', email, phone: '0920 555 0000' }], memberYear: 2026 } })
+      .values({ id, names: [name], ageGroup, birthDate, teamId: 'td-floor-team', details: { province: 'Camarines Sur', coachId: null, dancers: [{ birthDate, address: 'Rizal Street, Naga City', email, phone: '0920 555 0000' }], memberYear: 2026 } })
       .onConflictDoNothing()
       .run()
     return id
@@ -92,6 +95,7 @@ export function addFloorDemo(db: Db): { competitionId: string; missing: string[]
     pins.add(pin)
     db.insert(t.adjudicatorPins).values({ competitionId, adjudicatorId: a.id, pin }).run()
   }
+  numberSamples(db, numbers)
   priceSampleEvents(db, (e) => e.competitionId === competitionId)
   return { competitionId, missing: [] }
 }

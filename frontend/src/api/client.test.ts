@@ -131,7 +131,7 @@ describe('answers', () => {
 
   it('turns a server message into an error with its status', async () => {
     answerNext(() => reply(409, { error: 'Back number 4 is already taken.' }))
-    const error = await client.setBackNumber('s', 'c1', 4).catch((e: unknown) => e)
+    const error = await client.setBackNumber('s', 'comp1', 'c1', 4).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 409, message: 'Back number 4 is already taken.' })
     expect(isNetworkError(error)).toBe(false)

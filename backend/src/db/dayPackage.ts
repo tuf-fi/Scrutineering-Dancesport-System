@@ -5,7 +5,7 @@ import type { Sqlite } from './client.ts'
 // online server as one file. The online server holds the competition's day data still while the laptop has it, so the file
 // replaces it: nothing is merged, nothing can disagree.
 
-export const DAY_FORMAT = 'bis-day-1'
+export const DAY_FORMAT = 'bis-day-2'
 
 type Row = Record<string, unknown>
 
@@ -18,14 +18,11 @@ export interface DayPackage {
   replaced: Record<string, Row[]>
   // Rows made at the venue that the online server may not have: teams, coaches, dancers, an extra event, audit entries
   added: Record<string, Row[]>
-  // Back numbers given or changed at the venue
-  backNumbers: Array<{ id: string; backNumber: number | null }>
 }
 
 export interface DayCounts {
   replaced: Record<string, number>
   added: Record<string, number>
-  backNumbers: number
 }
 
 const EVENTS = 'SELECT id FROM events WHERE competition_id = ?'
@@ -35,6 +32,8 @@ const PANELS = `SELECT id FROM panels WHERE event_id IN (${EVENTS})`
 
 // Parents first, so a table is put back after the tables it points to
 const REPLACED: Array<{ table: string; where: string }> = [
+  // Before entries, whose trigger would otherwise write these rows again
+  { table: 'competition_competitors', where: 'competition_id = ?' },
   { table: 'payments', where: 'competition_id = ?' },
   { table: 'entry_requests', where: 'competition_id = ?' },
   { table: 'entries', where: `event_id IN (${EVENTS})` },
@@ -94,7 +93,6 @@ export function exportDay(sqlite: Sqlite, competitionId: string): DayPackage {
     exportedAt: new Date().toISOString(),
     replaced: Object.fromEntries(REPLACED.map((s) => [s.table, select(s.table, s.where)])),
     added: Object.fromEntries(ADDED.map((s) => [s.table, select(s.table, s.where)])),
-    backNumbers: (sqlite.prepare('SELECT id, back_number AS backNumber FROM competitors').all() as DayPackage['backNumbers']),
   }
 }
 
@@ -114,7 +112,7 @@ export function importDay(sqlite: Sqlite, pkg: DayPackage, options: { dryRun?: b
     }
   }
 
-  const counts: DayCounts = { replaced: {}, added: {}, backNumbers: 0 }
+  const counts: DayCounts = { replaced: {}, added: {} }
   const insert = (verb: string, table: string, row: Row) => {
     const columns = Object.keys(row)
     return sqlite
@@ -149,13 +147,11 @@ export function importDay(sqlite: Sqlite, pkg: DayPackage, options: { dryRun?: b
       counts.added[spec.table] = n
     }
 
-    // Back numbers: cleared and then set, so two dancers can swap numbers
-    const numbers = pkg.backNumbers ?? []
-    const clear = sqlite.prepare('UPDATE competitors SET back_number = NULL WHERE id = ?')
-    const set = sqlite.prepare('UPDATE competitors SET back_number = ? WHERE id = ?')
-    for (const b of numbers) clear.run(b.id)
-    for (const b of numbers) if (b.backNumber !== null) set.run(b.backNumber, b.id)
-    counts.backNumbers = numbers.length
+    // Removed at the venue: removed here too
+    for (const table of ['teams', 'coaches', 'competitors']) {
+      const retire = sqlite.prepare(`UPDATE ${table} SET retired_at = ? WHERE id = ? AND retired_at IS NULL`)
+      for (const row of pkg.added[table] ?? []) if (row.retired_at) retire.run(row.retired_at as string, row.id as string)
+    }
 
     // The competition's day data: emptied from the last table to the first, then filled from the first to the last
     for (const spec of [...REPLACED].reverse()) sqlite.prepare(`DELETE FROM ${q(spec.table)} WHERE ${spec.where}`).run(pkg.competitionId)

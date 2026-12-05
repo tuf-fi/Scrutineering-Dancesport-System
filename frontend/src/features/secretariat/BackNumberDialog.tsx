@@ -6,7 +6,7 @@ import { competitorName } from '../../lib/format.ts'
 
 const FORM_ID = 'back-number-form'
 
-function BackNumberForm({ competitor, onDone }: { competitor: CompetitorRow; onDone: () => void }) {
+function BackNumberForm({ competitionId, competitor, onDone }: { competitionId: string; competitor: CompetitorRow; onDone: () => void }) {
   const save = useSetBackNumber()
   const [value, setValue] = useState(competitor.backNumber?.toString() ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -17,7 +17,7 @@ function BackNumberForm({ competitor, onDone }: { competitor: CompetitorRow; onD
     if (text !== '' && !/^\d+$/.test(text)) return setError('Use a whole number, or leave empty to clear it.')
     setError(null)
     save.mutate(
-      { id: competitor.id, backNumber: text === '' ? null : Number(text) },
+      { competitionId, id: competitor.id, backNumber: text === '' ? null : Number(text) },
       {
         onSuccess: () => {
           toast.success('Back number saved')
@@ -43,7 +43,7 @@ function BackNumberForm({ competitor, onDone }: { competitor: CompetitorRow; onD
   )
 }
 
-export function BackNumberDialog({ competitor, onClose }: { competitor: CompetitorRow | null; onClose: () => void }) {
+export function BackNumberDialog({ competitionId, competitor, onClose }: { competitionId: string; competitor: CompetitorRow | null; onClose: () => void }) {
   return (
     <Dialog
       open={competitor !== null}
@@ -61,7 +61,7 @@ export function BackNumberDialog({ competitor, onClose }: { competitor: Competit
         </>
       }
     >
-      {competitor && <BackNumberForm key={competitor.id} competitor={competitor} onDone={onClose} />}
+      {competitor && <BackNumberForm key={competitor.id} competitionId={competitionId} competitor={competitor} onDone={onClose} />}
     </Dialog>
   )
 }

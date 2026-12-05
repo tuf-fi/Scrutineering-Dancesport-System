@@ -24,6 +24,7 @@ import { syncEventSlots } from './program.ts'
 import {
   activeEntryRows,
   backNumbers,
+  competitionIdOf,
   fieldOf,
   getEventRow,
   getRoundRow,
@@ -53,8 +54,8 @@ const competitionRow = (ctx: Ctx, id: string) =>
   found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, id)).get(), 'Competition')
 
 // The first heat a final is danced in: finals are one group
-export const groupsFor = (ctx: Ctx, round: { type: string }, ids: string[]) =>
-  round.type === 'final' ? [ids] : splitIntoHeats(ctx, ids)
+export const groupsFor = (ctx: Ctx, round: { type: string; eventId: string }, ids: string[]) =>
+  round.type === 'final' ? [ids] : splitIntoHeats(ctx, competitionIdOf(ctx, round.eventId), ids)
 
 // ---- Planning and the floor ----
 
@@ -143,7 +144,7 @@ export const rounds = {
       roundsOfEvent(ctx, event.id).map((round) => {
         const kept = currentHeatGroups(ctx, round)
         const groups = kept.length > 0 ? kept : groupsFor(ctx, round, fieldOf(ctx, round))
-        const numbers = backNumbers(ctx, groups.flat())
+        const numbers = backNumbers(ctx, competitionId, groups.flat())
         const heats = groups.map((ids) => ids.filter((id) => !removed.get(event.id)?.has(id)).flatMap((id) => numbers.get(id) ?? []).sort((a, b) => a - b))
         return { eventId: event.id, roundType: round.type as RoundType, heats }
       }),
@@ -313,7 +314,7 @@ function markingTask(ctx: Ctx, round: typeof t.rounds.$inferSelect): MarkingTask
   const event = getEventRow(ctx, round.eventId)
   const heats = heatsOfRound(ctx, round.id)
   const ids = fieldOf(ctx, round)
-  const numbers = backNumbers(ctx, ids)
+  const numbers = backNumbers(ctx, event.competitionId, ids)
   const heatOf = new Map(heats.flatMap((h) => h.competitorIds.map((id) => [id, h.number] as const)))
   return {
     round: toRound(round),

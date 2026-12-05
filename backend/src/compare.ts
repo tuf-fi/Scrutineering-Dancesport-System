@@ -37,7 +37,7 @@ export function compareResults(sqlite: Sqlite, competitionId: string, csv: strin
   const rows = sqlite
     .prepare(
       `SELECT ev.number AS event, c.back_number AS back, r.place_from AS place
-       FROM results r JOIN events ev ON ev.id = r.event_id JOIN competitors c ON c.id = r.competitor_id
+       FROM results r JOIN events ev ON ev.id = r.event_id JOIN competition_competitors c ON c.competitor_id = r.competitor_id AND c.competition_id = ev.competition_id
        WHERE ev.competition_id = ? AND c.back_number IS NOT NULL`,
     )
     .all(competitionId) as Array<{ event: number; back: number; place: number }>

@@ -67,7 +67,7 @@ describe('the day file', () => {
     const file = await get(venue, `/api/offline/day?competition=${competitionId}`, venueAdmin)
     expect(file.statusCode).toBe(200)
     const pkg = JSON.parse(file.body)
-    expect(pkg.format).toBe('bis-day-1')
+    expect(pkg.format).toBe('bis-day-2')
 
     // Not handed over yet: refused, and nothing changes
     expect((await post(online, '/api/offline/day', pkg, admin)).statusCode).toBe(409)
@@ -92,6 +92,6 @@ describe('the day file', () => {
   it('is not loaded on the venue laptop, and the laptop cannot hand a competition over', async () => {
     const venueAdmin = await venue.signIn.staff('admin')
     expect((await venue.call('startOfflineDay', [competitionId], venueAdmin)).status).toBe(400)
-    expect((await post(venue, '/api/offline/day', { format: 'bis-day-1' }, venueAdmin)).statusCode).toBe(409)
+    expect((await post(venue, '/api/offline/day', { format: 'bis-day-2' }, venueAdmin)).statusCode).toBe(409)
   })
 })

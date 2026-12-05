@@ -43,6 +43,9 @@ import {
   heatsOfRound,
   panelAdjudicatorIds,
   roundIdentities,
+  competitionIdOf,
+  registrationsOf,
+  teamNamesIn,
   removedByEvent,
   removedFrom,
   roundAdjudicatorIds,
@@ -102,7 +105,7 @@ function recallTable(ctx: Ctx, roundId: string): RecallTable {
   const { result, field, counted } = callbackFor(ctx, round, recall)
   const panel = roundAdjudicatorIds(ctx, round)
   const submitted = new Set(counted)
-  const numbers = backNumbers(ctx, field)
+  const numbers = backNumbers(ctx, competitionIdOf(ctx, round.eventId), field)
   const people = peopleOf(ctx, field)
   const stored = result.tie ? tieDecisionOf(ctx, roundId) : null
   const decision = stored && { ...stored, confirmedByName: staffName(ctx, stored.confirmedBy) }
@@ -174,7 +177,7 @@ function skatingTable(ctx: Ctx, roundId: string): SkatingTable {
   const markedBy = new Set(roundMarks.map((m) => m.adjudicatorId))
   const complete = panel.length > 0 && panel.every((id) => markedBy.has(id))
   const ids = [...new Set(roundMarks.map((m) => m.competitorId)), ...fieldOf(ctx, round)]
-  const numbers = backNumbers(ctx, ids)
+  const numbers = backNumbers(ctx, competitionIdOf(ctx, round.eventId), ids)
   const people = peopleOf(ctx, ids)
 
   const cellsOf = (competitorId: string, list: Mark[]) => {
@@ -295,7 +298,7 @@ export const scrutiny = {
     if (round.recallNumber !== null) return { roundId, groups: [], decision: null }
     const groups = tiedGroups(finalOf(ctx, round))
     const ids = groups.flatMap((g) => g.ids)
-    const numbers = backNumbers(ctx, ids)
+    const numbers = backNumbers(ctx, competitionIdOf(ctx, round.eventId), ids)
     const people = peopleOf(ctx, ids)
     const row = finalDecisionOf(ctx, roundId)
     return {
@@ -448,10 +451,10 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
   })
 
   const ids = [...new Set(roundInputs.flatMap((r) => r.field))]
-  const numbers = backNumbers(ctx, ids)
-  const teams = new Map(ctx.db.select().from(t.teams).all().map((team) => [team.id, team.name]))
+  const numbers = backNumbers(ctx, event.competitionId, ids)
+  const teamOf = teamNamesIn(ctx, event.competitionId)
   const people = new Map(
-    [...peopleOf(ctx, ids).values()].map((c) => [c.id, { competitorId: c.id, backNumber: numbers.get(c.id) ?? null, names: c.names, team: teams.get(c.teamId) ?? '' }]),
+    [...peopleOf(ctx, ids).values()].map((c) => [c.id, { competitorId: c.id, backNumber: numbers.get(c.id) ?? null, names: c.names, team: teamOf(c) }]),
   )
   const results = ctx.db.select().from(t.results).where(eq(t.results.eventId, eventId)).all()
   const competition = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, event.competitionId)).get(), 'Competition')
@@ -606,18 +609,21 @@ function announcements(ctx: Ctx): Announcement[] {
     entries: [] as Announcement['entries'],
     result: null,
   })
-  const teamNames = new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
+  const teamOf = teamNamesIn(ctx, competition.id)
+  const numberOf = registrationsOf(ctx, competition.id)
   const entriesOf = (type: RoundType, ids: string[]): Announcement['entries'] => {
     if (type !== RoundType.SemiFinal && type !== RoundType.Final) return []
     const people = peopleOf(ctx, ids)
     return ids
       .map((id) => people.get(id))
-      .filter((c): c is NonNullable<typeof c> => !!c && typeof c.backNumber === 'number')
-      .map((c) => ({ backNumber: c.backNumber!, names: c.names, teamName: teamNames.get(c.teamId) ?? '' }))
+      .flatMap((c) => {
+        const backNumber = c && numberOf.get(c.id)?.backNumber
+        return c && typeof backNumber === 'number' ? [{ backNumber, names: c.names, teamName: teamOf(c) }] : []
+      })
       .sort((a, b) => a.backNumber - b.backNumber)
   }
   const numbersOf = (ids: string[]) =>
-    [...backNumbers(ctx, ids).values()].filter((n): n is number => typeof n === 'number').sort((a, b) => a - b)
+    [...backNumbers(ctx, competition.id, ids).values()].filter((n): n is number => typeof n === 'number').sort((a, b) => a - b)
 
   // The compere leads the show: every round with a known field is called in program order, every heat in turn,
   // whether or not the scrutineer has started it
@@ -675,7 +681,6 @@ function announcements(ctx: Ctx): Announcement[] {
       .all()
       .sort((a, b) => b.place - a.place)
     const people = peopleOf(ctx, placed.map((p) => p.competitorId))
-    const teams = new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
     const items: Announcement[] = [
       { ...base(event, roundOut), id: `finalists:${round.id}`, kind: 'finalists', numbers: numbersOf(placed.map((p) => p.competitorId)), entries: entriesOf(round.type, placed.map((p) => p.competitorId)) },
       ...(placed.length > 0 ? [{ ...base(event, roundOut), id: `results:${round.id}`, kind: 'results' as const }] : []),
@@ -686,7 +691,7 @@ function announcements(ctx: Ctx): Announcement[] {
           id: `result:${r.id}`,
           kind: 'result',
           // Read out from last place up, one at a time
-          result: { place: r.place, backNumber: dancer?.backNumber ?? null, names: dancer?.names ?? [], teamName: dancer ? (teams.get(dancer.teamId) ?? '') : '' },
+          result: { place: r.place, backNumber: numberOf.get(r.competitorId)?.backNumber ?? null, names: dancer?.names ?? [], teamName: dancer ? teamOf(dancer) : '' },
         }
       }),
     ]

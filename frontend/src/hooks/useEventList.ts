@@ -16,7 +16,7 @@ export interface EventListRow {
 export function useEventList(competitionId: string) {
   const events = useEvents(competitionId)
   const entries = useCompetitionEntries(competitionId)
-  const people = useCompetitorRows()
+  const people = useCompetitorRows(competitionId)
 
   const rows = useMemo<EventListRow[]>(() => {
     const byEvent = new Map((events.data ?? []).map((e) => [e.id, e]))

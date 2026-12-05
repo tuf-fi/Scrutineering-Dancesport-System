@@ -19,7 +19,7 @@ function LateEntryForm({
 }) {
   const { eventGrade } = useCatalog()
   const events = useEvents(competitionId)
-  const competitors = useCompetitorRows()
+  const competitors = useCompetitorRows(competitionId)
   const create = useCreateLateEntry()
   const update = useUpdateLateEntry()
   const [eventId, setEventId] = useState(entry?.eventId ?? '')
@@ -34,7 +34,7 @@ function LateEntryForm({
   // Solo events take one dancer, couple events take two
   const matches = needle
     ? (competitors.data ?? [])
-        .filter((c) => !event || (c.names.length === 1) === event.isSolo)
+        .filter((c) => !c.retired && (!event || (c.names.length === 1) === event.isSolo))
         .filter((c) => competitorName(c.names).toLowerCase().includes(needle) || String(c.backNumber) === needle)
         .slice(0, MAX_RESULTS)
     : []

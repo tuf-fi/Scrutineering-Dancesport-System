@@ -94,10 +94,10 @@ describe('every role, using the functions the screens call', () => {
     await client.signInStaff('secretariat@sample.example', SAMPLE_PASSWORD)
     const result = await client.importCompetitorsCsv('ignored-actor-id', '"Cruz, Mia",,Unknown Team')
     expect(result.skipped).toEqual([{ line: 2, reason: 'Unknown team "Unknown Team".' }])
-    const rows = await client.getCompetitorRows()
-    const [first, second] = rows
+    const rows = await client.getCompetitorRows('comp-sorsogon-2026')
+    const [first, second] = [rows.find((r) => r.backNumber !== null), rows.find((r) => r.backNumber === null) ?? rows[1]]
     // The server's own message comes through to the screen
-    await expect(client.setBackNumber('ignored-actor-id', second!.id, first!.backNumber)).rejects.toThrow(/already taken/)
+    await expect(client.setBackNumber('ignored-actor-id', 'comp-sorsogon-2026', second!.id, first!.backNumber)).rejects.toThrow(/already taken/)
     const schedule = await client.getSchedule('comp-sorsogon-2026')
     expect(schedule.length).toBeGreaterThan(50)
   })

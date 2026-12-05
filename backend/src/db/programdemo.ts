@@ -3,6 +3,7 @@ import type { Db } from './client.ts'
 import { priceSampleEvents } from './sample-fees.ts'
 import { sampleCompetitionImage } from './seed.ts'
 import * as t from './schema.ts'
+import { numberSamples, usedBackNumbers } from './seedNumbers.ts'
 
 type Stage = 'done' | 'floor' | 'waiting'
 
@@ -54,19 +55,20 @@ export function addProgramDemo(db: Db): { competitionId: string } {
       .run()
   })
 
-  const used = new Set(db.select({ n: t.competitors.backNumber }).from(t.competitors).all().map((c) => c.n).filter((n): n is number => n !== null))
+  const used = usedBackNumbers(db)
+  const numbers: Array<{ id: string; backNumber: number }> = []
   let back = 100
   const competitorIds = COUPLES.map((names, i) => {
     const id = `td-program-competitor-${i + 1}`
     while (used.has(back)) back++
     used.add(back)
+    numbers.push({ id, backNumber: back })
     db.insert(t.competitors)
       .values({
         id,
         names,
         ageGroup,
         birthDate: '2012-03-04',
-        backNumber: back,
         teamId: `td-program-team-${(i % TEAMS.length) + 1}`,
         details: { province: 'Camarines Sur', coachId: null, dancers: names.map(() => ({ birthDate: '2012-03-04', address: 'Rizal Street, Naga City', email: '', phone: '' })), memberYear: 2026 },
       })
@@ -129,6 +131,7 @@ export function addProgramDemo(db: Db): { competitionId: string } {
   push({ kind: ProgramKind.Awarding, eventId: null, roundType: null, label: 'Awarding', minutes: 20 })
   db.insert(t.programSlots).values(slots).onConflictDoNothing().run()
 
+  numberSamples(db, numbers)
   priceSampleEvents(db, (e) => e.competitionId === competitionId)
   return { competitionId }
 }

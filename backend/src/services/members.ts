@@ -1,5 +1,5 @@
 import { Role, type AthleteNotification, type AthleteSignUp, type MemberAccount, type MemberInput, type MemberChangeRow, type MemberClaimRow, type MemberRoster, type SessionUser } from '@bis/shared'
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { hashPassword, verifyPassword } from '../auth/password.ts'
 import { record } from '../core/audit.ts'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
@@ -8,7 +8,7 @@ import { approveAthleteClaim, athleteClaims, isAthleteAccount, rejectAthleteClai
 import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
 import { bumpSessionVersion } from '../auth/signin.ts'
-import { MIN_PASSWORD, checkPhoto, clean } from './shared.ts'
+import { MIN_PASSWORD, checkPhoto, clean, currentCompetition, registrationsOf } from './shared.ts'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -36,8 +36,8 @@ const mine = (ctx: Ctx) => found(ctx.db.select().from(t.memberAccounts).where(eq
 function recordName(ctx: Ctx, role: 'coach' | 'team', id: string): string | null {
   const row =
     role === 'coach'
-      ? ctx.db.select({ name: t.coaches.name }).from(t.coaches).where(eq(t.coaches.id, id)).get()
-      : ctx.db.select({ name: t.teams.name }).from(t.teams).where(eq(t.teams.id, id)).get()
+      ? ctx.db.select({ name: t.coaches.name }).from(t.coaches).where(and(eq(t.coaches.id, id), isNull(t.coaches.retiredAt))).get()
+      : ctx.db.select({ name: t.teams.name }).from(t.teams).where(and(eq(t.teams.id, id), isNull(t.teams.retiredAt))).get()
   return row?.name ?? null
 }
 
@@ -91,6 +91,8 @@ export function getMyRoster(ctx: Ctx): MemberRoster {
   if (!row.linkedId) return empty
 
   const teams = new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
+  const current = currentCompetition(ctx)
+  const registered = current ? registrationsOf(ctx, current.id) : null
   const competitors = memberCompetitors(ctx)
   const ids = competitors.map((c) => c.id)
   const entryCounts = new Map<string, number>()
@@ -100,7 +102,7 @@ export function getMyRoster(ctx: Ctx): MemberRoster {
     }
   }
   const rows = competitors
-    .map((c) => ({ competitorId: c.id, names: c.names, backNumber: c.backNumber, teamName: teams.get(c.teamId) ?? '', entries: entryCounts.get(c.id) ?? 0 }))
+    .map((c) => ({ competitorId: c.id, names: c.names, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: entryCounts.get(c.id) ?? 0 }))
     .sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? ''))
 
   if (row.role === 'coach') {
@@ -308,6 +310,26 @@ export function signOutMember(ctx: Ctx): void {
   record(ctx.db, row.id, 'Signed out everywhere', row.name)
 }
 
+// What a coach or team may see of the past: competitions where a dancer danced for them, whatever has happened since.
+// Upcoming entries are those of the dancers who are theirs now.
+export function memberHistory(ctx: Ctx) {
+  const row = mine(ctx)
+  const linked = row.linkedId
+  if (!linked) return { competitors: [], includes: () => false }
+  const theirs = ctx.db.select().from(t.competitionCompetitors).where(eq(row.role === 'team' ? t.competitionCompetitors.teamId : t.competitionCompetitors.coachId, linked)).all()
+  const current = memberCompetitors(ctx)
+  const ids = [...new Set([...current.map((c) => c.id), ...theirs.map((r) => r.competitorId)])]
+  const keys = new Set(theirs.map((r) => `${r.competitionId}:${r.competitorId}`))
+  const now = new Set(current.map((c) => c.id))
+  const started = new Set(
+    ctx.db.select({ id: t.events.competitionId }).from(t.rounds).innerJoin(t.events, eq(t.events.id, t.rounds.eventId)).where(ne(t.rounds.status, 'pending')).all().map((r) => r.id),
+  )
+  return {
+    competitors: ids.length === 0 ? [] : ctx.db.select().from(t.competitors).where(inArray(t.competitors.id, ids)).all(),
+    includes: (competitionId: string, competitorId: string) => keys.has(`${competitionId}:${competitorId}`) || (!started.has(competitionId) && now.has(competitorId)),
+  }
+}
+
 // The competitors a linked account stands for: a team's team, or the dancers who name the coach
 export function memberCompetitors(ctx: Ctx) {
   const row = mine(ctx)
@@ -315,6 +337,7 @@ export function memberCompetitors(ctx: Ctx) {
   return ctx.db
     .select()
     .from(t.competitors)
+    .where(isNull(t.competitors.retiredAt))
     .all()
     .filter((c) => (row.role === 'team' ? c.teamId === row.linkedId : c.details?.coachId === row.linkedId))
 }

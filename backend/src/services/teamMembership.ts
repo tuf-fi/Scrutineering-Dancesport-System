@@ -1,5 +1,5 @@
 import { Role, type TeamMembershipInput, type TeamMembershipPage } from '@bis/shared'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { record } from '../core/audit.ts'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
@@ -29,7 +29,7 @@ export function getTeamMembership(ctx: Ctx): TeamMembershipPage {
   const athletes = ctx.db
     .select()
     .from(t.athletes)
-    .where(eq(t.athletes.teamId, team.id))
+    .where(and(eq(t.athletes.teamId, team.id), isNull(t.athletes.retiredAt)))
     .all()
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((a) => ({ id: a.id, name: a.name, membershipId: a.membershipId ?? null, status: statusOf(a, current), reason: a.request?.rejectedReason ?? null }))

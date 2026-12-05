@@ -181,7 +181,7 @@ export const getEvents = (competitionId?: string) =>
 export const getEvent = (id: string) => reply(found(events.find((e) => e.id === id), 'Event'))
 
 export const getEntries = (eventId: string) => reply(entries.filter((e) => e.eventId === eventId))
-export const getCompetitors = () => reply(competitors)
+export const getCompetitors = (_competitionId?: string) => reply(competitors)
 export const getTeams = () => reply(teams)
 
 export const getAdjudicators = () => reply(adjudicators)
@@ -829,7 +829,7 @@ const competitorRow = (c: Competitor): CompetitorRow => ({
   entryCount: entries.filter((e) => e.competitorId === c.id && !e.scratched).length,
 })
 
-export const getCompetitorRows = () => reply(competitors.map(competitorRow))
+export const getCompetitorRows = (_competitionId?: string) => reply(competitors.map(competitorRow))
 
 function checkBackNumber(competitorId: string, backNumber: number | null) {
   if (backNumber === null) return
@@ -900,7 +900,7 @@ export const addAthlete = (actorId: string, input: { names: string[]; teamId: st
     return competitorRow(competitor)
   })
 
-export const setBackNumber = (actorId: string, competitorId: string, backNumber: number | null) =>
+export const setBackNumber = (actorId: string, _competitionId: string, competitorId: string, backNumber: number | null) =>
   settle<CompetitorRow>(() => {
     const competitor = found(competitors.find((c) => c.id === competitorId), 'Competitor')
     checkBackNumber(competitorId, backNumber)
@@ -910,7 +910,7 @@ export const setBackNumber = (actorId: string, competitorId: string, backNumber:
   })
 
 // Gives every competitor without a back number the next free one
-export const assignBackNumbers = (actorId: string) =>
+export const assignBackNumbers = (actorId: string, _competitionId: string) =>
   settle<number>(() => {
     const taken = new Set(competitors.map((c) => c.backNumber).filter((n): n is number => n !== null))
     let next = 1
@@ -1577,7 +1577,7 @@ export const loadDayFile = (file: Blob, dryRun: boolean) =>
       void file.text().then((text) => {
         if (text.includes('bad')) return reject(new Error('This is not a BIS competition day file.'))
         if (!dryRun) heldOffline.clear()
-        resolve({ replaced: { rounds: 4, marks: 120, results: 6 }, added: { competitors: 1 }, backNumbers: 18 })
+        resolve({ replaced: { rounds: 4, marks: 120, results: 6 }, added: { competitors: 1 } })
       })
     }, LATENCY_MS),
   )
@@ -2722,8 +2722,7 @@ function deleteImpactOf(kind: DeleteKind, id: string): DeleteImpact {
     return {
       ...base,
       name: team.name,
-      blocked: dancers.length > 0 ? `${team.name} still has ${dancers.length === 1 ? 'a dancer' : `${dancers.length} dancers`}. Move them to another team first.` : null,
-      items: item('Dancers and couples (they stay)', dancers, 'change'),
+      items: item('Dancers left without a team (they stay)', dancers, 'change'),
     }
   }
   if (kind === 'coach') {

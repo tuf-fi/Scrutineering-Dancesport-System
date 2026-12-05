@@ -49,7 +49,7 @@ beforeAll(async () => {
     )
     await app.ok('registerCompetitor', [{ competitorId: dancer.id, eventIds: [eventId], method: 'gcash', reference: 'GC1234' }], secretariat)
   }
-  await app.ok('assignBackNumbers', [], secretariat)
+  await app.ok('assignBackNumbers', [competitionId], secretariat)
   byNumber = (await app.ok<Array<{ competitorId: string; backNumber: number }>>('getEntryRows', [eventId], secretariat)).sort((a, b) => a.backNumber - b.backNumber).map((r) => r.competitorId)
   await app.ok('planRounds', [competitionId], scrutineer)
   const rounds = await app.ok<RoundRow[]>('getCompetitionRounds', [competitionId], scrutineer)

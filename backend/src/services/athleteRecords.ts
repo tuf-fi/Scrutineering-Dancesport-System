@@ -1,5 +1,5 @@
 import { Role, type AthleteRecord, type AthleteRecordInput, type MemberClaimRow, type SimilarAccount } from '@bis/shared'
-import { eq, isNotNull } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { record } from '../core/audit.ts'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
@@ -39,7 +39,7 @@ const plain = (name: string) => name.toLowerCase().replace(/[.,]/g, '').replace(
 export function findSimilarAccounts(ctx: Ctx, kind: 'athlete' | 'team', name: string): SimilarAccount[] {
   const wanted = plain(String(name ?? ''))
   if (!wanted) return []
-  const teams = new Map(ctx.db.select().from(t.teams).all().map((x) => [x.id, x.name]))
+  const teams = new Map(ctx.db.select().from(t.teams).where(isNull(t.teams.retiredAt)).all().map((x) => [x.id, x.name]))
   if (kind === 'team') return [...teams].filter(([, n]) => plain(n) === wanted).map(([id, n]) => ({ id, name: n, teamName: null }))
   return ctx.db
     .select()
@@ -56,8 +56,8 @@ export function saveAthleteRecord(ctx: Ctx, input: AthleteRecordInput, id?: stri
   if (birthDate && !DATE.test(birthDate)) return fail('Enter a valid date of birth.')
   const teamId = input.teamId || null
   const coachId = input.coachId || null
-  if (teamId && !ctx.db.select().from(t.teams).where(eq(t.teams.id, teamId)).get()) return fail('Choose a team from the list.')
-  if (coachId && !ctx.db.select().from(t.coaches).where(eq(t.coaches.id, coachId)).get()) return fail('Choose a coach from the list.')
+  if (teamId && !ctx.db.select().from(t.teams).where(and(eq(t.teams.id, teamId), isNull(t.teams.retiredAt))).get()) return fail('Choose a team from the list.')
+  if (coachId && !ctx.db.select().from(t.coaches).where(and(eq(t.coaches.id, coachId), isNull(t.coaches.retiredAt))).get()) return fail('Choose a coach from the list.')
   const memberYear = Number.isInteger(input.memberYear) && (input.memberYear as number) > 2000 ? (input.memberYear as number) : null
   const memberMonth = memberYear !== null && Number.isInteger(input.memberMonth) && (input.memberMonth as number) >= 1 && (input.memberMonth as number) <= 12 ? (input.memberMonth as number) : null
   const values = { name, birthDate, phone: clean(input.phone), address: clean(input.address), province: clean(input.province), teamId, coachId, memberYear, memberMonth }

@@ -77,7 +77,7 @@ export const toEvent = (r: typeof t.events.$inferSelect): Event => ({
 })
 
 // The password hash never leaves the server
-export const toTeam = (r: typeof t.teams.$inferSelect): Team => ({
+export const toTeam = (r: Omit<typeof t.teams.$inferSelect, 'retiredAt'>): Team => ({
   id: r.id,
   name: r.name,
   contactName: r.contactName,
@@ -85,11 +85,15 @@ export const toTeam = (r: typeof t.teams.$inferSelect): Team => ({
   contactPhone: r.contactPhone,
 })
 
-export const toCompetitor = (r: typeof t.competitors.$inferSelect): Competitor => ({
+export type Registration = typeof t.competitionCompetitors.$inferSelect
+
+export const toCompetitor = (r: typeof t.competitors.$inferSelect, reg?: Registration, teamName?: string): Competitor => ({
   id: r.id,
   names: r.names,
-  backNumber: r.backNumber,
-  teamId: r.teamId,
+  backNumber: reg?.backNumber ?? null,
+  teamId: reg?.teamId ?? r.teamId,
+  ...(reg?.teamName || teamName ? { teamName: reg?.teamName ?? teamName } : {}),
+  ...(r.retiredAt ? { retired: true } : {}),
   ...(r.details ? { details: r.details } : {}),
 })
 
@@ -216,7 +220,7 @@ export function cleanDetails(ctx: Ctx, names: string[], input: unknown): Competi
     return { birthDate, gender, address: clean(x?.address), email: clean(x?.email), phone: clean(x?.phone) }
   })
   const coachId = clean(d.coachId) || null
-  if (coachId) found(ctx.db.select().from(t.coaches).where(eq(t.coaches.id, coachId)).get(), 'Coach')
+  if (coachId) found(ctx.db.select().from(t.coaches).where(and(eq(t.coaches.id, coachId), isNull(t.coaches.retiredAt))).get(), 'Coach')
   const memberYear = Number.isInteger(d.memberYear) && (d.memberYear as number) > 2000 ? (d.memberYear as number) : null
   const memberMonth = memberYear !== null && Number.isInteger(d.memberMonth) && (d.memberMonth as number) >= 1 && (d.memberMonth as number) <= 12 ? (d.memberMonth as number) : null
   return { province: clean(d.province), coachId, dancers, memberYear, memberMonth }
@@ -236,7 +240,7 @@ const sameName = (a: string, b: string) => {
 // Entries, results and the athlete's account follow a person by name, so a corrected name or birth date is copied everywhere it is kept
 export function syncPerson(ctx: Ctx, from: string, to: string, birthDate?: string): void {
   const born = birthDate || undefined
-  for (const c of ctx.db.select().from(t.competitors).all()) {
+  for (const c of ctx.db.select().from(t.competitors).where(isNull(t.competitors.retiredAt)).all()) {
     const i = c.names.findIndex((n) => sameName(n, from))
     if (i < 0) continue
     const names = c.names.map((n, j) => (j === i ? to : n))
@@ -245,7 +249,7 @@ export function syncPerson(ctx: Ctx, from: string, to: string, birthDate?: strin
     if (names[i] !== c.names[i] || details !== c.details) ctx.db.update(t.competitors).set({ names, details }).where(eq(t.competitors.id, c.id)).run()
   }
   const set = { name: to, ...(born ? { birthDate: born } : {}) }
-  for (const a of ctx.db.select().from(t.athletes).all()) if (sameName(a.name, from)) ctx.db.update(t.athletes).set(set).where(eq(t.athletes.id, a.id)).run()
+  for (const a of ctx.db.select().from(t.athletes).where(isNull(t.athletes.retiredAt)).all()) if (sameName(a.name, from)) ctx.db.update(t.athletes).set(set).where(eq(t.athletes.id, a.id)).run()
   for (const r of ctx.db.select().from(t.athleteRecords).all()) if (sameName(r.name, from)) ctx.db.update(t.athleteRecords).set(set).where(eq(t.athleteRecords.id, r.id)).run()
   for (const q of ctx.db.select().from(t.entryRequests).all()) if (sameName(q.requesterName, from)) ctx.db.update(t.entryRequests).set({ requesterName: to }).where(eq(t.entryRequests.id, q.id)).run()
 }
@@ -253,12 +257,12 @@ export function syncPerson(ctx: Ctx, from: string, to: string, birthDate?: strin
 // A person's membership year is kept on their account, their record and each entry; this sets it on all of them by name
 export function syncMembership(ctx: Ctx, name: string, year: number | null): void {
   const memberMonth = year === null ? null : new Date().getMonth() + 1
-  for (const c of ctx.db.select().from(t.competitors).all()) {
+  for (const c of ctx.db.select().from(t.competitors).where(isNull(t.competitors.retiredAt)).all()) {
     if (!c.names.some((n) => sameName(n, name))) continue
     const details: CompetitorDetails = c.details ?? { province: '', coachId: null, dancers: [], memberYear: null }
     ctx.db.update(t.competitors).set({ details: { ...details, memberYear: year, memberMonth } }).where(eq(t.competitors.id, c.id)).run()
   }
-  for (const a of ctx.db.select().from(t.athletes).all()) {
+  for (const a of ctx.db.select().from(t.athletes).where(isNull(t.athletes.retiredAt)).all()) {
     if (!sameName(a.name, name)) continue
     ctx.db.update(t.athletes).set({ memberYear: year, memberMonth, ...(year === null ? {} : { request: null }) }).where(eq(t.athletes.id, a.id)).run()
     giveAthleteMembershipId(ctx, a.id)
@@ -279,7 +283,7 @@ export const getCompetitorRow = (ctx: Ctx, id: string) =>
   found(ctx.db.select().from(t.competitors).where(eq(t.competitors.id, id)).get(), 'Competitor')
 
 export const getTeamRow = (ctx: Ctx, id: string) =>
-  found(ctx.db.select().from(t.teams).where(eq(t.teams.id, id)).get(), 'Team')
+  found(ctx.db.select().from(t.teams).where(and(eq(t.teams.id, id), isNull(t.teams.retiredAt))).get(), 'Team')
 
 export const getPaymentRow = (ctx: Ctx, id: string) =>
   found(ctx.db.select().from(t.payments).where(eq(t.payments.id, id)).get(), 'Payment')
@@ -419,24 +423,31 @@ export function heatsOfRound(ctx: Ctx, roundId: string): Heat[] {
   }))
 }
 
-export const backNumbers = (ctx: Ctx, ids: string[]): Map<string, number | null> =>
-  new Map(
-    ids.length === 0
-      ? []
-      : ctx.db
-          .select({ id: t.competitors.id, backNumber: t.competitors.backNumber })
-          .from(t.competitors)
-          .where(inArray(t.competitors.id, ids))
-          .all()
-          .map((c) => [c.id, c.backNumber]),
-  )
+// The competitors of one competition: back number, and the team and coach they dance for there
+export const registrationsOf = (ctx: Ctx, competitionId: string): Map<string, Registration> =>
+  new Map(ctx.db.select().from(t.competitionCompetitors).where(eq(t.competitionCompetitors.competitionId, competitionId)).all().map((r) => [r.competitorId, r]))
+
+export const competitionIdOf = (ctx: Ctx, eventId: string): string => getEventRow(ctx, eventId).competitionId
+
+export function backNumbers(ctx: Ctx, competitionId: string, ids: string[]): Map<string, number | null> {
+  if (ids.length === 0) return new Map()
+  const registered = registrationsOf(ctx, competitionId)
+  return new Map(ids.map((id) => [id, registered.get(id)?.backNumber ?? null]))
+}
+
+// The team each competitor danced for in the competition
+export function teamNamesIn(ctx: Ctx, competitionId: string): (competitor: { id: string; teamId: string }) => string {
+  const registered = registrationsOf(ctx, competitionId)
+  const teams = new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
+  return (c) => registered.get(c.id)?.teamName ?? teams.get(c.teamId) ?? ''
+}
 
 const MAX_HEAT = 12
 
 // Splits a field into the fewest even heats of at most 12, lowest back numbers first
-export function splitIntoHeats(ctx: Ctx, ids: string[]): string[][] {
+export function splitIntoHeats(ctx: Ctx, competitionId: string, ids: string[]): string[][] {
   if (ids.length === 0) return []
-  const numbers = backNumbers(ctx, ids)
+  const numbers = backNumbers(ctx, competitionId, ids)
   const sorted = [...ids].sort((a, b) => (numbers.get(a) ?? Infinity) - (numbers.get(b) ?? Infinity))
   const count = Math.ceil(sorted.length / MAX_HEAT)
   const size = Math.ceil(sorted.length / count)

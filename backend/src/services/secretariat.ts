@@ -20,7 +20,7 @@ import {
   type PaymentDetail,
   type ScheduleItem,
 } from '@bis/shared'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql, isNull } from 'drizzle-orm'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import { confirmCascade, impactSummary, removeCascade } from './cascade.ts'
 import { record } from '../core/audit.ts'
@@ -40,6 +40,10 @@ import {
   priorEntries,
   getTeamRow,
   getCompetitorRow,
+  competitionIdOf,
+  registrationsOf,
+  teamNamesIn,
+  type Registration,
   getEventRow,
   getPaymentRow,
   paymentDetail,
@@ -50,41 +54,60 @@ import {
   planFor,
 } from './shared.ts'
 
-const teamNames = (ctx: Ctx) => new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
-
 function entryRow(ctx: Ctx, entry: typeof t.entries.$inferSelect): EntryRow {
   const competitor = getCompetitorRow(ctx, entry.competitorId)
+  const competitionId = competitionIdOf(ctx, entry.eventId)
+  const registered = registrationsOf(ctx, competitionId).get(competitor.id)
   const payment = entry.paymentId ? ctx.db.select().from(t.payments).where(eq(t.payments.id, entry.paymentId)).get() : undefined
   return {
     entryId: entry.id,
     competitorId: competitor.id,
     names: competitor.names,
-    backNumber: competitor.backNumber,
-    teamName: teamNames(ctx).get(competitor.teamId) ?? 'Unknown team',
+    backNumber: registered?.backNumber ?? null,
+    teamName: teamNamesIn(ctx, competitionId)(competitor) || 'Unknown team',
     scratched: entry.scratched,
     late: entry.late,
     paymentStatus: payment?.status ?? null,
   }
 }
 
-function competitorRow(ctx: Ctx, c: typeof t.competitors.$inferSelect): CompetitorRow {
+function competitorRow(ctx: Ctx, c: typeof t.competitors.$inferSelect, registered?: Map<string, Registration>): CompetitorRow {
   const entryCount = ctx.db
     .select({ n: sql<number>`count(*)` })
     .from(t.entries)
     .where(and(eq(t.entries.competitorId, c.id), eq(t.entries.scratched, false)))
     .get()?.n
-  return { ...toCompetitor(c), teamName: teamNames(ctx).get(c.teamId) ?? 'Unknown team', entryCount: entryCount ?? 0 }
+  const reg = registered?.get(c.id)
+  const team = ctx.db.select().from(t.teams).where(eq(t.teams.id, c.teamId)).get()
+  // A dancer whose team was removed has none until moved
+  const teamName = reg?.teamName ?? (team && !team.retiredAt ? team.name : 'No current team')
+  return { ...toCompetitor(c, reg), teamName, entryCount: entryCount ?? 0 }
 }
 
-function checkBackNumber(ctx: Ctx, competitorId: string, backNumber: number | null) {
+function checkBackNumber(ctx: Ctx, competitionId: string, competitorId: string, backNumber: number | null) {
   if (backNumber === null) return
   if (!Number.isInteger(backNumber) || backNumber < 1) return fail('A back number is a whole number from 1.')
-  const owner = ctx.db.select().from(t.competitors).where(eq(t.competitors.backNumber, backNumber)).get()
-  if (owner && owner.id !== competitorId) return fail(`Back number ${backNumber} is already taken by ${owner.names.join(' & ')}.`, 409)
+  const taken = [...registrationsOf(ctx, competitionId).values()].find((r) => r.backNumber === backNumber && r.competitorId !== competitorId)
+  if (taken) return fail(`Back number ${backNumber} is already taken by ${getCompetitorRow(ctx, taken.competitorId).names.join(' & ')}.`, 409)
+}
+
+// A back number can be given before the first entry, so the row is made here when there is none
+function setNumber(ctx: Ctx, competitionId: string, competitor: typeof t.competitors.$inferSelect, backNumber: number | null) {
+  const team = getTeamRow(ctx, competitor.teamId)
+  const coach = competitor.details?.coachId ? ctx.db.select().from(t.coaches).where(eq(t.coaches.id, competitor.details.coachId)).get() : undefined
+  ctx.db
+    .insert(t.competitionCompetitors)
+    .values({ competitionId, competitorId: competitor.id, backNumber, teamId: team.id, teamName: team.name, coachId: coach?.id ?? null, coachName: coach?.name ?? '' })
+    .onConflictDoUpdate({ target: [t.competitionCompetitors.competitionId, t.competitionCompetitors.competitorId], set: { backNumber } })
+    .run()
 }
 
 export function checkEligible(ctx: Ctx, competitorId: string, event: { competitionId: string; number: number; isSolo: boolean; ageGroup: string; kind: string; province: string }) {
   const competitor = getCompetitorRow(ctx, competitorId)
+  if (competitor.retiredAt) return fail('This competitor has been removed.', 409)
+  if (ctx.db.select().from(t.teams).where(eq(t.teams.id, competitor.teamId)).get()?.retiredAt) {
+    return fail(`${competitor.names.join(' & ')} has no current team. Move them to a team first.`, 409)
+  }
   if ((competitor.names.length === 1) !== event.isSolo) return fail(event.isSolo ? 'This is a solo event.' : 'This is a couple event.')
   const couple = competitor.names.length > 1
   const catalog = catalogOf(ctx)
@@ -175,7 +198,7 @@ function checkEvent(ctx: Ctx, competitionId: string, input: EventInput, id?: str
 }
 
 function addCompetitor(ctx: Ctx, names: string[], teamId: string, details: CompetitorDetails | null = null) {
-  const row = { id: newId(), names, ageGroup: null, birthDate: null, backNumber: null, teamId, details }
+  const row = { id: newId(), names, ageGroup: null, birthDate: null, retiredAt: null, teamId, details }
   ctx.db.insert(t.competitors).values(row).run()
   return row
 }
@@ -188,7 +211,7 @@ function createCompetitorEntry(ctx: Ctx, input: { names: string[]; teamId: strin
   getTeamRow(ctx, input.teamId)
   // A double tap, or the same form sent twice, must not add the same dancers twice
   const key = (list: string[]) => list.map((n) => n.toLowerCase().replace(/\s+/g, ' ').trim()).sort().join('|')
-  const twin = ctx.db.select().from(t.competitors).where(eq(t.competitors.teamId, input.teamId)).all().find((c) => key(c.names) === key(names))
+  const twin = ctx.db.select().from(t.competitors).where(and(eq(t.competitors.teamId, input.teamId), isNull(t.competitors.retiredAt))).all().find((c) => key(c.names) === key(names))
   if (twin) return fail(`${names.join(' & ')} is already on this team.`, 409)
   const row = addCompetitor(ctx, names, input.teamId, cleanDetails(ctx, names, input.details))
   record(ctx.db, actor(ctx).id, 'Added competitor', names.join(' & '))
@@ -229,14 +252,23 @@ export const secretariat = {
     return row
   },
 
-  getCompetitorRows: (ctx: Ctx): CompetitorRow[] =>
-    ctx.db.select().from(t.competitors).orderBy(desc(sql`rowid`)).all().map((c) => competitorRow(ctx, c)),
+  // With a competition: its back numbers and teams, and anyone removed since who danced in it
+  getCompetitorRows: (ctx: Ctx, competitionId?: string): CompetitorRow[] => {
+    const registered = competitionId ? registrationsOf(ctx, competitionId) : undefined
+    return ctx.db
+      .select()
+      .from(t.competitors)
+      .orderBy(desc(sql`rowid`))
+      .all()
+      .filter((c) => !c.retiredAt || registered?.has(c.id))
+      .map((c) => competitorRow(ctx, c, registered))
+  },
 
   // Records already on file with the same dancers (on any team), so the form can ask whether this is the same person
   findSimilarCompetitors: (ctx: Ctx, names: string[]): CompetitorRow[] => {
     const key = (list: string[]) => list.map(plainName).sort().join('|')
     const wanted = key(cleanNames(names))
-    return ctx.db.select().from(t.competitors).all().filter((c) => key(c.names) === wanted).map((c) => competitorRow(ctx, c))
+    return ctx.db.select().from(t.competitors).where(isNull(t.competitors.retiredAt)).all().filter((c) => key(c.names) === wanted).map((c) => competitorRow(ctx, c))
   },
 
   createCompetitor: (ctx: Ctx, input: { names: string[]; teamId: string; details?: CompetitorDetails }): CompetitorRow => createCompetitorEntry(ctx, input),
@@ -249,7 +281,7 @@ export const secretariat = {
       const details = input?.details && { ...input.details, memberYear: null, memberMonth: null }
       const row = createCompetitorEntry(ctx, { ...input, details })
       const name = row.names[0]!
-      const taken = [...ctx.db.select({ name: t.athletes.name }).from(t.athletes).all(), ...ctx.db.select({ name: t.athleteRecords.name }).from(t.athleteRecords).all()].some((x) => plainName(x.name) === plainName(name))
+      const taken = [...ctx.db.select({ name: t.athletes.name }).from(t.athletes).where(isNull(t.athletes.retiredAt)).all(), ...ctx.db.select({ name: t.athleteRecords.name }).from(t.athleteRecords).all()].some((x) => plainName(x.name) === plainName(name))
       if (!taken) {
         const dancer = row.details?.dancers[0]
         saveAthleteRecord(ctx, {
@@ -268,37 +300,47 @@ export const secretariat = {
     })
   },
 
-  setBackNumber(ctx: Ctx, competitorId: string, backNumber: number | null): CompetitorRow {
+  setBackNumber(ctx: Ctx, competitionId: string, competitorId: string, backNumber: number | null): CompetitorRow {
+    const competition = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, competitionId)).get(), 'Competition')
     const competitor = getCompetitorRow(ctx, competitorId)
-    checkBackNumber(ctx, competitorId, backNumber)
-    ctx.db.update(t.competitors).set({ backNumber }).where(eq(t.competitors.id, competitorId)).run()
-    record(ctx.db, actor(ctx).id, 'Set back number', competitor.names.join(' & '), {
-      before: { backNumber: competitor.backNumber },
-      after: { backNumber },
-    })
-    return competitorRow(ctx, { ...competitor, backNumber })
+    checkBackNumber(ctx, competitionId, competitorId, backNumber)
+    const before = registrationsOf(ctx, competitionId).get(competitorId)?.backNumber ?? null
+    setNumber(ctx, competitionId, competitor, backNumber)
+    record(ctx.db, actor(ctx).id, 'Set back number', `${competitor.names.join(' & ')}, ${competition.name}`, { before: { backNumber: before }, after: { backNumber } })
+    return competitorRow(ctx, competitor, registrationsOf(ctx, competitionId))
   },
 
-  // Gives every competitor without a back number the next free one
-  assignBackNumbers(ctx: Ctx): number {
-    const all = ctx.db.select().from(t.competitors).orderBy(asc(t.competitors.teamId), sql`${t.competitors.names} asc`).all()
-    const taken = new Set(all.map((c) => c.backNumber).filter((n): n is number => n !== null))
+  // Gives everyone entered in the competition without a back number the next free one, by team and name
+  assignBackNumbers(ctx: Ctx, competitionId: string): number {
+    const competition = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, competitionId)).get(), 'Competition')
+    const entered = new Set(
+      ctx.db
+        .select({ id: t.entries.competitorId })
+        .from(t.entries)
+        .innerJoin(t.events, eq(t.events.id, t.entries.eventId))
+        .where(and(eq(t.events.competitionId, competitionId), eq(t.entries.scratched, false)))
+        .all()
+        .map((e) => e.id),
+    )
+    const registered = registrationsOf(ctx, competitionId)
+    const taken = new Set([...registered.values()].map((r) => r.backNumber))
+    const waiting = [...registered.values()]
+      .filter((r) => r.backNumber === null && entered.has(r.competitorId))
+      .map((r) => ({ id: r.competitorId, key: `${r.teamName}\u0000${getCompetitorRow(ctx, r.competitorId).names.join(' & ')}` }))
+      .sort((a, b) => a.key.localeCompare(b.key))
     let next = 1
-    let assigned = 0
-    for (const c of all) {
-      if (c.backNumber !== null) continue
+    for (const { id } of waiting) {
       while (taken.has(next)) next++
-      ctx.db.update(t.competitors).set({ backNumber: next }).where(eq(t.competitors.id, c.id)).run()
+      ctx.db.update(t.competitionCompetitors).set({ backNumber: next }).where(and(eq(t.competitionCompetitors.competitionId, competitionId), eq(t.competitionCompetitors.competitorId, id))).run()
       taken.add(next)
-      assigned++
     }
-    record(ctx.db, actor(ctx).id, 'Assigned back numbers', `${assigned} competitors`)
-    return assigned
+    record(ctx.db, actor(ctx).id, 'Assigned back numbers', `${waiting.length} competitors, ${competition.name}`)
+    return waiting.length
   },
 
   importCompetitors(ctx: Ctx, rows: CompetitorCsvRow[]): ImportResult {
     const result: ImportResult = { created: 0, skipped: [] }
-    const teams = ctx.db.select().from(t.teams).all()
+    const teams = ctx.db.select().from(t.teams).where(isNull(t.teams.retiredAt)).all()
     ;(Array.isArray(rows) ? rows : []).forEach((row, i) => {
       const line = i + 2
       const team = teams.find((c) => c.name.toLowerCase() === clean(row?.teamName).toLowerCase())
@@ -312,7 +354,7 @@ export const secretariat = {
       let details: CompetitorDetails | null = null
       if (row.details) {
         const coachName = clean(row.details.coachName)
-        const coach = coachName ? ctx.db.select().from(t.coaches).all().find((c) => c.name.toLowerCase() === coachName.toLowerCase()) : undefined
+        const coach = coachName ? ctx.db.select().from(t.coaches).where(isNull(t.coaches.retiredAt)).all().find((c) => c.name.toLowerCase() === coachName.toLowerCase()) : undefined
         if (coachName && !coach) return void result.skipped.push({ line, reason: `Unknown coach "${coachName}".` })
         try {
           details = cleanDetails(ctx, names, { ...row.details, coachId: coach?.id ?? null, memberYear: null })
@@ -446,6 +488,7 @@ export const secretariat = {
 
   updateCompetitor(ctx: Ctx, id: string, input: { names: string[]; teamId: string; details?: CompetitorDetails }): CompetitorRow {
     const competitor = getCompetitorRow(ctx, id)
+    if (competitor.retiredAt) return fail('This competitor has been removed.', 409)
     const names = cleanNames(input?.names)
     getTeamRow(ctx, input.teamId)
     const hasEntries = ctx.db.select().from(t.entries).where(eq(t.entries.competitorId, id)).get()

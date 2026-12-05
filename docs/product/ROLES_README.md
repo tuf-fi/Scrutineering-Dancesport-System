@@ -34,7 +34,7 @@ BIS is online only: every device needs a browser and an internet connection. The
 | Term | Meaning | Example |
 | --- | --- | --- |
 | Event number | Each event in the program gets a number | **E47** = Event 47 |
-| Back number | The number pinned to the competitor's back | 60, 107, 179 |
+| Back number | The number pinned to the competitor's back for one competition; reused at the next | 60, 107, 179 |
 | Grade | Age group plus class plus dance | JUN 1 - E1 (Cha Cha Cha) |
 | Age group | Category by age | Juvenile 1, Juvenile 2, Junior I, Junior II, Youth, Adult, Senior |
 | Class | Skill level of the event | E1, D, C, B, A |

@@ -714,7 +714,7 @@ async function sequence(dbPath) {
   // Back numbers: three late entries have none yet
   await quietly('clear three back numbers', async () => {
     const db = new Database(dbPath)
-    db.prepare('UPDATE competitors SET back_number = NULL WHERE id IN (SELECT id FROM competitors WHERE back_number IS NOT NULL ORDER BY back_number DESC LIMIT 3)').run()
+    db.prepare('UPDATE competition_competitors SET back_number = NULL WHERE rowid IN (SELECT rowid FROM competition_competitors WHERE back_number IS NOT NULL ORDER BY back_number DESC LIMIT 3)').run()
     db.close()
   })
   await feature('secretariat', 'back-numbers-missing', async (p) => {

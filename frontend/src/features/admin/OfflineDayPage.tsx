@@ -45,8 +45,6 @@ function Summary({ counts }: { counts: OfflineDayCounts }) {
           <dd className="text-right font-mono text-neutral-900">{n}</dd>
         </div>
       ))}
-      <dt className="text-neutral-600">Back numbers</dt>
-      <dd className="text-right font-mono text-neutral-900">{counts.backNumbers}</dd>
     </dl>
   )
 }

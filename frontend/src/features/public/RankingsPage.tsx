@@ -1,4 +1,4 @@
-import { AgeGroup, Class, Discipline, type Team, type Competitor } from '@bis/shared'
+import { AgeGroup, Class, Discipline, type Competitor } from '@bis/shared'
 import { ArrowUpRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -14,7 +14,7 @@ import { cn } from '../../lib/cn.ts'
 
 interface Row extends RankingRow {
   competitor: Competitor
-  team: Team | undefined
+  team: string | undefined
 }
 
 const DISCIPLINES = Object.values(Discipline).map((id) => ({
@@ -66,7 +66,7 @@ export function RankingsPage() {
       discipline,
     }).flatMap((row) => {
       const competitor = competitorById.get(row.competitorId)
-      return competitor ? [{ ...row, competitor, team: teamById.get(competitor.teamId) }] : []
+      return competitor ? [{ ...row, competitor, team: competitor.teamName ?? teamById.get(competitor.teamId)?.name }] : []
     })
   }, [points.data, competitors.data, teams.data, ageGroup, cls, discipline])
 
@@ -75,7 +75,7 @@ export function RankingsPage() {
     ? ranked.filter(
         (r) =>
           competitorName(r.competitor.names).toLowerCase().includes(needle) ||
-          r.team?.name.toLowerCase().includes(needle),
+          r.team?.toLowerCase().includes(needle),
       )
     : ranked
   const { page, setPage, pageSize, total, pageItems } = usePagination(
@@ -177,7 +177,7 @@ export function RankingsPage() {
                     >
                       {competitorName(r.competitor.names)}
                     </Link>
-                    <span className="truncate text-small text-neutral-600">{r.team?.name}</span>
+                    <span className="truncate text-small text-neutral-600">{r.team}</span>
                   </div>
                 </div>
 

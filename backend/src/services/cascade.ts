@@ -140,7 +140,7 @@ const paymentLines = (ctx: Ctx, where: string, id: string) =>
   )
 
 const coachedBy = (ctx: Ctx, coachId: string): Array<{ id: string; names: string }> =>
-  rows(ctx, 'SELECT id, names, details FROM competitors WHERE details IS NOT NULL')
+  rows(ctx, 'SELECT id, names, details FROM competitors WHERE details IS NOT NULL AND retired_at IS NULL')
     .filter((c) => {
       try {
         return (JSON.parse(String(c.details)) as { coachId?: string | null }).coachId === coachId
@@ -149,6 +149,81 @@ const coachedBy = (ctx: Ctx, coachId: string): Array<{ id: string; names: string
       }
     })
     .map((c) => ({ id: String(c.id), names: namesOf(c.names) }))
+
+// ---- History: anything on record means the row is retired, not deleted
+
+const STARTED_EVENTS = "SELECT event_id FROM rounds WHERE status <> 'pending'"
+const STARTED_COMPETITIONS = `SELECT competition_id FROM events WHERE id IN (${STARTED_EVENTS})`
+
+function competitorHasHistory(ctx: Ctx, id: string): boolean {
+  return (
+    count(ctx, 'marks WHERE competitor_id = ?', id) > 0 ||
+    count(ctx, 'results WHERE competitor_id = ?', id) > 0 ||
+    count(ctx, 'ranking_points WHERE competitor_id = ?', id) > 0 ||
+    count(ctx, `entries WHERE competitor_id = ? AND (payment_id IS NOT NULL OR event_id IN (${STARTED_EVENTS}))`, id) > 0
+  )
+}
+
+const teamHasHistory = (ctx: Ctx, id: string): boolean =>
+  count(ctx, 'payments WHERE team_id = ?', id) > 0 ||
+  count(ctx, 'competitors WHERE team_id = ?', id) > 0 ||
+  count(ctx, `competition_competitors WHERE team_id = ? AND competition_id IN (${STARTED_COMPETITIONS})`, id) > 0
+
+const coachHasHistory = (ctx: Ctx, id: string): boolean =>
+  count(ctx, 'coaches WHERE id = ? AND (membership_id IS NOT NULL OR member_year IS NOT NULL OR summit_year IS NOT NULL)', id) > 0 ||
+  count(ctx, `competition_competitors WHERE coach_id = ? AND competition_id IN (${STARTED_COMPETITIONS})`, id) > 0
+
+const plain = (name: string) => name.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim()
+
+// The dancers and couples carrying an athlete's name, and birth date when both are known. None when another account or
+// record has the same name: then this one is a duplicate and the dancers belong to the other.
+function dancersOfAthlete(ctx: Ctx, athleteId: string): string[] {
+  const athlete = rows(ctx, 'SELECT name, birth_date FROM athletes WHERE id = ?', athleteId)[0]!
+  const name = plain(String(athlete.name))
+  const others = column(ctx, 'SELECT name FROM athletes WHERE id <> ? AND retired_at IS NULL UNION ALL SELECT name FROM athlete_records', athleteId)
+  if (others.some((o) => plain(o) === name)) return []
+  return rows(ctx, 'SELECT id, names, details FROM competitors WHERE retired_at IS NULL')
+    .filter((c) => {
+      const i = (JSON.parse(String(c.names)) as string[]).findIndex((n) => plain(n) === name)
+      if (i < 0) return false
+      const born = c.details ? (JSON.parse(String(c.details)) as { dancers?: Array<{ birthDate?: string }> }).dancers?.[i]?.birthDate : ''
+      return !born || !athlete.birth_date || born === athlete.birth_date
+    })
+    .map((c) => String(c.id))
+}
+
+const athleteHasHistory = (ctx: Ctx, id: string): boolean =>
+  count(ctx, "athletes WHERE id = ? AND (membership_id IS NOT NULL OR member_year IS NOT NULL OR membership_history <> '[]')", id) > 0 ||
+  dancersOfAthlete(ctx, id).some((c) => competitorHasHistory(ctx, c))
+
+const dancersOfTeam = (ctx: Ctx, id: string): string[] => rows(ctx, 'SELECT names FROM competitors WHERE team_id = ? AND retired_at IS NULL ORDER BY names', id).map((d) => namesOf(d.names))
+
+// Events already started that a dancer registered this way entered
+const danced = (ctx: Ctx, where: string, id: string): string[] =>
+  column(
+    ctx,
+    `SELECT DISTINCT n.event_id FROM competition_competitors x JOIN events e ON e.competition_id = x.competition_id
+     JOIN entries n ON n.event_id = e.id AND n.competitor_id = x.competitor_id WHERE ${where} AND e.id IN (${STARTED_EVENTS})`,
+    id,
+  )
+
+function staysIn(ctx: Ctx, events: string[], hint: string): DeleteImpactItem[] {
+  const names = eventNames(ctx, events)
+  return byCompetition(ctx, events, (e) => names.full.get(e) ?? names.of(e), 'Stays in past results', hint)
+}
+
+function underRetired(ctx: Ctx, competitors: string[]): DeleteImpactItem[] {
+  if (competitors.length === 0) return []
+  const q = inList(competitors)
+  const entered = (started: boolean) => column(ctx, `SELECT DISTINCT event_id FROM entries WHERE competitor_id IN (${q}) AND event_id ${started ? '' : 'NOT '}IN (${STARTED_EVENTS})`, ...competitors)
+  const open = entered(false)
+  const names = eventNames(ctx, open)
+  return [
+    ...listed('Dancers and couples', rows(ctx, `SELECT names FROM competitors WHERE id IN (${q})`, ...competitors).map((r) => namesOf(r.names)), 'change'),
+    ...staysIn(ctx, entered(true), 'Their marks, places, points and printed sheets do not change.'),
+    ...byCompetition(ctx, open, (e) => names.full.get(e) ?? names.of(e), 'Taken off these events', 'No round has started in these events, so the entry is removed.'),
+  ]
+}
 
 export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpact {
   const user = actor(ctx)
@@ -198,39 +273,47 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
     }
   }
   if (kind === 'team') {
-    const row = one('SELECT name FROM teams WHERE id = ?')
+    const row = one('SELECT name FROM teams WHERE id = ? AND retired_at IS NULL')
     if (!row) return fail('Team not found.', 404)
-    const dancers = rows(ctx, 'SELECT names FROM competitors WHERE team_id = ? ORDER BY names', id).map((d) => namesOf(d.names))
+    const kept = teamHasHistory(ctx, id)
     return {
       ...base,
       name: String(row.name),
-      // A dancer always belongs to a team, and no one is deleted by deleting a team
-      blocked: dancers.length > 0 ? `${row.name} still has ${dancers.length === 1 ? 'a dancer' : `${dancers.length} dancers`}. Move them to another team first.` : null,
+      ...(kept ? { note: 'Past results and payments keep this team’s name. The name can be used again.' } : {}),
       items: [
-        ...listed('Dancers and couples (they stay)', dancers, 'change'),
-        ...listed('Payments', paymentLines(ctx, 'p.team_id = ?', id)),
-        ...listed('Athletes left without a team (they stay)', column(ctx, 'SELECT name FROM athletes WHERE team_id = ? ORDER BY name', id), 'change'),
+        ...staysIn(ctx, danced(ctx, 'x.team_id = ?', id), 'These results keep the team the dancers danced for.'),
+        ...listed('Dancers left without a team (they stay)', dancersOfTeam(ctx, id), 'change', 'They cannot be entered again until moved to another team. Entries already made stay.'),
+        ...listed('Payments (kept)', paymentLines(ctx, 'p.team_id = ?', id), 'change'),
+        ...listed('Athletes left without a team (they stay)', column(ctx, 'SELECT name FROM athletes WHERE team_id = ? AND retired_at IS NULL ORDER BY name', id), 'change'),
         ...listed('Accounts left unlinked (they stay)', column(ctx, "SELECT name || ' (' || email || ')' FROM member_accounts WHERE role = 'team' AND (linked_id = ? OR claim_id = ?)", id, id), 'change'),
       ],
     }
   }
   if (kind === 'coach') {
-    const row = one('SELECT name FROM coaches WHERE id = ?')
+    const row = one('SELECT name FROM coaches WHERE id = ? AND retired_at IS NULL')
     if (!row) return fail('Coach not found.', 404)
     return {
       ...base,
       name: String(row.name),
+      ...(coachHasHistory(ctx, id) ? { note: 'Past competitions keep this coach on record. The name can be used again.' } : {}),
       items: [
+        ...staysIn(ctx, danced(ctx, 'x.coach_id = ?', id), 'These competitions keep the coach on record.'),
         ...listed('Dancers left without a coach (they stay)', coachedBy(ctx, id).map((c) => c.names), 'change'),
-        ...listed('Athletes left without a coach (they stay)', column(ctx, 'SELECT name FROM athletes WHERE coach_id = ? ORDER BY name', id), 'change'),
+        ...listed('Athletes left without a coach (they stay)', column(ctx, 'SELECT name FROM athletes WHERE coach_id = ? AND retired_at IS NULL ORDER BY name', id), 'change'),
         ...listed('Accounts left unlinked (they stay)', column(ctx, "SELECT name || ' (' || email || ')' FROM member_accounts WHERE role = 'coach' AND (linked_id = ? OR claim_id = ?)", id, id), 'change'),
       ],
     }
   }
   if (kind === 'competitor') {
-    const row = one('SELECT names FROM competitors WHERE id = ?')
+    const row = one('SELECT names FROM competitors WHERE id = ? AND retired_at IS NULL')
     if (!row) return fail('Competitor not found.', 404)
-    return { ...base, name: namesOf(row.names), items: underCompetitors(ctx, [id]) }
+    const kept = competitorHasHistory(ctx, id)
+    return {
+      ...base,
+      name: namesOf(row.names),
+      ...(kept ? { note: 'Results already on the board stay as they were. They come off events that have not started.' } : {}),
+      items: kept ? underRetired(ctx, [id]) : underCompetitors(ctx, [id]),
+    }
   }
   if (kind === 'staff') {
     const row = one('SELECT name, role, disabled FROM staff_users WHERE id = ?')
@@ -240,9 +323,16 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
     return { ...base, name: String(row.name), blocked, items: [] }
   }
   if (kind === 'athlete') {
-    const row = one('SELECT name FROM athletes WHERE id = ?')
+    const row = one('SELECT name FROM athletes WHERE id = ? AND retired_at IS NULL')
     if (!row) return fail('Athlete not found.', 404)
-    return { ...base, name: String(row.name), items: counted('Notifications', count(ctx, 'notifications WHERE athlete_id = ?', id)) }
+    const dancers = dancersOfAthlete(ctx, id)
+    const kept = athleteHasHistory(ctx, id)
+    return {
+      ...base,
+      name: String(row.name),
+      ...(kept ? { note: 'They can no longer sign in. Past results and membership payments stay, and the email can be used again.' } : {}),
+      items: [...underRetired(ctx, dancers), ...(kept ? [] : counted('Notifications', count(ctx, 'notifications WHERE athlete_id = ?', id)))],
+    }
   }
   const row = one('SELECT letter, name FROM adjudicators WHERE id = ?')
   if (!row) return fail('Adjudicator not found.', 404)
@@ -304,6 +394,51 @@ export function removeCompetitors(ctx: Ctx, ids: string[]) {
   }
 }
 
+const run = (ctx: Ctx, sql: string, ...args: unknown[]) => void ctx.sqlite.prepare(sql).run(...(args as never[]))
+const stamp = () => new Date().toISOString()
+
+function removeCompetitor(ctx: Ctx, id: string) {
+  if (!competitorHasHistory(ctx, id)) return removeCompetitors(ctx, [id])
+  const open = `SELECT id FROM events WHERE id NOT IN (${STARTED_EVENTS})`
+  run(ctx, `DELETE FROM heat_competitors WHERE competitor_id = ? AND heat_id IN (SELECT h.id FROM heats h JOIN rounds r ON r.id = h.round_id WHERE r.event_id IN (${open}))`, id)
+  run(ctx, `DELETE FROM entries WHERE competitor_id = ? AND event_id IN (${open})`, id)
+  run(ctx, `DELETE FROM competition_competitors WHERE competitor_id = ? AND competition_id NOT IN (SELECT e.competition_id FROM entries n JOIN events e ON e.id = n.event_id WHERE n.competitor_id = ?)`, id, id)
+  run(ctx, "DELETE FROM entry_requests WHERE competitor_id = ? AND status = 'waiting'", id)
+  run(ctx, 'UPDATE competitors SET retired_at = ? WHERE id = ?', stamp(), id)
+}
+
+function removeTeam(ctx: Ctx, id: string) {
+  const kept = teamHasHistory(ctx, id)
+  run(ctx, 'UPDATE athletes SET team_id = NULL WHERE team_id = ?', id)
+  run(ctx, 'UPDATE athlete_records SET team_id = NULL WHERE team_id = ?', id)
+  run(ctx, "UPDATE member_accounts SET linked_id = NULL WHERE role = 'team' AND linked_id = ?", id)
+  run(ctx, "UPDATE member_accounts SET claim_id = NULL, claimed_at = NULL WHERE role = 'team' AND claim_id = ?", id)
+  if (kept) return run(ctx, 'UPDATE teams SET retired_at = ? WHERE id = ?', stamp(), id)
+  run(ctx, 'DELETE FROM teams WHERE id = ?', id)
+}
+
+function removeCoach(ctx: Ctx, id: string) {
+  const kept = coachHasHistory(ctx, id)
+  const update = ctx.sqlite.prepare('UPDATE competitors SET details = ? WHERE id = ?')
+  for (const competitor of coachedBy(ctx, id)) {
+    const row = ctx.sqlite.prepare('SELECT details FROM competitors WHERE id = ?').get(competitor.id) as { details: string }
+    update.run(JSON.stringify({ ...(JSON.parse(row.details) as object), coachId: null }), competitor.id)
+  }
+  run(ctx, 'UPDATE athletes SET coach_id = NULL WHERE coach_id = ?', id)
+  run(ctx, 'UPDATE athlete_records SET coach_id = NULL WHERE coach_id = ?', id)
+  run(ctx, "UPDATE member_accounts SET linked_id = NULL WHERE role = 'coach' AND linked_id = ?", id)
+  run(ctx, "UPDATE member_accounts SET claim_id = NULL, claimed_at = NULL WHERE role = 'coach' AND claim_id = ?", id)
+  if (kept) return run(ctx, 'UPDATE coaches SET retired_at = ? WHERE id = ?', stamp(), id)
+  run(ctx, 'DELETE FROM coaches WHERE id = ?', id)
+}
+
+function removeAthlete(ctx: Ctx, id: string) {
+  const kept = athleteHasHistory(ctx, id)
+  for (const competitor of dancersOfAthlete(ctx, id)) removeCompetitor(ctx, competitor)
+  if (kept) return run(ctx, 'UPDATE athletes SET retired_at = ?, session_version = session_version + 1, request = NULL, change_request = NULL, claim_id = NULL, claimed_at = NULL WHERE id = ?', stamp(), id)
+  run(ctx, 'DELETE FROM athletes WHERE id = ?', id)
+}
+
 // Everything that goes with the thing, in an order the database accepts. The caller has already checked who may do it.
 export function removeCascade(ctx: Ctx, kind: DeleteKind, id: string) {
   if (kind === 'event') return removeEvents(ctx, [id])
@@ -322,25 +457,11 @@ export function removeCascade(ctx: Ctx, kind: DeleteKind, id: string) {
     removeEvents(ctx, eventIdsOf(ctx, kind, id))
     return void ctx.sqlite.prepare('DELETE FROM event_classes WHERE name = ?').run(id)
   }
-  if (kind === 'team') {
-    ctx.sqlite.prepare('DELETE FROM payments WHERE team_id = ?').run(id)
-    ctx.sqlite.prepare("UPDATE member_accounts SET linked_id = NULL WHERE role = 'team' AND linked_id = ?").run(id)
-    ctx.sqlite.prepare("UPDATE member_accounts SET claim_id = NULL, claimed_at = NULL WHERE role = 'team' AND claim_id = ?").run(id)
-    return void ctx.sqlite.prepare('DELETE FROM teams WHERE id = ?').run(id)
-  }
-  if (kind === 'coach') {
-    const update = ctx.sqlite.prepare('UPDATE competitors SET details = ? WHERE id = ?')
-    for (const competitor of coachedBy(ctx, id)) {
-      const row = ctx.sqlite.prepare('SELECT details FROM competitors WHERE id = ?').get(competitor.id) as { details: string }
-      update.run(JSON.stringify({ ...(JSON.parse(row.details) as object), coachId: null }), competitor.id)
-    }
-    ctx.sqlite.prepare("UPDATE member_accounts SET linked_id = NULL WHERE role = 'coach' AND linked_id = ?").run(id)
-    ctx.sqlite.prepare("UPDATE member_accounts SET claim_id = NULL, claimed_at = NULL WHERE role = 'coach' AND claim_id = ?").run(id)
-    return void ctx.sqlite.prepare('DELETE FROM coaches WHERE id = ?').run(id)
-  }
-  if (kind === 'competitor') return removeCompetitors(ctx, [id])
+  if (kind === 'team') return removeTeam(ctx, id)
+  if (kind === 'coach') return removeCoach(ctx, id)
+  if (kind === 'competitor') return removeCompetitor(ctx, id)
   if (kind === 'staff') return void ctx.sqlite.prepare('DELETE FROM staff_users WHERE id = ?').run(id)
-  if (kind === 'athlete') return void ctx.sqlite.prepare('DELETE FROM athletes WHERE id = ?').run(id)
+  if (kind === 'athlete') return removeAthlete(ctx, id)
   // The adjudicator comes off every panel not yet started and loses the PINs. Anyone who marked is kept, retired,
   // so the results, marks and sheets already on the board stay as they were.
   const keep = new Set((ctx.sqlite.prepare('SELECT p.event_id AS e FROM panel_members m JOIN panels p ON p.id = m.panel_id WHERE m.adjudicator_id = ?').all(id) as { e: string }[]).map((r) => r.e).filter((e) => adjudicatorKept(ctx, e)))

@@ -380,9 +380,9 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
   counts.adjudicators = plan.adjudicators.length
 
   // Teams and competitors: the same team and the same names are the same dancers, so their history joins up
-  const teams = new Map(ctx.db.select().from(t.teams).all().map((team) => [plain(team.name), team.id]))
+  const teams = new Map(ctx.db.select().from(t.teams).where(isNull(t.teams.retiredAt)).all().map((team) => [plain(team.name), team.id]))
   const key = (names: string[]) => names.map(plain).sort().join('|')
-  const people = ctx.db.select().from(t.competitors).all()
+  const people = ctx.db.select().from(t.competitors).where(isNull(t.competitors.retiredAt)).all()
   const competitorIds = new Map<number, string>()
   const onThisCompetition = new Set<number>(plan.events.flatMap((e) => [...e.entries]))
   for (const [bn, person] of plan.competitors) {
@@ -399,7 +399,7 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
       competitorIds.set(bn, twin.id)
       continue
     }
-    const row = { id: newId(), names: person.names, ageGroup: null, birthDate: person.birthDate, details: null, backNumber: null, teamId }
+    const row = { id: newId(), names: person.names, ageGroup: null, birthDate: person.birthDate, details: null, retiredAt: null, teamId }
     ctx.db.insert(t.competitors).values(row).run()
     people.push(row)
     competitorIds.set(bn, row.id)
@@ -415,6 +415,10 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
     }).run()
     counts.events++
     for (const bn of e.entries) ctx.db.insert(t.entries).values({ id: newId(), eventId, competitorId: idOf(bn) }).run()
+    // The sheet's back numbers belong to this competition
+    for (const bn of e.entries) {
+      ctx.db.update(t.competitionCompetitors).set({ backNumber: bn }).where(and(eq(t.competitionCompetitors.competitionId, competitionId), eq(t.competitionCompetitors.competitorId, idOf(bn)), isNull(t.competitionCompetitors.backNumber))).run()
+    }
     const eventRow = ctx.db.select().from(t.events).where(eq(t.events.id, eventId)).get()!
 
     if (e.marks.length > 0) {
@@ -429,7 +433,7 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
           id, eventId, type: round.type, position: k + 1, recallNumber: round.type === RoundType.Final ? null : round.recall,
           status: 'published', publishedAt: at, onFloorAt: null,
         }).run()
-        saveHeats(ctx, id, splitIntoHeats(ctx, [...round.field].map(idOf)))
+        saveHeats(ctx, id, splitIntoHeats(ctx, competitionId, [...round.field].map(idOf)))
         const mine = e.marks.filter((m) => m.round === round.type)
         const marked = [...new Set(mine.map((m) => m.letter))]
         // Only part of the panel marked this round: keep who did

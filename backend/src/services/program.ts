@@ -19,7 +19,7 @@ import { actor, fail, found, type Ctx } from '../core/context.ts'
 import { record } from '../core/audit.ts'
 import * as t from '../db/schema.ts'
 import { newId } from '../ids.ts'
-import { activeEntryRows, advancementOf, currentCompetition, fieldOf, heatsOfRound, planFor, reconcileHeats, removedByEvent, roundAdvanced, roundsOfEvent } from './shared.ts'
+import { activeEntryRows, advancementOf, currentCompetition, fieldOf, heatsOfRound, planFor, reconcileHeats, removedByEvent, roundAdvanced, roundsOfEvent, registrationsOf } from './shared.ts'
 
 type Slot = typeof t.programSlots.$inferSelect
 
@@ -243,9 +243,10 @@ function barkerBoard(ctx: Ctx): BarkerBoard {
 
   const people = (ids: string[]) =>
     new Map(ids.length === 0 ? [] : ctx.db.select().from(t.competitors).where(inArray(t.competitors.id, ids)).all().map((c) => [c.id, c]))
+  const numbers = registrationsOf(ctx, competition.id)
   const listOf = (ids: string[], lookup: ReturnType<typeof people>) =>
     ids
-      .map((id) => ({ backNumber: lookup.get(id)?.backNumber ?? null, names: lookup.get(id)?.names ?? [] }))
+      .map((id) => ({ backNumber: numbers.get(id)?.backNumber ?? null, names: lookup.get(id)?.names ?? [] }))
       .sort((a, b) => (a.backNumber ?? Infinity) - (b.backNumber ?? Infinity))
 
   const eventOf = (row: ProgramRow): BarkerEvent => {
@@ -291,8 +292,8 @@ export const program = {
       .select({ eventId: t.events.id, competitorId: t.entries.competitorId })
       .from(t.entries)
       .innerJoin(t.events, eq(t.events.id, t.entries.eventId))
-      .innerJoin(t.competitors, eq(t.competitors.id, t.entries.competitorId))
-      .where(and(eq(t.events.competitionId, competitionId), eq(t.competitors.backNumber, backNumber), eq(t.entries.scratched, false)))
+      .innerJoin(t.competitionCompetitors, and(eq(t.competitionCompetitors.competitorId, t.entries.competitorId), eq(t.competitionCompetitors.competitionId, t.events.competitionId)))
+      .where(and(eq(t.events.competitionId, competitionId), eq(t.competitionCompetitors.backNumber, backNumber), eq(t.entries.scratched, false)))
       .all()
       .filter((r) => !removed.get(r.eventId)?.has(r.competitorId))
       .map((r) => r.eventId)

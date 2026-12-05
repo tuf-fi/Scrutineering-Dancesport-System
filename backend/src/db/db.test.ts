@@ -32,7 +32,7 @@ describe('database', () => {
     const { sqlite } = fresh()
     expect(tableNames(sqlite)).toEqual(
       [
-        'adjudicator_pins', 'adjudicators', 'advancement_rules', 'age_groups', 'athlete_records', 'athletes', 'audit_log', 'teams', 'coaches', 'competition_fees', 'competitions', 'competitors', 'email_tokens', 'entries', 'entry_requests', 'event_classes', 'event_kinds', 'events', 'final_tie_decisions',
+        'adjudicator_pins', 'adjudicators', 'advancement_rules', 'age_groups', 'athlete_records', 'athletes', 'audit_log', 'teams', 'coaches', 'competition_competitors', 'competition_fees', 'competitions', 'competitors', 'email_tokens', 'entries', 'entry_requests', 'event_classes', 'event_kinds', 'events', 'final_tie_decisions',
         'heat_competitors', 'heats', 'incidents', 'marks', 'member_accounts', 'member_notifications', 'notifications', 'panel_members', 'panels', 'payments', 'points_table', 'program_slots', 'program_starts',
         'ranking_points', 'redances', 'results', 'round_adjudicators', 'round_sets', 'rounds', 'settings', 'staff_alert_reads', 'staff_alerts', 'staff_users', 'submissions', 'tie_decisions',
       ].sort(),
@@ -65,7 +65,7 @@ describe('constraints', () => {
     db.insert(schema.competitions).values({ id: competitionId, name: 'Open', date: '2026-10-10', venue: 'Gym', organizer: 'Org' }).run()
     db.insert(schema.events).values({ id: eventId, competitionId, number: 1, position: 1, ageGroup: 'junior_1', class: 'E1', discipline: 'latin', dances: ['samba'], isSolo: true }).run()
     db.insert(schema.teams).values({ id: teamId, name: 'Team', contactName: 'A', contactEmail: 'a@b.c', contactPhone: '1' }).run()
-    db.insert(schema.competitors).values({ id: competitorId, names: ['A'], backNumber: 1, teamId }).run()
+    db.insert(schema.competitors).values({ id: competitorId, names: ['A'], teamId }).run()
     db.insert(schema.rounds).values({ id: roundId, eventId, type: 'final', position: 1, recallNumber: null, status: 'marking' }).run()
     db.insert(schema.adjudicators).values({ id: adjudicatorId, name: 'Adj', letter: 'A' }).run()
     return { db, sqlite, competitionId, eventId, teamId, roundId, adjudicatorId, competitorId }
@@ -94,13 +94,20 @@ describe('constraints', () => {
     expect(() => s.db.insert(schema.entries).values(entry()).run()).toThrow(/UNIQUE/)
   })
 
-  it('keeps back numbers unique but lets many competitors have none yet', () => {
+  it('keeps back numbers unique within a competition, free again in the next, and optional', () => {
     const s = seed()
-    const add = (backNumber: number | null) =>
-      s.db.insert(schema.competitors).values({ id: newId(), names: ['X'], backNumber, teamId: s.teamId }).run()
-    expect(() => add(1)).toThrow(/UNIQUE/)
-    add(null)
-    expect(() => add(null)).not.toThrow()
+    const next = newId()
+    s.db.insert(schema.competitions).values({ id: next, name: 'Next', date: '2027-10-10', venue: 'Gym', organizer: 'Org' }).run()
+    const add = (competitionId: string, backNumber: number | null) => {
+      const id = newId()
+      s.db.insert(schema.competitors).values({ id, names: ['X'], teamId: s.teamId }).run()
+      s.db.insert(schema.competitionCompetitors).values({ competitionId, competitorId: id, backNumber, teamId: s.teamId, teamName: 'Team' }).run()
+    }
+    add(s.competitionId, 1)
+    expect(() => add(s.competitionId, 1)).toThrow(/UNIQUE/)
+    expect(() => add(next, 1)).not.toThrow()
+    add(s.competitionId, null)
+    expect(() => add(s.competitionId, null)).not.toThrow()
   })
 
   it('deletes an event\'s rounds and marks with it', () => {

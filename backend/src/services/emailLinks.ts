@@ -87,7 +87,7 @@ export function requestPasswordReset(ctx: Ctx, role: unknown, email: unknown): v
   if (!address) return fail('Enter your email address.')
   const row =
     role === 'athlete'
-      ? ctx.db.select().from(t.athletes).where(eq(t.athletes.email, address)).get()
+      ? ctx.db.select().from(t.athletes).where(and(eq(t.athletes.email, address), isNull(t.athletes.retiredAt))).get()
       : ctx.db.select().from(t.memberAccounts).where(and(eq(t.memberAccounts.email, address), eq(t.memberAccounts.role, role))).get()
   if (!row) return
   const account: Account = role === 'athlete' ? 'athlete' : 'member'

@@ -14,7 +14,7 @@ import {
   type RegistrationQuote,
   type RegistrationResult,
 } from '@bis/shared'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import { confirmCascade, impactSummary, removeCascade } from './cascade.ts'
 import { record } from '../core/audit.ts'
@@ -22,7 +22,7 @@ import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
 import { readPaymentSettings } from '../paymentSettings.ts'
 import { checkEligible, checkNotStarted } from './secretariat.ts'
-import { applySettles, catalogOf, feesOf, priorEntries, clean, giveCoachMembershipId, getCompetitorRow, getEventRow, isStaff, toTeam, toEvent } from './shared.ts'
+import { applySettles, catalogOf, feesOf, priorEntries, clean, giveCoachMembershipId, getCompetitorRow, getEventRow, getTeamRow, isStaff, toTeam, toEvent } from './shared.ts'
 
 const toCoach = (r: typeof t.coaches.$inferSelect): Coach => ({
   id: r.id,
@@ -109,7 +109,7 @@ export function quote(ctx: Ctx, competitorId: string, eventIds: string[], coachF
   }
   // A dancer is covered by the entry form's membership year, or by a membership paid on their own account (matched by email)
   const accountOf = (email: string | undefined) =>
-    email ? ctx.db.select({ year: t.athletes.memberYear, request: t.athletes.request }).from(t.athletes).where(eq(t.athletes.email, email.trim().toLowerCase())).get() : undefined
+    email ? ctx.db.select({ year: t.athletes.memberYear, request: t.athletes.request }).from(t.athletes).where(and(eq(t.athletes.email, email.trim().toLowerCase()), isNull(t.athletes.retiredAt))).get() : undefined
   const unpaid = details?.memberYear === competitionYear ? [] : competitor.names.map((_, i) => accountOf(details?.dancers[i]?.email)).filter((a) => a?.year !== competitionYear)
   const newMembers = unpaid.length
   // Not charged again while a charge for it is waiting: here, or a payment the team already sent for the athlete
@@ -210,10 +210,10 @@ export const registration = {
     const name = clean(input?.name)
     if (!name) return fail('Enter the team name.')
     const values = { name, contactName: clean(input.contactName), contactEmail: clean(input.contactEmail), contactPhone: clean(input.contactPhone) }
-    const same = ctx.db.select().from(t.teams).all().find((c) => c.name.toLowerCase() === name.toLowerCase() && c.id !== id)
+    const same = ctx.db.select().from(t.teams).where(isNull(t.teams.retiredAt)).all().find((c) => c.name.toLowerCase() === name.toLowerCase() && c.id !== id)
     if (same) return fail('A team with this name already exists.', 409)
     if (id) {
-      found(ctx.db.select().from(t.teams).where(eq(t.teams.id, id)).get(), 'Team')
+      getTeamRow(ctx, id)
       ctx.db.update(t.teams).set(values).where(eq(t.teams.id, id)).run()
       record(ctx.db, actor(ctx).id, 'Edited team', name)
       return toTeam({ id, ...values })
@@ -236,6 +236,7 @@ export const registration = {
     ctx.db
       .select()
       .from(t.coaches)
+      .where(isNull(t.coaches.retiredAt))
       .orderBy(desc(sql`rowid`))
       .all()
       .map((c) => (isStaff(ctx) ? toCoach(c) : { id: c.id, name: c.name, email: '', phone: '', memberYear: null, summitYear: null, membershipId: null, summits: [] })),
@@ -245,13 +246,13 @@ export const registration = {
     if (!name) return fail('Enter the coach’s name.')
     const values = { name, email: clean(input.email), phone: clean(input.phone), memberYear: year(input.memberYear), summitYear: year(input.summitYear), memberMonth: month(input.memberMonth), summitPeriod: clean(input.summitPeriod).slice(0, 60) || null, summits: summitDates(input.summits) }
     if (id) {
-      found(ctx.db.select().from(t.coaches).where(eq(t.coaches.id, id)).get(), 'Coach')
+      found(ctx.db.select().from(t.coaches).where(and(eq(t.coaches.id, id), isNull(t.coaches.retiredAt))).get(), 'Coach')
       ctx.db.update(t.coaches).set(values).where(eq(t.coaches.id, id)).run()
       giveCoachMembershipId(ctx, id)
       record(ctx.db, actor(ctx).id, 'Edited coach', name)
       return toCoach(found(ctx.db.select().from(t.coaches).where(eq(t.coaches.id, id)).get(), 'Coach'))
     }
-    if (ctx.db.select().from(t.coaches).all().some((c) => c.name.toLowerCase() === name.toLowerCase())) return fail('A coach with this name already exists.', 409)
+    if (ctx.db.select().from(t.coaches).where(isNull(t.coaches.retiredAt)).all().some((c) => c.name.toLowerCase() === name.toLowerCase())) return fail('A coach with this name already exists.', 409)
     const row = { id: newId(), ...values }
     ctx.db.insert(t.coaches).values(row).run()
     giveCoachMembershipId(ctx, row.id)

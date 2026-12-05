@@ -2,7 +2,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { Avatars } from '../../components/Avatars.tsx'
 import { EmptyState, ErrorState, Pagination, Skeleton } from '../../components/ui/index.ts'
-import { useTeams, useCompetitors, useResults } from '../../hooks/index.ts'
+import { useTeams, useEventCompetitors, useResults } from '../../hooks/index.ts'
 import { usePagination } from '../../hooks/usePagination.ts'
 import { useRevealRow } from '../../hooks/useRevealRow.ts'
 import { cn } from '../../lib/cn.ts'
@@ -11,7 +11,7 @@ import { competitorName, placeLabel, placeRange } from '../../lib/format.ts'
 // An event's placings, best first; each name opens that competitor's profile
 export function ResultsTable({ eventId }: { eventId: string }) {
   const results = useResults(eventId)
-  const people = useCompetitors()
+  const people = useEventCompetitors(eventId)
   const teams = useTeams()
 
   const byId = new Map((people.data ?? []).map((c) => [c.id, c]))
@@ -69,7 +69,7 @@ export function ResultsTable({ eventId }: { eventId: string }) {
                     >
                       {competitorName(c?.names ?? [])}
                     </Link>
-                    <span className="truncate text-small text-neutral-600">{c ? teamName.get(c.teamId) : ''}</span>
+                    <span className="truncate text-small text-neutral-600">{c ? (c.teamName ?? teamName.get(c.teamId)) : ''}</span>
                   </div>
                 </div>
 

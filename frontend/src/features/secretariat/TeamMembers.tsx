@@ -34,7 +34,6 @@ export function TeamMembers({ team, section }: { team: Team; section: string }) 
             <li key={c.id} className="flex items-center gap-3 border-t border-neutral-200 py-2.5 first:border-t-0">
               <Avatars names={c.names} />
               <span className="min-w-0 flex-1 truncate text-small font-medium text-neutral-900">{competitorName(c.names)}</span>
-              <span className="font-mono text-xs tabular-nums text-neutral-500">{c.backNumber ?? '–'}</span>
             </li>
           ))}
         </ul>

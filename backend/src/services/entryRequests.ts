@@ -8,7 +8,7 @@ import { newId, now } from '../ids.ts'
 import { readPaymentSettings } from '../paymentSettings.ts'
 import { enterCompetitor, feesByEvent, quote, settlesOf } from './registration.ts'
 import { checkEligible, checkNotStarted } from './secretariat.ts'
-import { MAX_RECEIPT, PHOTO, clean, getCompetitorRow, getEventRow } from './shared.ts'
+import { MAX_RECEIPT, PHOTO, clean, getCompetitorRow, getEventRow, currentCompetition, registrationsOf } from './shared.ts'
 
 const ONLINE: PayMethod[] = [PayMethod.GCash, PayMethod.Maya, PayMethod.Bank]
 const normal = (name: string) => name.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim()
@@ -24,6 +24,7 @@ function requester(ctx: Ctx): Requester {
 }
 
 function mayEnter(ctx: Ctx, who: Requester, competitor: typeof t.competitors.$inferSelect): boolean {
+  if (competitor.retiredAt) return false
   if (who.role === 'athlete') {
     const me = normal(ctx.db.select({ name: t.athletes.name }).from(t.athletes).where(eq(t.athletes.id, who.id)).get()?.name ?? who.name)
     return competitor.names.some((n) => normal(n) === me)
@@ -79,6 +80,9 @@ export const entryRequests = {
   getMyEntrants(ctx: Ctx): MemberRosterRow[] {
     const who = requester(ctx)
     const teams = new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
+    // Back numbers are those of the competition happening now
+    const current = currentCompetition(ctx)
+    const registered = current ? registrationsOf(ctx, current.id) : null
     const counts = new Map<string, number>()
     for (const e of ctx.db.select().from(t.entries).where(eq(t.entries.scratched, false)).all()) counts.set(e.competitorId, (counts.get(e.competitorId) ?? 0) + 1)
     return ctx.db
@@ -86,7 +90,7 @@ export const entryRequests = {
       .from(t.competitors)
       .all()
       .filter((c) => mayEnter(ctx, who, c))
-      .map((c) => ({ competitorId: c.id, names: c.names, ageGroup: c.ageGroup, backNumber: c.backNumber, teamName: teams.get(c.teamId) ?? '', entries: counts.get(c.id) ?? 0 }))
+      .map((c) => ({ competitorId: c.id, names: c.names, ageGroup: c.ageGroup, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: counts.get(c.id) ?? 0 }))
       .sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? ''))
   },
 

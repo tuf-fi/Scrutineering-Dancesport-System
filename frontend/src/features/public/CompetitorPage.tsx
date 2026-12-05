@@ -85,7 +85,7 @@ export function CompetitorPage() {
         back={cameFromStandings ? { to: '/standings', label: 'Standings' } : { to: '/athletes', label: 'Bicol Athletes' }}
         eyebrow="Athlete"
         title={competitorName(competitor.names)}
-        description={team?.name}
+        description={competitor?.teamName ?? team?.name}
         leading={<Avatars names={competitor.names} size="xxl" />}
         aside={
           <HeaderStats>

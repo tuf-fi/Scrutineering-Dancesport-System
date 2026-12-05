@@ -41,7 +41,7 @@ describe('deleting with related data', () => {
     expect(app.db.select().from(t.competitors).where(eq(t.competitors.id, competitor.id)).get()).toBeDefined()
   })
 
-  it('never deletes a dancer or an adjudicator when their event goes, and blocks a team that still has dancers', async () => {
+  it('never deletes a dancer or an adjudicator when their event goes, and asks before removing a team that has dancers', async () => {
     const event = await app.ok<Event>('saveEvent', [competitionId, { ...eventInput, number: 952 }], secretariat)
     const competitor = app.db.select().from(t.competitors).get()!
     const adjudicator = app.db.select().from(t.adjudicators).get()!
@@ -54,8 +54,9 @@ describe('deleting with related data', () => {
     expect(app.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, adjudicator.id)).get()).toBeDefined()
 
     const team = await app.ok<DeleteImpact>('getDeleteImpact', ['team', competitor.teamId], secretariat)
-    expect(team.blocked).toMatch(/Move them to another team first/)
-    expect((await app.call('deleteTeam', [competitor.teamId, true], secretariat)).status).toBe(409)
+    expect(team.blocked).toBeNull()
+    expect(team.items.map((i) => i.label)).toContain('Dancers left without a team (they stay)')
+    expect((await app.call('deleteTeam', [competitor.teamId], secretariat)).status).toBe(409)
   })
 
   it('deletes an event with nothing attached without a yes', async () => {

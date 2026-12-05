@@ -207,13 +207,13 @@ for (const [n, k] of [[4, 0], [4, 1], [6, 15], [12, 3]]) {
 log('scratched 4 entries')
 
 // ------------------------------------------------------------------------------------------------------ back numbers, late entries, rounds
-await call('assignBackNumbers', [], sec)
+await call('assignBackNumbers', [comp.id], sec)
 {
   const lateRows = await addDancers(10, 3)
   await call('createLateEntry', [{ competitorId: lateRows[0].id, eventId: event[10].id, paidInCash: true }], sec)
   await call('createLateEntry', [{ competitorId: lateRows[1].id, eventId: event[10].id, paidInCash: false }], sec)
   await call('createLateEntry', [{ competitorId: lateRows[2].id, eventId: event[10].id, paidInCash: true }], sec)
-  await call('assignBackNumbers', [], sec)
+  await call('assignBackNumbers', [comp.id], sec)
   log('late entries made')
 }
 
@@ -404,5 +404,5 @@ await call('saveMyAthlete', [{ name: profile.name, birthDate: '2016-05-14', phon
 await call('saveMyAthlete', [{ name: profile.name, birthDate: '2016-05-14', phone: '0917 123 4567', address: '12 Magsaysay Ave, Naga City', province: 'Camarines Sur', teamId: teams[2].id, coachId: coaches[1].id }], athleteCookie)
 log('athlete account: details filled in, a team change waiting')
 
-await call('assignBackNumbers', [], sec)
+await call('assignBackNumbers', [comp.id], sec)
 log('done')

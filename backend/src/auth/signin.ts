@@ -1,5 +1,5 @@
 import { competitionIsNear, pickCurrentCompetition, Role,type AccountKind, type SessionUser } from '@bis/shared'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, sql, isNull } from 'drizzle-orm'
 import { fail, type Ctx } from '../core/context.ts'
 import { record } from '../core/audit.ts'
 import * as t from '../db/schema.ts'
@@ -88,8 +88,8 @@ const MEMBERSHIP_ID = /^[AC]-\d+$/i
 export function athleteSession(ctx: Ctx, email: string, password: string): SessionUser {
   const who = email.trim()
   const row = MEMBERSHIP_ID.test(who)
-    ? ctx.db.select().from(t.athletes).where(eq(t.athletes.membershipId, who.toUpperCase())).get()
-    : ctx.db.select().from(t.athletes).where(eq(t.athletes.email, who.toLowerCase())).get()
+    ? ctx.db.select().from(t.athletes).where(and(eq(t.athletes.membershipId, who.toUpperCase()), isNull(t.athletes.retiredAt))).get()
+    : ctx.db.select().from(t.athletes).where(and(eq(t.athletes.email, who.toLowerCase()), isNull(t.athletes.retiredAt))).get()
   const ok = verifyPassword(password, row?.passwordHash ?? DUMMY_HASH)
   if (!row || !ok) return fail('Wrong email or password.', 401)
   return { id: row.id, name: row.name, role: Role.Athlete }
@@ -153,7 +153,7 @@ export function resolveSession(ctx: Ctx, given: Pick<SessionUser, 'id' | 'role'>
   }
   if (claims.role === Role.Athlete) {
     const row = ctx.db.select().from(t.athletes).where(eq(t.athletes.id, claims.id)).get()
-    return row && row.sessionVersion === version ? { id: row.id, name: row.name, role: Role.Athlete } : null
+    return row && !row.retiredAt && row.sessionVersion === version ? { id: row.id, name: row.name, role: Role.Athlete } : null
   }
   if (claims.role === Role.Coach || claims.role === Role.Team) {
     const row = ctx.db.select().from(t.memberAccounts).where(eq(t.memberAccounts.id, claims.id)).get()

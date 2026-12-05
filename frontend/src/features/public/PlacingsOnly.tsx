@@ -1,7 +1,7 @@
 import type { Result } from '@bis/shared'
 import { Link } from 'react-router'
 import { EmptyState, ErrorState, Skeleton, Table, type Column } from '../../components/ui/index.ts'
-import { useCompetitors, useResults, useTeams } from '../../hooks/index.ts'
+import { useEventCompetitors, useResults, useTeams } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
 import { competitorName, ordinal, placeRange } from '../../lib/format.ts'
 
@@ -9,7 +9,7 @@ import { competitorName, ordinal, placeRange } from '../../lib/format.ts'
 // no full sheet to show
 export function PlacingsOnly({ eventId }: { eventId: string }) {
   const results = useResults(eventId)
-  const competitors = useCompetitors()
+  const competitors = useEventCompetitors(eventId)
   const teams = useTeams()
   if (results.isError || competitors.isError || teams.isError) return <ErrorState onRetry={() => void Promise.all([results.refetch(), competitors.refetch(), teams.refetch()])} />
   if (!results.data || !competitors.data || !teams.data) return <Skeleton className="h-40 w-full" />
@@ -37,7 +37,7 @@ export function PlacingsOnly({ eventId }: { eventId: string }) {
             <Link to={`/competitors/${c.id}`} className="font-semibold text-neutral-900 transition-colors hover:text-gold-700 focus-visible:outline-2 focus-visible:outline-gold-500">
               {competitorName(c.names)}
             </Link>
-            <span className="text-small text-neutral-600">{teamName.get(c.teamId)}</span>
+            <span className="text-small text-neutral-600">{c.teamName ?? teamName.get(c.teamId)}</span>
           </span>
         )
       },

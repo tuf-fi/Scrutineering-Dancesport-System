@@ -17,7 +17,7 @@ import {
   DarkPanel,
   glass,
 } from '../../components/ui/index.ts'
-import { useCompetitorRows, useHeatAssignments, useRedances, useSaveHeats } from '../../hooks/index.ts'
+import { useEventCompetitorRows, useHeatAssignments, useRedances, useSaveHeats } from '../../hooks/index.ts'
 import { competitorName } from '../../lib/format.ts'
 import { useAuth } from '../../stores/auth.ts'
 import { HeatToolsDialog, type HeatTool } from './HeatToolsDialog.tsx'
@@ -36,6 +36,7 @@ interface Row {
 }
 
 function HeatEditor({
+  eventId,
   roundId,
   initial,
   editable,
@@ -44,6 +45,7 @@ function HeatEditor({
   canRedance,
   final,
 }: {
+  eventId: string
   roundId: string
   initial: Array<{ competitorId: string; heat: number }>
   editable: boolean
@@ -54,7 +56,7 @@ function HeatEditor({
   canRedance: boolean
   final: boolean
 }) {
-  const people = useCompetitorRows()
+  const people = useEventCompetitorRows(eventId)
   const save = useSaveHeats()
   const redances = useRedances(roundId)
   const waiting = redances.data?.find((r) => !r.doneAt)
@@ -287,6 +289,7 @@ export function HeatsPage() {
       ) : (
         <HeatEditor
           key={roundId}
+          eventId={row?.eventId ?? ''}
           roundId={roundId}
           initial={heats.data}
           editable={!readOnly && !closed}

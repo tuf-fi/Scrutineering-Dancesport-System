@@ -27,7 +27,7 @@ import { cancelAthleteClaim, claimAthleteRecord, deleteAthleteRecord, findSimila
 import { approveMemberChange, approveMemberClaim, correctMember, getMemberChanges, rejectMemberChange, saveMyMember, saveMyMemberPhoto, cancelClaim, claimRecord, getMemberClaims, getMyMember, getMyRoster, rejectMemberClaim } from './services/members.ts'
 import { isStaff, toTeam } from './services/shared.ts'
 import * as t from './db/schema.ts'
-import { asc } from 'drizzle-orm'
+import { asc, isNull } from 'drizzle-orm'
 
 type Handler = (ctx: Ctx, ...args: never[]) => unknown
 
@@ -58,6 +58,7 @@ const getTeams = (ctx: Ctx) =>
   ctx.db
     .select()
     .from(t.teams)
+    .where(isNull(t.teams.retiredAt))
     .orderBy(asc(t.teams.name))
     .all()
     .map((c) => (isStaff(ctx) ? toTeam(c) : { id: c.id, name: c.name, contactName: '', contactEmail: '', contactPhone: '' }))

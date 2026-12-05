@@ -15,7 +15,7 @@ const phones: string[] = []
 
 const results = () =>
   app.sqlite
-    .prepare('SELECT r.place, r.place_from AS pf, r.place_to AS pt, c.back_number AS b FROM results r JOIN competitors c ON c.id = r.competitor_id WHERE r.event_id = ? AND r.stage = \'final\' ORDER BY r.place, c.back_number')
+    .prepare('SELECT r.place, r.place_from AS pf, r.place_to AS pt, c.back_number AS b FROM results r JOIN competition_competitors c ON c.competitor_id = r.competitor_id AND c.competition_id = (SELECT competition_id FROM events WHERE id = r.event_id) WHERE r.event_id = ? AND r.stage = \'final\' ORDER BY r.place, c.back_number')
     .all(round.eventId) as Array<{ place: number; pf: number; pt: number; b: number }>
 
 beforeAll(async () => {
@@ -91,7 +91,7 @@ describe('a tie in a final', () => {
     expect((await app.ok<FinalTie>('getFinalTie', [round.roundId], scrutineer)).decision?.confirmedByName).toBe('Gregorio Almazan')
     await app.ok('approveRound', [round.roundId], scrutineer)
     const placed = results()
-    const winner = app.sqlite.prepare('SELECT back_number AS b FROM competitors WHERE id = ?').get(top[1]) as { b: number }
+    const winner = app.sqlite.prepare('SELECT back_number AS b FROM competition_competitors WHERE competitor_id = ?').get(top[1]) as { b: number }
     expect(placed.filter((r) => r.place === 1)).toEqual([{ place: 1, pf: 1, pt: 1, b: winner.b }])
     expect(placed.filter((r) => r.place === 2)).toHaveLength(1)
     expect(app.sqlite.prepare("SELECT count(*) AS n FROM audit_log WHERE action IN ('Proposed final tie decision', 'Confirmed final tie decision')").get()).toEqual({ n: 3 })

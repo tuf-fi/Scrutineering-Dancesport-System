@@ -55,7 +55,7 @@ beforeAll(async () => {
     }
     dancers.push(ids)
   }
-  await app.ok('assignBackNumbers', [], secretariat)
+  await app.ok('assignBackNumbers', [competitionId], secretariat)
   await app.ok('planRounds', [competitionId], scrutineer)
   await app.ok('generateProgram', [competitionId], secretariat)
   for (const id of adjudicators) phones.push(await app.signIn.adjudicator(issued.find((p) => p.adjudicatorId === id)!.pin))

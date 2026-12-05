@@ -100,7 +100,7 @@ describe('before the competition', () => {
     expect(late).toMatchObject({ fee: 500, late: true })
     expect((await app.call('createLateEntry', [{ competitorId: dancerIds[9], eventId, paidInCash: true }], secretariat)).status).toBe(409)
 
-    expect(await app.ok<number>('assignBackNumbers', [], secretariat)).toBe(10)
+    expect(await app.ok<number>('assignBackNumbers', [competitionId], secretariat)).toBe(10)
     const rows = await app.ok<Array<{ competitorId: string; backNumber: number }>>('getEntryRows', [eventId], secretariat)
     expect(rows.map((r) => r.backNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     byNumber = rows.map((r) => r.competitorId)

@@ -106,15 +106,15 @@ describe('secretariat', () => {
   })
 
   it('assigns back numbers without clashes and refuses a taken one', async () => {
-    const rows = await app.ok<CompetitorRow[]>('getCompetitorRows', [], secretariat)
-    const withNumber = rows.find((r) => r.backNumber !== null)!
-    const without = rows.find((r) => r.backNumber === null)!
-    expect((await app.call('setBackNumber', [without.id, withNumber.backNumber], secretariat)).error).toMatch(/already taken/)
-    expect((await app.call('setBackNumber', [without.id, 0], secretariat)).status).toBe(400)
-    const assigned = await app.ok<number>('assignBackNumbers', [], secretariat)
-    expect(assigned).toBeGreaterThan(0)
-    const after = await app.ok<CompetitorRow[]>('getCompetitorRows', [], secretariat)
-    const numbers = after.map((r) => r.backNumber)
+    const list = () => app.ok<CompetitorRow[]>('getCompetitorRows', [COMP], secretariat)
+    const entered = (await app.ok<Array<{ competitorId: string; scratched: boolean }>>('getCompetitionEntries', [COMP], secretariat)).filter((e) => !e.scratched).map((e) => e.competitorId)
+    const [first, second] = (await list()).filter((r) => entered.includes(r.id))
+    await app.ok('setBackNumber', [COMP, first!.id, 900], secretariat)
+    await app.ok('setBackNumber', [COMP, second!.id, null], secretariat)
+    expect((await app.call('setBackNumber', [COMP, second!.id, 900], secretariat)).error).toMatch(/already taken/)
+    expect((await app.call('setBackNumber', [COMP, second!.id, 0], secretariat)).status).toBe(400)
+    expect(await app.ok<number>('assignBackNumbers', [COMP], secretariat)).toBeGreaterThan(0)
+    const numbers = (await list()).filter((r) => entered.includes(r.id)).map((r) => r.backNumber)
     expect(numbers.every((n) => n !== null)).toBe(true)
     expect(new Set(numbers).size).toBe(numbers.length)
   })

@@ -11,7 +11,7 @@ afterAll(() => app.close())
 const COMP = 'comp-sorsogon-2026'
 const bisRows = () =>
   app.sqlite
-    .prepare('SELECT ev.number AS event, r.place_from AS place, c.back_number AS back FROM results r JOIN events ev ON ev.id = r.event_id JOIN competitors c ON c.id = r.competitor_id WHERE ev.competition_id = ? AND c.back_number IS NOT NULL ORDER BY ev.number, r.place_from')
+    .prepare('SELECT ev.number AS event, r.place_from AS place, c.back_number AS back FROM results r JOIN events ev ON ev.id = r.event_id JOIN competition_competitors c ON c.competitor_id = r.competitor_id AND c.competition_id = ev.competition_id WHERE ev.competition_id = ? AND c.back_number IS NOT NULL ORDER BY ev.number, r.place_from')
     .all(COMP) as Array<{ event: number; place: number; back: number }>
 
 describe('comparing BIS with the paper result sheets', () => {
