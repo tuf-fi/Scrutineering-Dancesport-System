@@ -1,5 +1,5 @@
 import { monthYearText, parseMonthYear } from '@bis/shared'
-import type { CompetitorDetails, CompetitorRow, DancerDetails } from '@bis/shared'
+import type { CompetitorDetails, CompetitorRow, DancerDetails, Gender } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, Select, toast } from '../../components/ui/index.ts'
 import { useTeams, useCoaches, useAddAthlete, useCreateCompetitor, useFindSimilarCompetitors, useUpdateCompetitor } from '../../hooks/index.ts'
@@ -145,6 +145,11 @@ function CompetitorForm({ competitor, intent, prefillName, onDone, onAdded }: { 
                 <Input label="Date of birth" required type="date" value={dancers[i]!.birthDate} onChange={(e) => setDancer(i, { birthDate: e.target.value })} error={dancerErrors[i]?.birthDate} />
                 <Input label="Contact no." required inputMode="tel" value={dancers[i]!.phone} onChange={(e) => setDancer(i, { phone: e.target.value })} error={dancerErrors[i]?.phone} />
               </div>
+              <Select label="Gender" value={dancers[i]!.gender ?? ''} onChange={(e) => setDancer(i, { gender: e.target.value as Gender | '' })}>
+                <option value="">Not stated</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+              </Select>
               <Input label="Email" required type="email" value={dancers[i]!.email} onChange={(e) => setDancer(i, { email: e.target.value })} error={dancerErrors[i]?.email} />
               <Input label="Address" required value={dancers[i]!.address} onChange={(e) => setDancer(i, { address: e.target.value })} error={dancerErrors[i]?.address} />
             </div>
