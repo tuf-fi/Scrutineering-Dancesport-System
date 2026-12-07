@@ -8,6 +8,9 @@ import { router } from './app/routes.tsx'
 import { removeOldServiceWorker } from './app/serviceWorker.ts'
 import { restoreSession } from './app/session.ts'
 import { useOutbox } from './stores/outbox.ts'
+import { stopFieldZoom } from './app/fieldZoom.ts'
+
+stopFieldZoom()
 
 // The cookie says who this is; learn that first so a refresh does not flash the sign-in screen
 await restoreSession()

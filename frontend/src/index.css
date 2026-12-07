@@ -276,8 +276,9 @@
   }
 }
 
-/* iPhone and iPad zoom into a field whose text is under 16px and stay zoomed, so fields are 16px below laptop width */
-@media (max-width: 1023px) {
+/* iPhone and iPad zoom into a field whose text is under 16px and stay zoomed, so fields are 16px below laptop width and on
+   any touch screen, such as a tablet held sideways */
+@media (max-width: 1023px), (any-pointer: coarse) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']),
   select,
   textarea {
