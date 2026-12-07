@@ -2,10 +2,11 @@ import { ProgramStatus, pickCurrentCompetition, type Announcement, type Program 
 import { STAFF_SIGN_IN } from '../../app/nav.ts'
 import { ChevronLeft, ChevronRight, Maximize, Minimize } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { FULLSCREEN_EVENTS, isFullscreen, toggleFullscreen } from '../../lib/fullscreen.ts'
 import { createPortal } from 'react-dom'
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis, YAxis, usePlotArea } from 'recharts'
 import logo from '../../assets/logo.png'
-import { ErrorState } from '../../components/ui/index.ts'
+import { ErrorState, toast } from '../../components/ui/index.ts'
 import { useAnnouncements, useCompetitions, useProgram, useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
 import { ROUND_TYPE_LABEL, eventDanceNames, ordinal } from '../../lib/format.ts'
@@ -529,8 +530,9 @@ export function CompereHome() {
     [items, open, program.data],
   )
   const fullscreen = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void document.documentElement.requestFullscreen?.()
+    void toggleFullscreen().then((ok) => {
+      if (!ok) toast.error("This browser didn't allow full screen", { description: 'On a Mac, press Control-Command-F, or use View > Enter Full Screen.' })
+    })
   }, [])
 
   // The controls fade out after a few idle seconds so the wall shows only the announcement
@@ -705,11 +707,13 @@ export function CompereHome() {
 
 // Fills the venue screen; F does the same
 function FullScreenButton({ onClick }: { onClick: () => void }) {
-  const [on, setOn] = useState(() => Boolean(document.fullscreenElement))
+  const [on, setOn] = useState(isFullscreen)
   useEffect(() => {
-    const sync = () => setOn(Boolean(document.fullscreenElement))
-    document.addEventListener('fullscreenchange', sync)
-    return () => document.removeEventListener('fullscreenchange', sync)
+    const sync = () => setOn(isFullscreen())
+    for (const e of FULLSCREEN_EVENTS) document.addEventListener(e, sync)
+    return () => {
+      for (const e of FULLSCREEN_EVENTS) document.removeEventListener(e, sync)
+    }
   }, [])
   const Icon = on ? Minimize : Maximize
   return (
