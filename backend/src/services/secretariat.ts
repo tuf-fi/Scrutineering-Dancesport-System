@@ -42,6 +42,7 @@ import {
   getCompetitorRow,
   competitionIdOf,
   registrationsOf,
+  frozenNumbers,
   teamNamesIn,
   type Registration,
   getEventRow,
@@ -71,7 +72,7 @@ function entryRow(ctx: Ctx, entry: typeof t.entries.$inferSelect): EntryRow {
   }
 }
 
-function competitorRow(ctx: Ctx, c: typeof t.competitors.$inferSelect, registered?: Map<string, Registration>): CompetitorRow {
+function competitorRow(ctx: Ctx, c: typeof t.competitors.$inferSelect, registered?: Map<string, Registration>, frozen?: Set<string>): CompetitorRow {
   const entryCount = ctx.db
     .select({ n: sql<number>`count(*)` })
     .from(t.entries)
@@ -81,7 +82,7 @@ function competitorRow(ctx: Ctx, c: typeof t.competitors.$inferSelect, registere
   const team = ctx.db.select().from(t.teams).where(eq(t.teams.id, c.teamId)).get()
   // A dancer whose team was removed has none until moved
   const teamName = reg?.teamName ?? (team && !team.retiredAt ? team.name : 'No current team')
-  return { ...toCompetitor(c, reg), teamName, entryCount: entryCount ?? 0 }
+  return { ...toCompetitor(c, reg), teamName, entryCount: entryCount ?? 0, ...(frozen?.has(c.id) && { numberFrozen: true }) }
 }
 
 function numbersByCompetitor(ctx: Ctx) {
@@ -264,13 +265,14 @@ export const secretariat = {
   getCompetitorRows: (ctx: Ctx, competitionId?: string): CompetitorRow[] => {
     const registered = competitionId ? registrationsOf(ctx, competitionId) : undefined
     const held = competitionId ? undefined : numbersByCompetitor(ctx)
+    const frozen = competitionId ? frozenNumbers(ctx, competitionId) : undefined
     return ctx.db
       .select()
       .from(t.competitors)
       .orderBy(desc(sql`rowid`))
       .all()
       .filter((c) => !c.retiredAt || registered?.has(c.id))
-      .map((c) => ({ ...competitorRow(ctx, c, registered), ...(held && { allBackNumbers: held.get(c.id) ?? [] }) }))
+      .map((c) => ({ ...competitorRow(ctx, c, registered, frozen), ...(held && { allBackNumbers: held.get(c.id) ?? [] }) }))
   },
 
   // Records already on file with the same dancers (on any team), so the form can ask whether this is the same person
@@ -312,11 +314,14 @@ export const secretariat = {
   setBackNumber(ctx: Ctx, competitionId: string, competitorId: string, backNumber: number | null): CompetitorRow {
     const competition = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, competitionId)).get(), 'Competition')
     const competitor = getCompetitorRow(ctx, competitorId)
+    if (frozenNumbers(ctx, competitionId).has(competitorId)) {
+      return fail(`${competitor.names.join(' & ')} has already danced in ${competition.name}. The back number on their results stays as it is.`, 409)
+    }
     checkBackNumber(ctx, competitionId, competitorId, backNumber)
     const before = registrationsOf(ctx, competitionId).get(competitorId)?.backNumber ?? null
     setNumber(ctx, competitionId, competitor, backNumber)
     record(ctx.db, actor(ctx).id, 'Set back number', `${competitor.names.join(' & ')}, ${competition.name}`, { before: { backNumber: before }, after: { backNumber } })
-    return competitorRow(ctx, competitor, registrationsOf(ctx, competitionId))
+    return competitorRow(ctx, competitor, registrationsOf(ctx, competitionId), frozenNumbers(ctx, competitionId))
   },
 
   // Gives everyone entered in the competition without a back number the next free one, by team and name
@@ -332,9 +337,10 @@ export const secretariat = {
         .map((e) => e.id),
     )
     const registered = registrationsOf(ctx, competitionId)
+    const frozen = frozenNumbers(ctx, competitionId)
     const taken = new Set([...registered.values()].map((r) => r.backNumber))
     const waiting = [...registered.values()]
-      .filter((r) => r.backNumber === null && entered.has(r.competitorId))
+      .filter((r) => r.backNumber === null && entered.has(r.competitorId) && !frozen.has(r.competitorId))
       .map((r) => ({ id: r.competitorId, key: `${r.teamName}\u0000${getCompetitorRow(ctx, r.competitorId).names.join(' & ')}` }))
       .sort((a, b) => a.key.localeCompare(b.key))
     let next = 1

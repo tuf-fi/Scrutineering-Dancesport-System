@@ -427,6 +427,20 @@ export function heatsOfRound(ctx: Ctx, roundId: string): Heat[] {
 export const registrationsOf = (ctx: Ctx, competitionId: string): Map<string, Registration> =>
   new Map(ctx.db.select().from(t.competitionCompetitors).where(eq(t.competitionCompetitors.competitionId, competitionId)).all().map((r) => [r.competitorId, r]))
 
+// The dancers of a competition whose back number is frozen: they are in an event that has started, or on a result or mark in it.
+// Their number is on record there, so it is never changed or cleared.
+export function frozenNumbers(ctx: Pick<Ctx, 'sqlite'>, competitionId: string): Set<string> {
+  const events = "SELECT id FROM events WHERE competition_id = ?"
+  const ids = ctx.sqlite
+    .prepare(
+      `SELECT n.competitor_id AS id FROM entries n WHERE n.event_id IN (SELECT event_id FROM rounds WHERE status <> 'pending' AND event_id IN (${events}))
+       UNION SELECT competitor_id FROM results WHERE event_id IN (${events})
+       UNION SELECT m.competitor_id FROM marks m JOIN rounds r ON r.id = m.round_id WHERE r.event_id IN (${events})`,
+    )
+    .all(competitionId, competitionId, competitionId) as { id: string }[]
+  return new Set(ids.map((r) => r.id))
+}
+
 export const competitionIdOf = (ctx: Ctx, eventId: string): string => getEventRow(ctx, eventId).competitionId
 
 export function backNumbers(ctx: Ctx, competitionId: string, ids: string[]): Map<string, number | null> {

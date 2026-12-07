@@ -447,6 +447,8 @@ export interface CompetitorRow extends Competitor {
   entryCount: number
   // Only when no competition is asked for: every number held, so a search by number still finds them
   allBackNumbers?: number[]
+  // With a competition: set once they have danced in it, so the back number on their results stays as it is
+  numberFrozen?: boolean
 }
 
 // A late entry with its event and what the team owes for it

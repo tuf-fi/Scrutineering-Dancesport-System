@@ -7,6 +7,15 @@ interface Remove {
   isPending: boolean
 }
 
+// The button when the record is kept for past results (retired, not erased)
+const KEPT_LABEL: Partial<Record<DeleteKind, string>> = {
+  adjudicator: 'Delete adjudicator',
+  athlete: 'Delete athlete',
+  competitor: 'Delete athlete',
+  team: 'Delete team',
+  coach: 'Delete coach',
+}
+
 // Every record that goes, one line each, under the name of what it is
 function Group({ title, items }: { title: string; items: DeleteImpactItem[] }) {
   if (items.length === 0) return null
@@ -98,7 +107,7 @@ export function DeleteDialog({ kind, target, remove, onClose }: { kind: DeleteKi
           </Button>
           {!blocked && (
             <Button variant="danger" disabled={remove.isPending || !impact.isSuccess} onClick={confirm}>
-              {remove.isPending ? 'Deleting…' : deleted.length > 0 ? 'Delete everything' : impact.data?.note ? 'Delete adjudicator' : 'Delete'}
+              {remove.isPending ? 'Deleting…' : deleted.length > 0 ? 'Delete everything' : impact.data?.note && KEPT_LABEL[kind] ? KEPT_LABEL[kind] : 'Delete'}
             </Button>
           )}
         </>

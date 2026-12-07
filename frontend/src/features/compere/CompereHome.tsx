@@ -1,6 +1,6 @@
 import { ProgramStatus, pickCurrentCompetition, type Announcement, type Program } from '@bis/shared'
 import { STAFF_SIGN_IN } from '../../app/nav.ts'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Maximize, Minimize } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis, YAxis, usePlotArea } from 'recharts'
@@ -622,6 +622,7 @@ export function CompereHome() {
       <button type="button" aria-label="Next announcement" disabled={items.length === 0 || (index === items.length - 1 && !offSlides)} onClick={() => go(index + 1)} className="grid size-10 place-items-center rounded-md hover:text-white disabled:opacity-30">
         <ChevronRight aria-hidden className="size-5" />
       </button>
+      <FullScreenButton onClick={fullscreen} />
       <span aria-hidden className="mx-2 h-6 w-px bg-white/10" />
       <NotificationBell />
       {user && <AccountMenu name={user.name} profile={{ to: '/account', label: 'My account' }} onSignOut={signOut} />}
@@ -699,5 +700,21 @@ export function CompereHome() {
 
       {controls}
     </div>
+  )
+}
+
+// Fills the venue screen; F does the same
+function FullScreenButton({ onClick }: { onClick: () => void }) {
+  const [on, setOn] = useState(() => Boolean(document.fullscreenElement))
+  useEffect(() => {
+    const sync = () => setOn(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const Icon = on ? Minimize : Maximize
+  return (
+    <button type="button" aria-label={on ? 'Exit full screen' : 'Full screen'} onClick={onClick} className="grid size-10 place-items-center rounded-md hover:text-white">
+      <Icon aria-hidden className="size-4" />
+    </button>
   )
 }

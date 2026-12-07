@@ -83,6 +83,7 @@ describe('Compere screen', () => {
     expect(counter()).toHaveTextContent(/^2 \//)
     await userEvent.click(screen.getByRole('button', { name: 'Previous announcement' }))
     expect(counter()).toHaveTextContent(/^1 \//)
+    expect(screen.getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
   })
 })
 

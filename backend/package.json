@@ -19,6 +19,7 @@
     "db:scenario": "node --import tsx scripts/scenario-competition.mjs",
     "db:clean-slate": "tsx --env-file-if-exists=.env src/db/clean-slate-cli.ts",
     "db:repair-catalog": "tsx --env-file-if-exists=.env src/db/repair-catalog-cli.ts",
+    "db:restore-back-numbers": "tsx --env-file-if-exists=.env src/db/restore-back-numbers-cli.ts",
     "db:demo-program": "tsx --env-file-if-exists=.env src/db/programdemo-cli.ts",
     "db:demo-floor":"tsx --env-file-if-exists=.env src/db/demofloor-cli.ts",
     "db:testdata": "tsx --env-file-if-exists=.env src/db/testdata-cli.ts",
