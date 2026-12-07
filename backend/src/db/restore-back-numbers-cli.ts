@@ -14,5 +14,6 @@ sqlite.close()
 if (rows.length === 0) console.log('Nothing to put back: every back number on past results is as it was.')
 for (const r of rows) {
   const line = `${r.competition} | ${r.names} | now ${r.current ?? 'none'} -> ${r.restored ?? 'none'}`
-  console.log(r.skipped ? `SKIPPED  ${line} (${r.skipped})` : `${apply ? 'RESTORED' : 'WOULD RESTORE'}  ${line}`)
+  if (r.current === null && r.restored === null) console.log(`MISSING  ${r.competition} | ${r.names} (${r.skipped})`)
+  else console.log(r.skipped ? `SKIPPED  ${line} (${r.skipped})` : `${apply ? 'RESTORED' : 'WOULD RESTORE'}  ${line}`)
 }

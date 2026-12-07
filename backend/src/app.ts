@@ -7,7 +7,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { RequestLimiter } from './auth/ratelimit.ts'
-import { adjudicatorSession, athleteSession, memberSession, AttemptLimiter, resolveSession, staffSession, startVersion } from './auth/signin.ts'
+import { adjudicatorSession, athleteSession, devAccounts, memberSession, AttemptLimiter, resolveSession, staffSession, startVersion } from './auth/signin.ts'
 import { createAthlete } from './services/athletes.ts'
 import { requestPasswordReset, resetPassword, sendVerification, verifyEmail } from './services/emailLinks.ts'
 import { createMailer, type Mailer } from './mail.ts'
@@ -282,6 +282,17 @@ export async function buildApp({ config, sqlite, db, hub: givenHub, mailer = cre
     return { data: null }
   })
   app.get('/api/auth/me', async (request) => ({ data: sessionOf(request) }))
+  // Development only: one account per role, signed in without a password, so every role's screens can be checked
+  if (config.devSignIn) {
+    app.post('/api/auth/dev/accounts', small, async () => ({ data: devAccounts(baseContext(null)) }))
+    app.post('/api/auth/dev', small, async (request, reply) => {
+      const ctx = baseContext(null)
+      const user = devAccounts(ctx).find((u) => u.role === body(request).role)
+      if (!user) return reply.code(404).send({ error: 'There is no account with that role yet.' })
+      record(db, user.id, 'Dev sign-in', user.name)
+      return startSession(reply, user, startVersion(ctx, user))
+    })
+  }
 
   registerOfflineRoutes(app, { config, sqlite, db, hub, backups, sessionOf })
 

@@ -447,7 +447,7 @@ export interface CompetitorRow extends Competitor {
   entryCount: number
   // Only when no competition is asked for: every number held, so a search by number still finds them
   allBackNumbers?: number[]
-  // With a competition: set once they have danced in it, so the back number on their results stays as it is
+  // With a competition: set once they have danced in it with a number, so the number on their results stays as it is
   numberFrozen?: boolean
 }
 

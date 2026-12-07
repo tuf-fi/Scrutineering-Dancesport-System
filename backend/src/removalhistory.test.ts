@@ -75,7 +75,24 @@ describe('back numbers on past results', () => {
     expect(registration(ids.past)!.backNumber).toBeNull()
     restoreBackNumbers(app.sqlite, true)
     expect(registration(ids.past)!.backNumber).toBe(7)
-    expect(restoreBackNumbers(app.sqlite)).toEqual([])
+    expect(restoreBackNumbers(app.sqlite).filter((r) => r.competition === 'Past Open')).toEqual([])
+  })
+
+  it('reads changes logged before numbers belonged to a competition, which name only the dancers', () => {
+    app.db.update(t.competitionCompetitors).set({ backNumber: null }).where(and(eq(t.competitionCompetitors.competitionId, ids.past), eq(t.competitionCompetitors.competitorId, ids.dancer))).run()
+    app.db.update(t.auditLog).set({ target: 'Rina Past', at: '2026-01-15T00:00:00.000Z' }).where(eq(t.auditLog.id, 'restore-log')).run()
+    expect(restoreBackNumbers(app.sqlite, true).filter((r) => r.competition === 'Past Open')).toEqual([{ competition: 'Past Open', names: 'Rina Past', current: null, restored: 7 }])
+    expect(registration(ids.past)!.backNumber).toBe(7)
+  })
+
+  it('lists a past dancer with no number on record, and lets staff fill it in once', async () => {
+    app.db.delete(t.auditLog).where(eq(t.auditLog.target, 'Rina Past')).run()
+    app.db.update(t.competitionCompetitors).set({ backNumber: null }).where(and(eq(t.competitionCompetitors.competitionId, ids.past), eq(t.competitionCompetitors.competitorId, ids.dancer))).run()
+    app.db.delete(t.auditLog).where(and(eq(t.auditLog.action, 'Set back number'), eq(t.auditLog.target, 'Rina Past, Past Open'))).run()
+    expect(restoreBackNumbers(app.sqlite).filter((r) => r.competition === 'Past Open')).toMatchObject([{ names: 'Rina Past', current: null, restored: null, skipped: expect.stringMatching(/by hand/) }])
+    expect((await app.ok<CompetitorRow[]>('getCompetitorRows', [ids.past], secretariat)).find((c) => c.id === ids.dancer)!.numberFrozen).toBeUndefined()
+    await app.ok('setBackNumber', [ids.past, ids.dancer, 7], secretariat)
+    expect((await app.call('setBackNumber', [ids.past, ids.dancer, null], secretariat)).error).toMatch(/already danced/)
   })
 })
 

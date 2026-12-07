@@ -23,6 +23,9 @@ export interface Config {
   publicRatePerMinute: number | null
   // The venue laptop on a competition day: no internet, no HTTPS, everyone on the venue Wi-Fi (BIS_VENUE=true)
   venue: boolean
+  // Sign in as any role with no password, to check every role's screens (BIS_DEV_SIGN_IN). On by default only on a
+  // development machine; never turn it on for the live site.
+  devSignIn: boolean
   // Email: the provider's key (none means mail is only printed), the sender, and the address the links in it point to
   mail: { brevoApiKey: string | null; from: string; publicUrl: string }
 }
@@ -55,6 +58,14 @@ function publicRate(env: NodeJS.ProcessEnv): number | null {
   return rate
 }
 
+function devSignIn(env: NodeJS.ProcessEnv): boolean {
+  const value = env.BIS_DEV_SIGN_IN
+  if (value === 'true') return true
+  if (value === 'false') return false
+  if (value !== undefined) throw new Error(`BIS_DEV_SIGN_IN must be "true" or "false", got "${value}"`)
+  return env.NODE_ENV !== 'production' && env.BIS_DEPLOYED !== 'true' && env.BIS_VENUE !== 'true'
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.PORT ?? 4000)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -76,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataKey,
     cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production' && env.BIS_VENUE !== 'true',
     venue: env.BIS_VENUE === 'true',
+    devSignIn: devSignIn(env),
     backupDirs: (env.BACKUP_DIRS ?? './data/backups').split(',').map((d) => d.trim()).filter(Boolean),
     backupIntervalMinutes: Number(env.BACKUP_INTERVAL_MINUTES ?? 5),
     frontendDir: env.FRONTEND_DIR === '' ? null : (env.FRONTEND_DIR ?? '../frontend/dist'),

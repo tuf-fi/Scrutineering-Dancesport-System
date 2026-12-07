@@ -393,6 +393,9 @@ export const correctAthlete = (_actorId: string, id: string, input: { name: stri
 export const correctMember = (_actorId: string, id: string, input: { name: string; birthDate: string }) => call<void>('correctMember', id, input)
 export const deleteAthlete = (_actorId: string, id: string, cascade?: boolean) => call<void>('deleteAthlete', id, cascade)
 export const signOut = () => auth<null>('sign-out', {})
+// Development only: one account per role, signed in with no password. The server refuses unless BIS_DEV_SIGN_IN is on.
+export const getDevAccounts = () => auth<SessionUser[]>('dev/accounts', {})
+export const signInDev = (role: Role) => auth<SessionUser>('dev', { role })
 // Who the cookie belongs to, or null: used when the page loads
 export const getSession = () => getSessionFromServer<SessionUser | null>()
 

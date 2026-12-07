@@ -82,7 +82,7 @@ function competitorRow(ctx: Ctx, c: typeof t.competitors.$inferSelect, registere
   const team = ctx.db.select().from(t.teams).where(eq(t.teams.id, c.teamId)).get()
   // A dancer whose team was removed has none until moved
   const teamName = reg?.teamName ?? (team && !team.retiredAt ? team.name : 'No current team')
-  return { ...toCompetitor(c, reg), teamName, entryCount: entryCount ?? 0, ...(frozen?.has(c.id) && { numberFrozen: true }) }
+  return { ...toCompetitor(c, reg), teamName, entryCount: entryCount ?? 0, ...(frozen?.has(c.id) && reg?.backNumber != null && { numberFrozen: true }) }
 }
 
 function numbersByCompetitor(ctx: Ctx) {
@@ -314,11 +314,12 @@ export const secretariat = {
   setBackNumber(ctx: Ctx, competitionId: string, competitorId: string, backNumber: number | null): CompetitorRow {
     const competition = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, competitionId)).get(), 'Competition')
     const competitor = getCompetitorRow(ctx, competitorId)
-    if (frozenNumbers(ctx, competitionId).has(competitorId)) {
+    const before = registrationsOf(ctx, competitionId).get(competitorId)?.backNumber ?? null
+    // A number already on their results stays; one that is missing can still be filled in
+    if (before !== null && frozenNumbers(ctx, competitionId).has(competitorId)) {
       return fail(`${competitor.names.join(' & ')} has already danced in ${competition.name}. The back number on their results stays as it is.`, 409)
     }
     checkBackNumber(ctx, competitionId, competitorId, backNumber)
-    const before = registrationsOf(ctx, competitionId).get(competitorId)?.backNumber ?? null
     setNumber(ctx, competitionId, competitor, backNumber)
     record(ctx.db, actor(ctx).id, 'Set back number', `${competitor.names.join(' & ')}, ${competition.name}`, { before: { backNumber: before }, after: { backNumber } })
     return competitorRow(ctx, competitor, registrationsOf(ctx, competitionId), frozenNumbers(ctx, competitionId))

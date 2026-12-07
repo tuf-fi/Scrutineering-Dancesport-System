@@ -30,4 +30,5 @@ process.on('SIGTERM', shutdown)
 
 await app.listen({ port: config.port, host: config.host })
 console.log(`BIS server on http://${config.host}:${config.port} (database ${config.databasePath})`)
+if (config.devSignIn) console.warn('Dev sign-in is ON: anyone who reaches this server can sign in as any role (Ctrl+Shift+D). Set BIS_DEV_SIGN_IN=false to turn it off.')
 

@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import { usingMocks } from '../api/mode.ts'
 import { PopupHost } from '../components/PopupHost.tsx'
 import { Toaster } from '../components/ui/index.ts'
 import { PopupTestButton } from '../features/dev/PopupTestButton.tsx'
@@ -68,7 +67,7 @@ export function RootLayout() {
       <Toaster />
       <PopupHost />
       {import.meta.env.DEV && <PopupTestButton />}
-      {import.meta.env.DEV && usingMocks && <RoleSwitcher />}
+      <RoleSwitcher />
     </>
   )
 }

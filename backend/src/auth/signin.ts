@@ -1,4 +1,4 @@
-import { competitionIsNear, pickCurrentCompetition, Role,type AccountKind, type SessionUser } from '@bis/shared'
+import { competitionIsNear, pickCurrentCompetition, Role, type AccountKind, type SessionUser } from '@bis/shared'
 import { and, eq, sql, isNull } from 'drizzle-orm'
 import { fail, type Ctx } from '../core/context.ts'
 import { record } from '../core/audit.ts'
@@ -105,6 +105,28 @@ export function memberSession(ctx: Ctx, role: 'coach' | 'team', email: string, p
   const ok = verifyPassword(password, row?.passwordHash ?? DUMMY_HASH)
   if (!row || !ok || row.role !== role) return fail('Wrong email or password.', 401)
   return { id: row.id, name: row.name, role }
+}
+
+// Development only: the first working account of each role, signed in without a password (see devSignIn in config.ts)
+export function devAccounts(ctx: Ctx): SessionUser[] {
+  const byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name))[0]
+  const staff = ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.disabled, false)).all()
+  const adjudicator = byName(ctx.db.select().from(t.adjudicators).where(isNull(t.adjudicators.retiredAt)).all())
+  const athlete = byName(ctx.db.select().from(t.athletes).where(isNull(t.athletes.retiredAt)).all())
+  const members = ctx.db.select().from(t.memberAccounts).all()
+  const found: Array<SessionUser | undefined> = [
+    ...STAFF_ROLES.map((role) => {
+      const row = byName(staff.filter((s) => s.role === role))
+      return row && { id: row.id, name: row.name, role }
+    }),
+    adjudicator && { id: adjudicator.id, name: adjudicator.name, role: Role.Adjudicator, letter: adjudicator.letter },
+    athlete && { id: athlete.id, name: athlete.name, role: Role.Athlete },
+    ...([Role.Coach, Role.Team] as const).map((role) => {
+      const row = byName(members.filter((m) => m.role === role))
+      return row && { id: row.id, name: row.name, role }
+    }),
+  ]
+  return found.filter((u): u is SessionUser => Boolean(u))
 }
 
 const accountKind = (role: Role): AccountKind =>

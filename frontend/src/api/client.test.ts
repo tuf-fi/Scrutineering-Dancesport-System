@@ -53,6 +53,8 @@ const OTHER = new Set([
   'signUpNewTeam',
   'signOut',
   'getSession',
+  'getDevAccounts',
+  'signInDev',
   'subscribeSubmissions',
   'subscribeNotifications',
   'subscribeAlerts',

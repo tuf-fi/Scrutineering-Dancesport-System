@@ -1890,6 +1890,33 @@ export const signInMember = (role: 'coach' | 'team', email: string, password: st
     return { id: member.id, name: member.name, role: member.role === 'team' ? Role.Team : Role.Coach }
   })
 
+// The role switcher: the first sample account of each role
+export const getDevAccounts = () =>
+  settle<SessionUser[]>(() => {
+    const staff = [Role.Admin, Role.Secretariat, Role.Scrutineer, Role.Chairperson, Role.Compere, Role.Barker].map((role) => {
+      const s = staffUsers.find((u) => u.role === role)
+      return s && { id: s.id, name: s.name, role }
+    })
+    const a = adjudicators[0]
+    const athlete = sampleAthletes[0]
+    const members = (['coach', 'team'] as const).map((role) => {
+      const m = sampleMembers.find((u) => u.role === role)
+      return m && { id: m.id, name: m.name, role: role === 'team' ? Role.Team : Role.Coach }
+    })
+    const all: Array<SessionUser | undefined> = [
+      ...staff,
+      a && { id: a.id, name: a.name, role: Role.Adjudicator, letter: a.letter },
+      athlete && { id: athlete.id, name: athlete.name, role: Role.Athlete },
+      ...members,
+    ]
+    return all.filter((u): u is SessionUser => Boolean(u))
+  })
+export const signInDev = async (role: Role) => {
+  const user = (await getDevAccounts()).find((u) => u.role === role)
+  if (!user) throw new Error('There is no account with that role yet.')
+  return user
+}
+
 // The sample competitors have no entry form, so the sample coach is given the first dancers that have results
 const dancersOf = (m: SampleMember) =>
   !m.linkedId
