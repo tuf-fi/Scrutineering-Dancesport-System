@@ -1,5 +1,5 @@
 import { GripVertical, IdCard, type LucideIcon } from 'lucide-react'
-import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { usePagination } from '../../hooks/usePagination.ts'
 import { cn } from '../../lib/cn.ts'
 import { Drawer } from './Drawer.tsx'
@@ -67,6 +67,8 @@ interface TableProps<T> {
   detailExtra?: (row: T) => ReactNode
   // Further parts of the panel, each its own place in a side menu (Details first), like the fees page: entries, history and so on
   detailSections?: (row: T) => DetailSection[]
+  // Opens this row's panel once the row is there, e.g. from a link in a notification
+  openKey?: string | null
   // Adds a handle in front of each row: drag a row onto another (mouse or finger) to move it there, or press the arrow keys on the handle to move it one place
   onReorder?: (row: T, target: T) => void
   // Rows that stay where they are (their handle is dimmed)
@@ -107,6 +109,7 @@ export function Table<T>({
   detailTitle,
   detailExtra,
   detailSections,
+  openKey,
   onReorder,
   canReorder,
   reorderLabel,
@@ -139,6 +142,15 @@ export function Table<T>({
   const [dragKey, setDragKey] = useState<string | null>(null)
   const [overKey, setOverKey] = useState<string | null>(null)
   const open = onRowClick ?? (detailTitle ? (row: T) => (setSection('details'), setDetail(row)) : undefined)
+  const openedKey = useRef<string | null>(null)
+  useEffect(() => {
+    if (!openKey || openedKey.current === openKey || !detailTitle) return
+    const row = rows.find((r) => rowKey(r) === openKey)
+    if (!row) return
+    openedKey.current = openKey
+    setSection('details')
+    setDetail(row)
+  }, [openKey, rows, rowKey, detailTitle])
 
   // Buttons, links and fields inside a row do their own thing
   const fromControl = (e: MouseEvent | KeyboardEvent) =>

@@ -1,9 +1,11 @@
 import { priceSampleEvents } from './db/sample-fees.ts'
-import type { EntryRequest, MemberClaimRow, MemberRosterRow, RegistrationQuote } from '@bis/shared'
+import type { EntryRequest, MemberClaimRow, MemberRoster, MemberRosterRow, RegistrationQuote } from '@bis/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashPassword } from './auth/password.ts'
 import * as t from './db/schema.ts'
 import { startTestApp, type TestApp } from './testing.ts'
+import { upgradeEntryNotes } from './db/entryNotes.ts'
+import { eq } from 'drizzle-orm'
 
 // A team sends an entry request with a payment screenshot; the secretariat approves it into real entries
 
@@ -86,7 +88,7 @@ describe('entering a competition online', () => {
     // The secretariat's open screens get a pop-up the moment it arrives
     const alerts = app.hub.sent.filter((e) => e.event === 'alert')
     expect(alerts).toHaveLength(before + 1)
-    expect(alerts.at(-1)!.payload).toMatchObject({ roles: ['secretariat', 'admin'], note: { title: 'New entry request', link: '/secretariat/entry-requests' } })
+    expect(alerts.at(-1)!.payload).toMatchObject({ roles: ['secretariat', 'admin'], note: { title: 'New entry request', link: expect.stringMatching(/^\/secretariat\/entry-requests\?request=/) } })
     expect(sent).toMatchObject({ status: 'waiting', eventNumbers: [1, 2], requesterRole: 'team', method: 'gcash' })
     expect(sent.receipt).toBeUndefined()
     expect((await app.ok<EntryRequest[]>('getMyEntryRequests', [], team)).map((r) => r.id)).toEqual([sent.id])
@@ -98,7 +100,7 @@ describe('entering a competition online', () => {
   it('keeps the alert for each staff role to read later, with its own read mark', async () => {
     const mine = await app.ok<Array<{ id: string; title: string; link: string | null; readAt: string | null }>>('getMyNotifications', [], secretariat)
     const alert = mine.find((n) => n.title === 'New entry request')!
-    expect(alert).toMatchObject({ link: '/secretariat/entry-requests', readAt: null })
+    expect(alert).toMatchObject({ link: expect.stringMatching(/^\/secretariat\/entry-requests\?request=/), readAt: null })
     // The admin is told too; a role it was not for is not
     expect((await app.ok<Array<{ title: string }>>('getMyNotifications', [], admin)).some((n) => n.title === 'New entry request')).toBe(true)
     expect((await app.ok<Array<{ title: string }>>('getMyNotifications', [], team)).some((n) => n.title === 'New entry request')).toBe(false)
@@ -133,8 +135,11 @@ describe('entering a competition online', () => {
   })
 
   it('tells the team what was decided, and a turned-down request needs a reason', async () => {
-    type Note = { kind: string; title: string }
-    expect((await app.ok<Note[]>('getMyNotifications', [], team)).map((n) => n.kind)).toContain('entry_approved')
+    type Note = { kind: string; title: string; detail: string; link: string }
+    const approved = (await app.ok<Note[]>('getMyNotifications', [], team)).find((n) => n.kind === 'entry_approved')!
+    // It says which entry it is about, and opens that request
+    expect(approved.detail).toMatch(/^Ana Cruz · 4th Quarter · E1\. Entered in 1 event\. Payment of ₱[\d,]+ received\.$/)
+    expect(approved.link).toMatch(/^\/team\/requests\?request=/)
 
     const mine = (await entrantsOf(team)).find((r) => r.names.length === 2)!
     const sent = await app.ok<EntryRequest>('submitEntryRequest', [request(mine.competitorId, [events.couple])], team)
@@ -142,7 +147,8 @@ describe('entering a competition online', () => {
     await app.ok('rejectEntryRequest', [sent.id, 'The screenshot is cut off'], secretariat)
     const [back] = (await app.ok<EntryRequest[]>('getMyEntryRequests', [], team)).filter((r) => r.id === sent.id)
     expect(back).toMatchObject({ status: 'rejected', rejectedReason: 'The screenshot is cut off' })
-    expect((await app.ok<Note[]>('getMyNotifications', [], team)).map((n) => n.kind)).toContain('entry_rejected')
+    const rejected = (await app.ok<Note[]>('getMyNotifications', [], team)).find((n) => n.kind === 'entry_rejected')!
+    expect(rejected).toMatchObject({ detail: 'Ana Cruz & Luis Cruz · 4th Quarter · E3. Reason: The screenshot is cut off', link: `/team/requests?request=${sent.id}` })
     // A turned-down request can be sent again
     await app.ok('submitEntryRequest', [request(mine.competitorId, [events.couple])], team)
   })
@@ -160,5 +166,49 @@ describe('entering a free competition online', () => {
     await app.ok('approveEntryRequest', [sent.id], secretariat)
     const entry = app.db.select().from(t.entries).all().find((e) => e.eventId === eventId)
     expect(entry?.paymentId).toBeNull()
+  })
+
+  it('lets a team pair its own athletes into a new dancer or couple, then enter them', async () => {
+    // A record the secretariat keeps (no account yet), an athlete account on the team, and one on another team
+    app.db.insert(t.athleteRecords).values({ id: 'r-rio', name: 'Rio Santos', birthDate: '2090-05-01', phone: '0917', address: 'Naga', province: 'Camarines Sur', teamId: 'team-1' }).run()
+    app.db.insert(t.athletes).values([
+      { id: 'a-joy', name: 'Joy Lim', email: 'joy@test.example', passwordHash: 'x', birthDate: '2090-07-01', teamId: 'team-1' },
+      { id: 'a-far', name: 'Far Away', email: 'far@test.example', passwordHash: 'x', teamId: 'team-2' },
+    ]).run()
+    const roster = await app.ok<MemberRoster>('getMyRoster', [], team)
+    expect(roster.dancers.filter((d) => d.athleteId).map((d) => d.name)).toEqual(expect.arrayContaining(['Joy Lim', 'Rio Santos']))
+
+    expect((await app.call('addMyEntrant', [['a-far']], team)).status).toBe(403)
+    expect((await app.call('addMyEntrant', [['r-rio', 'a-joy', 'a-far']], team)).error).toMatch(/one dancer, or two/)
+    expect((await app.call('addMyEntrant', [['r-rio']], athlete)).status).toBe(403)
+
+    const couple = await app.ok<MemberRosterRow>('addMyEntrant', [['r-rio', 'a-joy']], team)
+    expect(couple.names).toEqual(['Rio Santos', 'Joy Lim'])
+    expect((await entrantsOf(team)).some((r) => r.competitorId === couple.competitorId)).toBe(true)
+    expect((await app.call('addMyEntrant', [['a-joy', 'r-rio']], team)).error).toMatch(/already on this team/)
+    const saved = app.db.select().from(t.competitors).all().find((c) => c.id === couple.competitorId)!
+    expect(saved.teamId).toBe('team-1')
+    expect(saved.details?.dancers.map((d) => d.birthDate)).toEqual(['2090-05-01', '2090-07-01'])
+    expect(saved.details?.dancers[1]?.email).toBe('joy@test.example')
+
+    // The new couple is entered like any other: the request waits for the secretariat
+    const sent = await app.ok<EntryRequest>('submitEntryRequest', [request(couple.competitorId, [events.couple])], team)
+    expect(sent.status).toBe('waiting')
+  })
+
+  it('rewrites notifications sent before they named the entry, once', () => {
+    const decided = app.db.select().from(t.entryRequests).all().find((r) => r.status === 'approved' && r.requesterRole === 'team')!
+    const member = decided.requesterId
+    app.db.insert(t.memberNotifications).values([
+      { id: 'old-1', memberId: member, kind: 'entry_approved', title: 'Your entry was approved', detail: '1 event entered. Your payment was received.', link: '/team/entries', createdAt: decided.decidedAt!, readAt: null },
+      { id: 'old-2', memberId: member, kind: 'entry_approved', title: 'Your entry was approved', detail: '1 event entered.', link: '/team/entries', createdAt: '2001-01-01T00:00:00.000Z', readAt: '2001-01-01T00:00:00.000Z' },
+    ]).run()
+    upgradeEntryNotes(app.db)
+    upgradeEntryNotes(app.db)
+    const [matched, alone] = ['old-1', 'old-2'].map((id) => app.db.select().from(t.memberNotifications).where(eq(t.memberNotifications.id, id)).get()!)
+    expect(matched).toMatchObject({ title: 'Entry approved', link: `/team/requests?request=${decided.id}`, readAt: null })
+    expect(matched!.detail).toMatch(/^Ana Cruz · 4th Quarter · E1\. Entered in 1 event\. Payment of ₱[\d,]+ received\.$/)
+    // No request decided then: only the title changes, and it stays read
+    expect(alone).toMatchObject({ title: 'Entry approved', detail: '1 event entered.', link: '/team/entries', readAt: '2001-01-01T00:00:00.000Z' })
   })
 })

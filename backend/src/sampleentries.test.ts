@@ -26,8 +26,18 @@ describe('sample entries', () => {
   it('links the sample team and coach, so their pages have dancers', async () => {
     const team = await app.signIn.member('team', 'team@sample.example', 'bis2026')
     const coach = await app.signIn.member('coach', 'coach@sample.example', 'bis2026')
-    expect((await app.ok<MemberRoster>('getMyRoster', [], team)).rows.length).toBeGreaterThan(1)
-    expect((await app.ok<MemberRoster>('getMyRoster', [], coach)).rows.length).toBeGreaterThan(0)
+    const roster = await app.ok<MemberRoster>('getMyRoster', [], team)
+    expect(roster.dancers.length).toBeGreaterThan(1)
+    // Each entry names an event and competition the roster also sends, for the Competing and Event filters
+    const entered = roster.dancers.flatMap((d) => d.entries)
+    expect(entered.length).toBeGreaterThan(0)
+    for (const e of entered) {
+      const event = roster.events.find((v) => v.id === e.eventId)
+      expect(event?.competitionId).toBe(e.competitionId)
+      expect(roster.competitions.some((c) => c.id === e.competitionId)).toBe(true)
+    }
+    expect(entered.some((e) => e.partner !== null)).toBe(true)
+    expect((await app.ok<MemberRoster>('getMyRoster', [], coach)).dancers.length).toBeGreaterThan(0)
   })
 
   it('has entry requests in every state, all sent by teams', async () => {

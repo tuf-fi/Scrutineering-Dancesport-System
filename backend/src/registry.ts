@@ -300,6 +300,7 @@ const access: Record<string, Access> = {
   saveMyMember: [Role.Coach, Role.Team],
   saveMyMemberPhoto: [Role.Coach, Role.Team],
   getMyEntrants: [Role.Team],
+  addMyEntrant: [Role.Team],
   getEntryPaymentMethods: [Role.Team],
   quoteMyEntries: [Role.Team],
   submitEntryRequest: [Role.Team],

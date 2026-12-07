@@ -63,14 +63,14 @@ describe('coach and team accounts', () => {
   })
 
   it('shows nothing until the secretariat links the account to a record', async () => {
-    expect(await app.ok<MemberRoster>('getMyRoster', [], coach)).toEqual({ rows: [], payments: [], membership: null })
+    expect(await app.ok<MemberRoster>('getMyRoster', [], coach)).toEqual({ dancers: [], competitions: [], events: [], payments: [], membership: null })
     expect((await app.call('claimRecord', ['team-1'], coach)).error).toMatch(/Choose your name/)
     expect((await app.call('claimRecord', ['coach-1'], team)).error).toMatch(/Choose your team/)
 
     const asked = await app.ok<MemberAccount>('claimRecord', ['coach-1'], coach)
     expect(asked.claim).toMatchObject({ id: 'coach-1', name: 'Ben Reyes' })
     expect(asked.linked).toBeNull()
-    expect(await app.ok<MemberRoster>('getMyRoster', [], coach)).toMatchObject({ rows: [] })
+    expect(await app.ok<MemberRoster>('getMyRoster', [], coach)).toMatchObject({ dancers: [] })
 
     const waiting = await app.ok<MemberClaimRow[]>('getMemberClaims', [], secretariat)
     expect(waiting).toHaveLength(1)
@@ -84,7 +84,8 @@ describe('coach and team accounts', () => {
     expect(await app.ok<MemberClaimRow[]>('approveMemberClaim', [claim!.memberId], secretariat)).toEqual([])
     expect((await app.ok<MemberAccount>('getMyMember', [], coach)).linked).toMatchObject({ id: 'coach-1' })
     const roster = await app.ok<MemberRoster>('getMyRoster', [], coach)
-    expect(roster.rows.map((r) => r.names[0])).toEqual(['Ana Cruz', 'Mia Tan'])
+    expect(roster.dancers.map((r) => r.name)).toEqual(['Ana Cruz', 'Luis Cruz', 'Mia Tan'])
+    expect(roster.dancers[0]).toMatchObject({ competitorId: 'p1', entries: [] })
     expect(roster.membership).toEqual({ memberYear: 2026, summitYear: null, membershipId: null, summits: [] })
     expect((await app.call('claimRecord', ['coach-1'], coach)).error).toMatch(/already linked/)
   })
@@ -94,8 +95,15 @@ describe('coach and team accounts', () => {
     const [claim] = await app.ok<MemberClaimRow[]>('getMemberClaims', [], secretariat)
     expect(claim).toMatchObject({ role: 'team', targetName: 'Legazpi Stars' })
     await app.ok('approveMemberClaim', [claim!.memberId], secretariat)
+    // An athlete linked to the team shows before any entry form; one with a dancer's name is that dancer
+    app.db.insert(t.athletes).values([
+      { id: 'a1', name: 'Rio Santos', email: 'rio@test.example', passwordHash: 'x', teamId: 'team-2' },
+      { id: 'a2', name: 'Mia Tan', email: 'mia@test.example', passwordHash: 'x', teamId: 'team-2' },
+    ]).run()
     const roster = await app.ok<MemberRoster>('getMyRoster', [], team)
-    expect(roster.rows.map((r) => r.names[0])).toEqual(['Mia Tan', 'Zed Lim'])
+    expect(roster.dancers.map((r) => r.name)).toEqual(['Mia Tan', 'Rio Santos', 'Zed Lim'])
+    expect(roster.dancers[0]).toMatchObject({ athleteId: 'a2', competitorId: 'p2' })
+    expect(roster.dancers[1]).toMatchObject({ athleteId: 'a1', competitorId: null, entries: [] })
     expect(roster.membership).toBeNull()
 
     const other = await extra('team', 'second')

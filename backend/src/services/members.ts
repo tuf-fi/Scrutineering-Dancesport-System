@@ -1,4 +1,4 @@
-import { Role, type AthleteNotification, type AthleteSignUp, type MemberAccount, type MemberInput, type MemberChangeRow, type MemberClaimRow, type MemberRoster, type SessionUser } from '@bis/shared'
+import { Role, nameKey, type AthleteNotification, type AthleteSignUp, type MemberAccount, type MemberDancerRow as MemberDancer, type MemberInput, type MemberChangeRow, type MemberClaimRow, type MemberRoster, type SessionUser } from '@bis/shared'
 import { and, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { hashPassword, verifyPassword } from '../auth/password.ts'
 import { record } from '../core/audit.ts'
@@ -8,7 +8,7 @@ import { approveAthleteClaim, athleteClaims, isAthleteAccount, rejectAthleteClai
 import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
 import { bumpSessionVersion } from '../auth/signin.ts'
-import { MIN_PASSWORD, checkPhoto, clean, currentCompetition, registrationsOf } from './shared.ts'
+import { MIN_PASSWORD, checkPhoto, clean } from './shared.ts'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -84,41 +84,83 @@ export function cancelClaim(ctx: Ctx): MemberAccount {
   return toAccount(ctx, { ...row, ...values })
 }
 
-// Their dancers, and for a team its payments, for a coach the membership years. Nothing until the account is linked.
+// Everyone on the team's or coach's list, the events they are entered in, and for a team its payments, for a coach the
+// membership years. Nothing until the account is linked.
 export function getMyRoster(ctx: Ctx): MemberRoster {
   const row = mine(ctx)
-  const empty: MemberRoster = { rows: [], payments: [], membership: null }
-  if (!row.linkedId) return empty
+  if (!row.linkedId) return { dancers: [], competitions: [], events: [], payments: [], membership: null }
+  const linkedId = row.linkedId
 
-  const teams = new Map(ctx.db.select().from(t.teams).all().map((c) => [c.id, c.name]))
-  const current = currentCompetition(ctx)
-  const registered = current ? registrationsOf(ctx, current.id) : null
   const competitors = memberCompetitors(ctx)
   const ids = competitors.map((c) => c.id)
-  const entryCounts = new Map<string, number>()
-  if (ids.length > 0) {
-    for (const e of ctx.db.select().from(t.entries).where(inArray(t.entries.competitorId, ids)).all()) {
-      if (!e.scratched) entryCounts.set(e.competitorId, (entryCounts.get(e.competitorId) ?? 0) + 1)
+  const entries = ids.length === 0 ? [] : ctx.db.select().from(t.entries).where(and(inArray(t.entries.competitorId, ids), eq(t.entries.scratched, false))).all()
+  const eventIds = [...new Set(entries.map((e) => e.eventId))]
+  const events = (eventIds.length === 0 ? [] : ctx.db.select().from(t.events).where(inArray(t.events.id, eventIds)).all())
+    .map((e) => ({ id: e.id, competitionId: e.competitionId, number: e.number, ageGroup: e.ageGroup, class: e.class, discipline: e.discipline, dances: e.dances, isSolo: e.isSolo }))
+    .sort((a, b) => a.number - b.number)
+  const eventOf = new Map(events.map((e) => [e.id, e]))
+  const competitionIds = [...new Set(events.map((e) => e.competitionId))]
+  const competitions = (competitionIds.length === 0 ? [] : ctx.db.select({ id: t.competitions.id, name: t.competitions.name, date: t.competitions.date }).from(t.competitions).where(inArray(t.competitions.id, competitionIds)).all()).sort(
+    (a, b) => b.date.localeCompare(a.date),
+  )
+  const numbers = new Map(
+    (competitionIds.length === 0 ? [] : ctx.db.select().from(t.competitionCompetitors).where(inArray(t.competitionCompetitors.competitionId, competitionIds)).all()).map((r) => [`${r.competitionId}:${r.competitorId}`, r.backNumber]),
+  )
+  // Athlete accounts, and the secretariat's records of athletes with no account yet
+  const athletes = [
+    ...ctx.db
+      .select({ id: t.athletes.id, name: t.athletes.name })
+      .from(t.athletes)
+      .where(and(eq(row.role === 'team' ? t.athletes.teamId : t.athletes.coachId, linkedId), isNull(t.athletes.retiredAt)))
+      .all(),
+    ...ctx.db
+      .select({ id: t.athleteRecords.id, name: t.athleteRecords.name })
+      .from(t.athleteRecords)
+      .where(eq(row.role === 'team' ? t.athleteRecords.teamId : t.athleteRecords.coachId, linkedId))
+      .all(),
+  ]
+
+  // One row per person: athlete accounts first, then each name on an entry form joins the account with the same name
+  const people = new Map<string, MemberDancer>()
+  const person = (name: string) => {
+    const key = nameKey(name)
+    const found = people.get(key) ?? { name, athleteId: null, competitorId: null, entries: [] }
+    people.set(key, found)
+    return found
+  }
+  for (const a of athletes) person(a.name).athleteId = a.id
+  for (const c of competitors) {
+    const own = entries
+      .filter((e) => e.competitorId === c.id)
+      .map((e) => {
+        const competitionId = eventOf.get(e.eventId)?.competitionId ?? ''
+        return { competitionId, eventId: e.eventId, backNumber: numbers.get(`${competitionId}:${c.id}`) ?? null }
+      })
+    for (const name of c.names) {
+      const p = person(name)
+      // A dancer in a solo and a couple opens the one that is entered
+      if (!p.competitorId || (own.length > 0 && p.entries.length === 0)) p.competitorId = c.id
+      const partner = c.names.filter((n) => nameKey(n) !== nameKey(name)).join(' & ') || null
+      p.entries.push(...own.map((e) => ({ ...e, partner })))
     }
   }
-  const rows = competitors
-    .map((c) => ({ competitorId: c.id, names: c.names, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: entryCounts.get(c.id) ?? 0 }))
-    .sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? ''))
+  const dancers = [...people.values()].sort((a, b) => a.name.localeCompare(b.name))
+  const roster = { dancers, competitions, events }
 
   if (row.role === 'coach') {
-    const coach = ctx.db.select().from(t.coaches).where(eq(t.coaches.id, row.linkedId)).get()
-    return { rows, payments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
+    const coach = ctx.db.select().from(t.coaches).where(eq(t.coaches.id, linkedId)).get()
+    return { ...roster, payments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
   }
-  const competitions = new Map(ctx.db.select({ id: t.competitions.id, name: t.competitions.name, date: t.competitions.date }).from(t.competitions).all().map((c) => [c.id, c]))
+  const all = new Map(ctx.db.select({ id: t.competitions.id, name: t.competitions.name, date: t.competitions.date }).from(t.competitions).all().map((c) => [c.id, c]))
   const payments = ctx.db
     .select()
     .from(t.payments)
-    .where(and(eq(t.payments.teamId, row.linkedId), isNotNull(t.payments.competitionId)))
+    .where(and(eq(t.payments.teamId, linkedId), isNotNull(t.payments.competitionId)))
     .all()
-        .map((p) => ({ id: p.id, competitionName: competitions.get(p.competitionId ?? '')?.name ?? '', date: competitions.get(p.competitionId ?? '')?.date ?? '', amountDue: p.amountDue, amountPaid: p.amountPaid, status: p.status }))
+    .map((p) => ({ id: p.id, competitionName: all.get(p.competitionId ?? '')?.name ?? '', date: all.get(p.competitionId ?? '')?.date ?? '', amountDue: p.amountDue, amountPaid: p.amountPaid, status: p.status }))
     // Newest competition first
     .sort((a, b) => b.date.localeCompare(a.date))
-  return { rows, payments, membership: null }
+  return { ...roster, payments, membership: null }
 }
 
 // ---- What the system tells them ----

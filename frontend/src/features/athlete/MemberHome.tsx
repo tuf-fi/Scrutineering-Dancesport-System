@@ -1,12 +1,12 @@
-import { membershipLabel, type MemberAccount, type MemberPaymentRow, type MemberRoster, type MemberRosterRow } from '@bis/shared'
+import { membershipLabel, type MemberAccount, type MemberPaymentRow, type MemberRoster } from '@bis/shared'
 import { Bell, ClipboardList, FilePlus2, KeyRound, Link2, ListChecks, Medal, Pencil, Receipt, Trophy, UserRound, Users, WalletCards } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router'
 import { Avatars } from '../../components/Avatars.tsx'
 import { PaymentStatusBadge } from '../../components/PaymentStatusBadge.tsx'
-import { Button, ButtonLink, ErrorState, Input, SearchField, Select, Skeleton, SkeletonList, Table, toast } from '../../components/ui/index.ts'
+import { Button, ButtonLink, ErrorState, Input, Select, Skeleton, SkeletonList, Table, toast } from '../../components/ui/index.ts'
 import { useCancelClaim, useClaimRecord, useTeams, useCoaches, useMyMember, useMyRoster, useSaveMyMember, useSaveMyMemberPhoto } from '../../hooks/index.ts'
-import { competitorName, formatDate, formatPeso } from '../../lib/format.ts'
+import { formatDate, formatPeso } from '../../lib/format.ts'
 import { HeaderStat, HeaderStats, PublicHeader } from '../public/PublicHeader.tsx'
 import { AccountNav, type NavGroup } from './AccountNav.tsx'
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner.tsx'
@@ -16,6 +16,7 @@ import { EntryRequestsList, RegisterPage } from './EntryRegistration.tsx'
 import { Notifications } from './Notifications.tsx'
 import type { Todo } from './todos.ts'
 import { PhotoField } from './PhotoField.tsx'
+import { MemberDancers } from './MemberDancers.tsx'
 import { MyEntries } from './MyEntries.tsx'
 import { MyRankings } from './MyRankings.tsx'
 import { MyResults } from './MyResults.tsx'
@@ -174,40 +175,13 @@ function NotLinked({ title, note }: { title: string; note?: string }) {
 
 function Dancers() {
   const { account, roster } = useMemberData()
-  const [query, setQuery] = useState('')
-  const needle = query.trim().toLowerCase()
-  const shown = roster.rows.filter((r) => !needle || `${competitorName(r.names)} ${r.teamName} ${r.backNumber ?? ''}`.toLowerCase().includes(needle))
-
   if (!account.linked) return <NotLinked title="Dancers" />
-
   return (
-    <AccountSection title="Dancers" note={account.role === 'team' ? 'Everyone entered under your team.' : 'The dancers whose entry form names you as their coach.'}>
-      {(
-        <>
-          <SearchField className="w-full sm:w-72" label="Search dancers" value={query} onChange={setQuery} />
-          <Table<MemberRosterRow>
-            rows={shown}
-            rowKey={(r) => r.competitorId}
-            empty={{ title: needle ? 'No dancers match' : 'No dancers yet', description: needle ? undefined : 'They appear here once the secretariat enters them.' }}
-            paginationLabel="Dancers pagination"
-            columns={[
-              {
-                key: 'name',
-                header: 'Dancers',
-                bold: true,
-                cell: (r) => (
-                  <Link to={`/competitors/${r.competitorId}`} className="underline decoration-neutral-400 underline-offset-4 hover:decoration-gold-500">
-                    {competitorName(r.names)}
-                  </Link>
-                ),
-              },
-              { key: 'number', header: 'Back no.', mono: true, cell: (r) => (r.backNumber === null ? '–' : String(r.backNumber).padStart(3, '0')) },
-              { key: 'team', header: 'Team', muted: true, hideBelow: 'sm', cell: (r) => r.teamName },
-              { key: 'entries', header: 'Entries', align: 'center', mono: true, cell: (r) => r.entries },
-            ]}
-          />
-        </>
-      )}
+    <AccountSection
+      title="Dancers"
+      note={account.role === 'team' ? 'Everyone on your team, and the events they are entered in.' : 'The athletes who name you as their coach, and the events they are entered in.'}
+    >
+      <MemberDancers role={account.role} roster={roster} />
     </AccountSection>
   )
 }
@@ -376,7 +350,7 @@ export function MemberHome() {
           aside={
             roster.data && (
               <HeaderStats>
-                <HeaderStat value={String(roster.data.rows.length)} label="Dancers" />
+                <HeaderStat value={String(roster.data.dancers.length)} label="Dancers" />
               </HeaderStats>
             )
           }

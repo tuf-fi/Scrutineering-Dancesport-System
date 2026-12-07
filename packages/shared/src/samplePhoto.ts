@@ -1,4 +1,5 @@
-// Sample accounts need a picture too. This makes a tiny solid-colour PNG for a name, so no image files are shipped.
+// Sample and placeholder accounts need a picture too. This makes a small PNG with the name's initials on a colour, like an
+// avatar, so no image files are shipped.
 
 const PALETTE: Array<[number, number, number]> = [
   [201, 154, 27],
@@ -10,6 +11,43 @@ const PALETTE: Array<[number, number, number]> = [
   [90, 90, 110],
   [160, 120, 80],
 ]
+
+// A 5 by 7 pixel font for the initials, one string of rows per letter
+const FONT: Record<string, string> = {
+  A: '.###. #...# #...# ##### #...# #...# #...#',
+  B: '####. #...# #...# ####. #...# #...# ####.',
+  C: '.###. #...# #.... #.... #.... #...# .###.',
+  D: '####. #...# #...# #...# #...# #...# ####.',
+  E: '##### #.... #.... ####. #.... #.... #####',
+  F: '##### #.... #.... ####. #.... #.... #....',
+  G: '.###. #...# #.... #.### #...# #...# .####',
+  H: '#...# #...# #...# ##### #...# #...# #...#',
+  I: '.###. ..#.. ..#.. ..#.. ..#.. ..#.. .###.',
+  J: '..### ...#. ...#. ...#. ...#. #..#. .##..',
+  K: '#...# #..#. #.#.. ##... #.#.. #..#. #...#',
+  L: '#.... #.... #.... #.... #.... #.... #####',
+  M: '#...# ##.## #.#.# #.#.# #...# #...# #...#',
+  N: '#...# #...# ##..# #.#.# #..## #...# #...#',
+  O: '.###. #...# #...# #...# #...# #...# .###.',
+  P: '####. #...# #...# ####. #.... #.... #....',
+  Q: '.###. #...# #...# #...# #.#.# #..#. .##.#',
+  R: '####. #...# #...# ####. #.#.. #..#. #...#',
+  S: '.#### #.... #.... .###. ....# ....# ####.',
+  T: '##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#..',
+  U: '#...# #...# #...# #...# #...# #...# .###.',
+  V: '#...# #...# #...# #...# #...# .#.#. ..#..',
+  W: '#...# #...# #...# #.#.# #.#.# #.#.# .#.#.',
+  X: '#...# #...# .#.#. ..#.. .#.#. #...# #...#',
+  Y: '#...# #...# .#.#. ..#.. ..#.. ..#.. ..#..',
+  Z: '##### ....# ...#. ..#.. .#... #.... #####',
+}
+
+// "Sample Dance Team" -> "ST", like the initials in the app; a word that is only a number is skipped
+function initialsOf(name: string): string {
+  const words = name.replace(/\./g, '').split(/\s+/).filter((w) => w && !/^\d+$/.test(w))
+  const letters = words.length > 1 ? [words[0]![0], words[words.length - 1]![0]] : [words[0]?.[0]]
+  return letters.map((l) => (l ?? '').toUpperCase()).filter((l) => l in FONT).join('')
+}
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n
@@ -41,16 +79,29 @@ function base64(bytes: number[]): string {
   return out
 }
 
-// The same name always gets the same colour
+// The same name always gets the same colour and initials
 export function samplePhoto(seed: string): string {
   let h = 0
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   const [r, g, b] = PALETTE[h % PALETTE.length]!
-  const size = 8
+  // Each font pixel is 4 by 4, so the letters are 28 high in a 72 square and stay inside the round crop
+  const size = 72
+  const scale = 4
+  const glyphs = initialsOf(seed).split('').map((l) => FONT[l]!.split(' '))
+  const width = glyphs.length * 5 * scale + Math.max(0, glyphs.length - 1) * scale
+  const left = Math.floor((size - width) / 2)
+  const top = Math.floor((size - 7 * scale) / 2)
+  const ink = (x: number, y: number) => {
+    const row = Math.floor((y - top) / scale)
+    if (x < left || row < 0 || row > 6) return false
+    const at = Math.floor((x - left) / scale)
+    const glyph = glyphs[Math.floor(at / 6)]
+    return Boolean(glyph && at % 6 < 5 && glyph[row]![at % 6] === '#')
+  }
   const raw: number[] = []
   for (let y = 0; y < size; y++) {
     raw.push(0)
-    for (let x = 0; x < size; x++) raw.push(r, g, b)
+    for (let x = 0; x < size; x++) raw.push(...(ink(x, y) ? [255, 255, 255] : [r, g, b]))
   }
   // zlib with one stored (uncompressed) block, so no compressor is needed
   let s1 = 1

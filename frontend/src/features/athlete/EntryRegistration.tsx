@@ -18,6 +18,8 @@ import { cn } from '../../lib/cn.ts'
 import { competitorName, eventCode, eventDances, formatDate, formatDateTime, formatPeso, todayIso } from '../../lib/format.ts'
 import { screenshotImage } from '../../lib/image.ts'
 import { AccountSection } from './AccountSection.tsx'
+import { NewEntrant } from './NewEntrant.tsx'
+import { WarningList } from '../../components/WarningList.tsx'
 
 // The events a dancer or couple can enter: solo events for one name, couple events for two, in their own age group
 const fits = (event: Event, names: string[], ageGroup: string | null | undefined) =>
@@ -57,6 +59,16 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
   const pays = open.find((c) => c.id === activeCompetition)?.paymentRequired !== false
   const payWith = method || methods.data?.[0]?.name || ''
   const selectedMethod = (methods.data ?? []).find((m) => m.name === payWith)
+  const adder =
+    who === 'team' ? (
+      <NewEntrant
+        entrants={list}
+        onAdded={(id) => {
+          setCompetitorId(id)
+          setChosen([])
+        }}
+      />
+    ) : undefined
 
   if (entrants.isError || competitions.isError) {
     return (
@@ -67,14 +79,15 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
   }
   if (entrants.isLoading || competitions.isLoading) return <SkeletonList rows={5} className="max-w-3xl" />
 
-  const intro = who === 'team' ? 'Pick a dancer or couple from your team, then the events.' : 'Pick yourself or a couple you dance in, then the events.'
+  const intro = who === 'team' ? 'Pick a dancer or couple from your team, or add a new one from your athletes, then the events.' : 'Pick yourself or a couple you dance in, then the events.'
 
   if (list.length === 0) {
     return (
       <AccountSection title="Enter events" note={intro}>
         <EmptyState
           title={who === 'team' ? 'No dancers to enter yet' : 'No dancer record with your name'}
-          description={who === 'team' ? 'Dancers appear once the secretariat links your team and enters them from the entry form.' : 'The secretariat has no dancer or couple under your name yet.'}
+          description={who === 'team' ? 'Add a dancer or couple from the athletes on your team. Athletes appear once they link their account to your team.' : 'The secretariat has no dancer or couple under your name yet.'}
+          action={adder}
         />
       </AccountSection>
     )
@@ -116,6 +129,9 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
     )
   }
 
+  // A refusal the warnings already spell out ("E1: Juvenile 1 is for…") is not repeated word for word
+  const listed = (message: string) => /^E\d+:/.test(message) || (quote.data?.warnings.includes(message) ?? false)
+
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
 
   return (
@@ -152,6 +168,7 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
               ))}
             </Select>
           </div>
+          {adder}
 
           {events.isLoading ? (
             <SkeletonList rows={5} />
@@ -195,13 +212,7 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
             {!pays ? (
               <div className="flex flex-col gap-2">
                 <p className="text-neutral-600">No payment is needed for this competition.</p>
-                {ids.length > 0 && quote.data && quote.data.warnings.length > 0 && (
-                  <ul className="flex flex-col gap-1 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
-                    {quote.data.warnings.map((w) => (
-                      <li key={w}>{w}</li>
-                    ))}
-                  </ul>
-                )}
+                {ids.length > 0 && quote.data && <WarningList warnings={quote.data.warnings} className="border-t border-neutral-200 pt-3" />}
               </div>
             ) : ids.length === 0 ? (
               <p className="text-neutral-600">Choose events to see the fee.</p>
@@ -217,13 +228,7 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
                     </li>
                   ))}
                 </ul>
-                {quote.data.warnings.length > 0 && (
-                  <ul className="flex flex-col gap-1 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
-                    {quote.data.warnings.map((w) => (
-                      <li key={w}>{w}</li>
-                    ))}
-                  </ul>
-                )}
+                <WarningList warnings={quote.data.warnings} className="border-t border-neutral-200 pt-3" />
               </div>
             ) : (
               <p role="alert" className="text-danger">
@@ -270,7 +275,7 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
           <div className="flex flex-col gap-2 border-t border-neutral-200 p-5 lg:p-6">
             {error && (
               <p role="alert" className="text-danger">
-                {error}
+                {listed(error) ? 'Some of these events cannot be entered. Untick the ones under Warnings.' : error}
               </p>
             )}
             <Button type="submit" size="lg" disabled={submit.isPending} className="w-full">
@@ -290,6 +295,8 @@ const LABEL = { waiting: 'Waiting', approved: 'Approved', rejected: 'Not approve
 export function EntryRequestsList() {
   const requests = useMyEntryRequests()
   const cancel = useCancelEntryRequest()
+  // A notification links straight to its request (?request=)
+  const [params] = useSearchParams()
 
   return (
     <AccountSection title="My requests" note="What you sent to the secretariat, and what they decided.">
@@ -297,6 +304,7 @@ export function EntryRequestsList() {
         loading={requests.isLoading}
         rows={requests.data ?? []}
         rowKey={(r) => r.id}
+        openKey={params.get('request')}
         minWidthClass="min-w-0"
         paginationLabel="Requests pagination"
         detailTitle={(r) => competitorName(r.names)}

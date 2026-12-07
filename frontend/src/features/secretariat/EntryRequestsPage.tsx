@@ -1,6 +1,8 @@
 import type { EntryRequest } from '@bis/shared'
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { WarningList } from '../../components/WarningList.tsx'
 import { Badge, Button, Dialog, ErrorState, IconButton, PageHeader, SearchField, Select, Table, Textarea, Toolbar, toast } from '../../components/ui/index.ts'
 import { useApproveEntryRequest, useEntryRequests, useRejectEntryRequest } from '../../hooks/index.ts'
 import { competitorName, formatDateTime, formatPeso } from '../../lib/format.ts'
@@ -18,6 +20,9 @@ export function EntryRequestsPage() {
   const [filter, setFilter] = useState<Filter>('waiting')
   const [viewing, setViewing] = useState<EntryRequest | null>(null)
   const [rejecting, setRejecting] = useState<EntryRequest | null>(null)
+  const [approving, setApproving] = useState<EntryRequest | null>(null)
+  // A pop-up links straight to its request (?request=)
+  const [params] = useSearchParams()
   const [reason, setReason] = useState('')
 
   if (requests.isError) return <ErrorState onRetry={() => void requests.refetch()} />
@@ -43,6 +48,7 @@ export function EntryRequestsPage() {
         loading={requests.isLoading}
         rows={rows}
         rowKey={(r) => r.id}
+        openKey={params.get('request')}
         minWidthClass="min-w-0"
         paginationLabel="Entry requests pagination"
         detailTitle={(r) => competitorName(r.names)}
@@ -60,16 +66,10 @@ export function EntryRequestsPage() {
               )}
             </div>
             {r.rejectedReason && <p className="text-small text-danger">Turned down: {r.rejectedReason}</p>}
-            {r.warnings.length > 0 && (
-              <ul className="flex flex-col gap-1 text-small text-neutral-600">
-                {r.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            )}
+            <WarningList warnings={r.warnings} />
             {r.status === 'waiting' && (
               <div className="flex gap-2">
-                <Button disabled={approve.isPending} onClick={() => approve.mutate(r.id, { onSuccess: () => toast.success('Entered'), onError: (e) => toast.error(e.message) })}>
+                <Button disabled={approve.isPending} onClick={() => setApproving(r)}>
                   Approve
                 </Button>
                 <Button variant="secondary" onClick={() => setRejecting(r)}>
@@ -111,7 +111,7 @@ export function EntryRequestsPage() {
                     icon={Check}
                     label={`Approve the entry of ${competitorName(r.names)}`}
                     disabled={approve.isPending}
-                    onClick={() => approve.mutate(r.id, { onSuccess: () => toast.success('Entered'), onError: (e) => toast.error(e.message) })}
+                    onClick={() => setApproving(r)}
                   />
                   <IconButton icon={X} tone="danger" label={`Turn down the entry of ${competitorName(r.names)}`} onClick={() => setRejecting(r)} />
                 </div>
@@ -122,6 +122,62 @@ export function EntryRequestsPage() {
 
       <Dialog open={viewing !== null} onClose={() => setViewing(null)} title="Payment screenshot" description={viewing ? `${viewing.method} · ${formatPeso(viewing.total)}` : undefined} className="max-w-lg">
         {viewing?.receipt && <img src={viewing.receipt} alt="Payment screenshot, full size" className="max-h-[70dvh] w-full border border-neutral-200 object-contain" />}
+      </Dialog>
+
+      <Dialog
+        open={approving !== null}
+        onClose={() => setApproving(null)}
+        title="Approve this entry?"
+        description={approving && approving.total > 0 ? 'This enters them in the events and records the payment as received.' : 'This enters them in the events.'}
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setApproving(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={approve.isPending}
+              onClick={() =>
+                approving &&
+                approve.mutate(approving.id, {
+                  onSuccess: () => {
+                    toast.success(`${competitorName(approving.names)} entered`)
+                    setApproving(null)
+                  },
+                  onError: (e) => toast.error(e.message),
+                })
+              }
+            >
+              {approve.isPending ? 'Approving…' : 'Approve'}
+            </Button>
+          </>
+        }
+      >
+        {approving && (
+          <div className="flex flex-col gap-4">
+            <dl className="divide-y divide-neutral-100 border-y border-neutral-200 text-small">
+              {[
+                ['Dancers', competitorName(approving.names)],
+                ['Sent by', `${approving.requesterName} (${approving.requesterRole})`],
+                ['Competition', approving.competitionName],
+                ['Events', approving.eventNumbers.map((n) => `E${n}`).join(', ')],
+                ['Total', approving.total > 0 ? formatPeso(approving.total) : 'No payment needed'],
+                ...(approving.total > 0 ? [['Payment', `${approving.method}${approving.reference ? ` · ${approving.reference}` : ''}`]] : []),
+                ['Sent', formatDateTime(approving.createdAt)],
+              ].map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 py-2.5">
+                  <dt className="text-neutral-500">{label}</dt>
+                  <dd className="font-medium text-neutral-900">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {approving.receipt && (
+              <button type="button" onClick={() => setViewing(approving)} aria-label="View the payment screenshot" className="w-fit border border-neutral-200 bg-neutral-50 p-1.5 transition-colors hover:border-gold-400">
+                <img src={approving.receipt} alt="Payment screenshot" className="h-24 w-auto max-w-48 object-contain" />
+              </button>
+            )}
+            <WarningList warnings={approving.warnings} />
+          </div>
+        )}
       </Dialog>
 
       <Dialog

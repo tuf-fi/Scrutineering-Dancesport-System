@@ -6,6 +6,7 @@ import {
   type RemovalPreview,
   DEFAULT_MEMBERSHIP_FEES,
   checkFee,
+  nameKey,
   feeOf,
   hasExtraPrice,
   lateEntryFee,
@@ -67,6 +68,7 @@ import {
   type MemberChangeRow,
   type MemberClaimRow,
   type MemberInput,
+  type MemberDancerRow,
   type MemberRoster,
   type AthleteProfile,
   type AdjudicatorAssignment,
@@ -1983,25 +1985,40 @@ export const getMyRoster = (memberId: string) =>
   settle<MemberRoster>(() => {
     const member = memberOf(memberId)
     const linkedId = member.linkedId
-    if (!linkedId) return { rows: [], payments: [], membership: null }
+    if (!linkedId) return { dancers: [], competitions: [], events: [], payments: [], membership: null }
     const own = dancersOf(member)
-    const rows = own
-      .map((c) => ({
-        competitorId: c.id,
-        names: c.names,
-        backNumber: c.backNumber,
-        teamName: teams.find((k) => k.id === c.teamId)?.name ?? '',
-        entries: entries.filter((e) => e.competitorId === c.id && !e.scratched).length,
-      }))
-      .sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? ''))
+    const entered = entries.filter((e) => !e.scratched && own.some((c) => c.id === e.competitorId))
+    const rosterEvents = events.filter((e) => entered.some((n) => n.eventId === e.id)).sort((a, b) => a.number - b.number)
+    const rosterCompetitions = competitions.filter((c) => rosterEvents.some((e) => e.competitionId === c.id)).map((c) => ({ id: c.id, name: c.name, date: c.date })).sort((a, b) => b.date.localeCompare(a.date))
+    const people = new Map<string, MemberDancerRow>()
+    const person = (name: string) => {
+      const found = people.get(nameKey(name)) ?? { name, athleteId: null, competitorId: null, entries: [] }
+      people.set(nameKey(name), found)
+      return found
+    }
+    for (const a of [...sampleAthletes, ...athleteRecords]) if ((member.role === 'team' ? a.teamId : a.coachId) === linkedId) person(a.name).athleteId = a.id
+    for (const c of own) {
+      const list = entered.filter((e) => e.competitorId === c.id).map((e) => ({ competitionId: rosterEvents.find((v) => v.id === e.eventId)?.competitionId ?? '', eventId: e.eventId, backNumber: c.backNumber }))
+      for (const name of c.names) {
+        const p = person(name)
+        if (!p.competitorId || (list.length > 0 && p.entries.length === 0)) p.competitorId = c.id
+        const partner = c.names.filter((n) => nameKey(n) !== nameKey(name)).join(' & ') || null
+        p.entries.push(...list.map((e) => ({ ...e, partner })))
+      }
+    }
+    const roster = {
+      dancers: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      competitions: rosterCompetitions,
+      events: rosterEvents.map((e) => ({ id: e.id, competitionId: e.competitionId, number: e.number, ageGroup: e.ageGroup, class: e.class, discipline: e.discipline, dances: e.dances, isSolo: e.isSolo })),
+    }
     if (member.role === 'coach') {
       const coach = coaches.find((c) => c.id === linkedId)
-      return { rows, payments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
+      return { ...roster, payments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
     }
     const current = competitions.find((c) => c.id === currentCompetitionId)
     const competitionName = current?.name ?? ''
     const paid = payments.filter((p) => p.teamId === linkedId).map((p) => ({ id: p.id, competitionName, date: current?.date ?? '', amountDue: p.amountDue, amountPaid: p.amountPaid, status: p.status }))
-    return { rows, payments: paid, membership: null }
+    return { ...roster, payments: paid, membership: null }
   })
 
 const athleteClaimRows = (): MemberClaimRow[] =>
@@ -2141,6 +2158,37 @@ export const getEntryPaymentMethods = (_requesterId: string) => reply(samplePaym
 export const getMyEntrants = (requesterId: string) =>
   settle<MemberRosterRow[]>(() => entrantsFor(requesterId).dancers.map(entrantRow).sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? '')))
 
+export const addMyEntrant = (requesterId: string, athleteIds: string[]) =>
+  settle<MemberRosterRow>(() => {
+    const member = found(sampleMembers.find((m) => m.id === requesterId && m.role === 'team'), 'Team account')
+    const teamId = member.linkedId
+    if (!teamId) throw new Error('Your account is not linked to a team yet.')
+    const ids = [...new Set(athleteIds)]
+    if (ids.length < 1 || ids.length > 2) throw new Error('Choose one dancer, or two for a couple.')
+    const people = ids.map((id) => {
+      const person = sampleAthletes.find((a) => a.id === id && a.teamId === teamId) ?? athleteRecords.find((r) => r.id === id && r.teamId === teamId)
+      if (!person) throw new Error('You can only add athletes on your own team.')
+      return person
+    })
+    const names = people.map((p) => p.name)
+    const key = (list: string[]) => list.map(nameKey).sort().join('|')
+    if (competitors.some((c) => c.teamId === teamId && key(c.names) === key(names))) throw new Error(`${names.join(' & ')} is already on this team.`)
+    const competitor: Competitor = {
+      id: `c-${String(competitors.length + 1).padStart(3, '0')}`,
+      names,
+      backNumber: null,
+      teamId,
+      details: {
+        province: people.find((p) => p.province)?.province ?? '',
+        coachId: people.find((p) => p.coachId)?.coachId ?? null,
+        dancers: people.map((p) => ({ birthDate: p.birthDate, gender: '', address: p.address, email: 'email' in p ? String(p.email) : '', phone: p.phone })),
+        memberYear: null,
+      },
+    }
+    competitors.push(competitor)
+    return entrantRow(competitor)
+  })
+
 export const quoteMyEntries = (requesterId: string, competitorId: string, eventIds: string[]) =>
   settle<RegistrationQuote>(() => {
     ownDancer(requesterId, competitorId)
@@ -2213,6 +2261,9 @@ export const getEntryRequests = () => reply<EntryRequest[]>(allRequests())
 
 const tellRequester = (r: SampleRequest, note: Parameters<typeof notifyAthlete>[1]) => notifyAthlete(r.requesterId, note)
 
+const requestAbout = (r: SampleRequest) => `${r.names.join(' & ')} · ${r.competitionName} · ${r.eventNumbers.map((n) => `E${n}`).join(', ')}`
+const formatPesoText = (n: number) => `₱${n.toLocaleString('en-PH')}`
+
 export const approveEntryRequest = async (actorId: string, id: string): Promise<EntryRequest[]> => {
   const row = found(sampleRequests.find((r) => r.id === id), 'Entry request')
   if (row.status !== 'waiting') throw new Error('This request was already decided.')
@@ -2220,7 +2271,7 @@ export const approveEntryRequest = async (actorId: string, id: string): Promise<
   row.status = 'approved'
   row.decidedAt = new Date().toISOString()
   record(actorId, 'Approved an entry request', row.requesterName)
-  tellRequester(row, { kind: 'entry_approved', title: 'Your entry was approved', detail: `${row.eventIds.length} ${row.eventIds.length === 1 ? 'event' : 'events'} entered. Your payment was received.`, link: `/${row.requesterRole}/entries` })
+  tellRequester(row, { kind: 'entry_approved', title: 'Entry approved', detail: `${requestAbout(row)}. Entered in ${row.eventIds.length} ${row.eventIds.length === 1 ? 'event' : 'events'}.${row.total > 0 ? ` Payment of ${formatPesoText(row.total)} received.` : ''}`, link: `/${row.requesterRole}/requests?request=${row.id}` })
   return allRequests()
 }
 
@@ -2233,7 +2284,7 @@ export const rejectEntryRequest = (actorId: string, id: string, reason: string) 
     row.rejectedReason = reason.trim()
     row.decidedAt = new Date().toISOString()
     record(actorId, 'Turned down an entry request', row.requesterName)
-    tellRequester(row, { kind: 'entry_rejected', title: 'Your entry was not approved', detail: row.rejectedReason, link: `/${row.requesterRole}/register` })
+    tellRequester(row, { kind: 'entry_rejected', title: 'Entry not approved', detail: `${requestAbout(row)}. Reason: ${row.rejectedReason}`, link: `/${row.requesterRole}/requests?request=${row.id}` })
     return allRequests()
   })
 

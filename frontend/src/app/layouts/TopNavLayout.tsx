@@ -41,6 +41,8 @@ function TopNavLayout({ items, right }: { items: NavItem[]; right: ReactNode }) 
           <Link to="/" aria-label="Home" className="py-1">
             <Brand size="md" plate={false} />
           </Link>
+          {/* An account page has its own sidebar, with a way back to the site, so the site's links stay out of the way */}
+          {!wide && (
           <nav ref={links} aria-label="Main" className="no-scrollbar hidden overflow-x-auto lg:flex">
             {items.map((item) => (
               <NavLink
@@ -58,9 +60,10 @@ function TopNavLayout({ items, right }: { items: NavItem[]; right: ReactNode }) 
               </NavLink>
             ))}
           </nav>
+          )}
           <div className="ml-auto flex items-center gap-4">
             {right}
-            <PublicMenu items={items} />
+            {!wide && <PublicMenu items={items} />}
           </div>
         </div>
       </header>

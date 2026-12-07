@@ -13,7 +13,7 @@ Your account sees nothing until it is linked to the team or coach record the sec
 
 ## Your pages
 - **Account**: your details, picture and what you are linked to. **Edit account** changes them.
-- **Dancers**: the dancers on your record.
+- **Dancers**: everyone on your record: athletes who linked their account to it, athletes the secretariat keeps on it, and dancers entered under it. Choose a competition to see who is competing, their back number, partner and events, and filter by **Show** (competing or not) and **Event**.
 - **Results** and **Rankings**: how those dancers placed, and where they stand.
 - **Entries**: the events they are entered in.
 - **Membership** (team): tick the athletes on your team you are paying the membership fee for, pay to GCash, Maya or the bank account shown, add a screenshot and press **Send payment**. The secretariat confirms it. Only a team pays; athletes and coaches cannot.
@@ -22,7 +22,7 @@ Your account sees nothing until it is linked to the team or coach record the sec
 - **Password**: change it here.
 
 ## Sending entries online (team)
-1. Open **Enter events**, pick a dancer and the competition, and tick the events.
+1. Open **Enter events**, pick a dancer or couple and the competition, and tick the events. Not on the list yet? Press **New dancer or couple**, choose the dancer and, for a couple, the partner, from the athletes on your team. Their birth dates, contact details and coach come from their records.
 2. The fee and any warning show before you send. Pay to GCash, Maya or the bank account shown and add a screenshot of the payment.
 3. Press **Send entry**. It appears under **My requests** as waiting. The secretariat approves it, which enters the dancers and records the payment, or turns it down with a reason so you can fix it and send it again. You can take a waiting request back.
 4. You can only enter dancers on your own team.

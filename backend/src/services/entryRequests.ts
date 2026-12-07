@@ -1,13 +1,13 @@
 import { requireVerified } from './emailLinks.ts'
 import { PayMethod, Role, type AthleteNotification, type PaymentMethod, type EntryRequest, type EntryRequestInput, type MemberRosterRow, type RegistrationQuote } from '@bis/shared'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { record } from '../core/audit.ts'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
 import { readPaymentSettings } from '../paymentSettings.ts'
 import { enterCompetitor, feesByEvent, quote, settlesOf } from './registration.ts'
-import { checkEligible, checkNotStarted } from './secretariat.ts'
+import { checkEligible, checkNotStarted, createCompetitorEntry } from './secretariat.ts'
 import { MAX_RECEIPT, PHOTO, clean, getCompetitorRow, getEventRow, currentCompetition, registrationsOf } from './shared.ts'
 
 const ONLINE: PayMethod[] = [PayMethod.GCash, PayMethod.Maya, PayMethod.Bank]
@@ -31,6 +31,14 @@ function mayEnter(ctx: Ctx, who: Requester, competitor: typeof t.competitors.$in
   }
   const member = ctx.db.select().from(t.memberAccounts).where(eq(t.memberAccounts.id, who.id)).get()
   return Boolean(member?.linkedId) && competitor.teamId === member?.linkedId
+}
+
+// An athlete on the team: their account, or the secretariat's record of someone with no account yet
+function teamAthlete(ctx: Ctx, teamId: string, id: string) {
+  const account = ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), eq(t.athletes.teamId, teamId), isNull(t.athletes.retiredAt))).get()
+  if (account) return account
+  const kept = ctx.db.select().from(t.athleteRecords).where(and(eq(t.athleteRecords.id, id), eq(t.athleteRecords.teamId, teamId))).get()
+  return kept && { ...kept, email: '' }
 }
 
 function mine(ctx: Ctx, competitorId: string) {
@@ -74,6 +82,12 @@ function tell(ctx: Ctx, r: typeof t.entryRequests.$inferSelect, note: Pick<Athle
 }
 
 const base = (r: { requesterRole: 'team' | 'athlete' }) => (r.requesterRole === 'team' ? '/team' : '/athlete')
+// Who, where and which events, so a notification says which entry it is about: "Ana Cruz & Luis Cruz · Naga Cup 2027 · E6, E7"
+const about = (ctx: Ctx, r: typeof t.entryRequests.$inferSelect) => {
+  const shown = toRow(ctx, r, false)
+  return `${shown.names.join(' & ')} · ${shown.competitionName} · ${shown.eventNumbers.map((n) => `E${n}`).join(', ')}`
+}
+const linkTo = (r: typeof t.entryRequests.$inferSelect) => `${base(r)}/requests?request=${r.id}`
 
 export const entryRequests = {
   // The dancers and couples the signed-in team or athlete may enter
@@ -92,6 +106,34 @@ export const entryRequests = {
       .filter((c) => mayEnter(ctx, who, c))
       .map((c) => ({ competitorId: c.id, names: c.names, ageGroup: c.ageGroup, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: counts.get(c.id) ?? 0 }))
       .sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? ''))
+  },
+
+  // A team pairs athletes on its list into a dancer or couple it can enter. Their details come from their own records, so
+  // nothing is typed twice; the entries still wait for the secretariat.
+  addMyEntrant(ctx: Ctx, athleteIds: string[]): MemberRosterRow {
+    requireVerified(ctx)
+    const who = requester(ctx)
+    const teamId = ctx.db.select().from(t.memberAccounts).where(eq(t.memberAccounts.id, who.id)).get()?.linkedId
+    if (!teamId) return fail('Your account is not linked to a team yet.', 409)
+    const ids = Array.isArray(athleteIds) ? [...new Set(athleteIds.map(String))] : []
+    if (ids.length < 1 || ids.length > 2) return fail('Choose one dancer, or two for a couple.')
+    const people = ids.map((id) => teamAthlete(ctx, teamId, id) ?? fail('You can only add athletes on your own team.', 403))
+    const years = people.map((p) => p.memberYear)
+    const memberYear = years.every((y) => y !== null && y === years[0]) ? years[0]! : null
+    const coachId = people.map((p) => p.coachId).find((id) => id && ctx.db.select().from(t.coaches).where(and(eq(t.coaches.id, id), isNull(t.coaches.retiredAt))).get()) ?? null
+    const row = createCompetitorEntry(ctx, {
+      names: people.map((p) => p.name),
+      teamId,
+      details: {
+        province: people.find((p) => p.province)?.province ?? '',
+        coachId,
+        dancers: people.map((p) => ({ birthDate: p.birthDate, gender: '', address: p.address, email: p.email, phone: p.phone })),
+        memberYear,
+        memberMonth: null,
+      },
+    })
+    const team = ctx.db.select({ name: t.teams.name }).from(t.teams).where(eq(t.teams.id, teamId)).get()
+    return { competitorId: row.id, names: row.names, ageGroup: null, backNumber: null, teamName: team?.name ?? '', entries: 0 }
   },
 
   // Where to send the money, as the organizer set it
@@ -150,7 +192,7 @@ export const entryRequests = {
       decidedBy: null,
     }
     ctx.db.insert(t.entryRequests).values(row).run()
-    ctx.defer(() => ctx.hub.alert([Role.Secretariat, Role.Admin], { title: 'New entry request', detail: `${competitor.names.join(' & ')} · ${who.name}`, link: '/secretariat/entry-requests' }))
+    ctx.defer(() => ctx.hub.alert([Role.Secretariat, Role.Admin], { title: 'New entry request', detail: `${competitor.names.join(' & ')} · ${who.name}`, link: `/secretariat/entry-requests?request=${row.id}` }))
     record(ctx.db, who.id, 'Sent an entry request', competitor.names.join(' & '), { after: { events: eventIds.length, total: priced.total } })
     return toRow(ctx, row as typeof t.entryRequests.$inferSelect, false)
   },
@@ -197,7 +239,8 @@ export const entryRequests = {
     const result = enterCompetitor(ctx, { competitorId: row.competitorId, eventIds: row.eventIds, method: row.method, reference: row.reference }, row.receipt, agreed)
     ctx.db.update(t.entryRequests).set({ status: 'approved', decidedAt: now(), decidedBy: actor(ctx).id }).where(eq(t.entryRequests.id, row.id)).run()
     record(ctx.db, actor(ctx).id, 'Approved an entry request', row.requesterName, { after: { paymentId: result.paymentId, total: result.total } })
-    tell(ctx, row, { kind: 'entry_approved', title: 'Your entry was approved', detail: `${row.eventIds.length} ${row.eventIds.length === 1 ? 'event' : 'events'} entered.${result.paymentId ? ' Your payment was received.' : ''}`, link: `${base(row)}/entries` })
+    const events = `${row.eventIds.length} ${row.eventIds.length === 1 ? 'event' : 'events'}`
+    tell(ctx, row, { kind: 'entry_approved', title: 'Entry approved', detail: `${about(ctx, row)}. Entered in ${events}.${result.paymentId ? ` Payment of ₱${result.total.toLocaleString('en-PH')} received.` : ''}`, link: linkTo(row) })
     return entryRequests.getEntryRequests(ctx)
   },
 
@@ -208,7 +251,7 @@ export const entryRequests = {
     if (!rejectedReason) return fail('Say why it is turned down, so they can fix it.')
     ctx.db.update(t.entryRequests).set({ status: 'rejected', rejectedReason, decidedAt: now(), decidedBy: actor(ctx).id }).where(eq(t.entryRequests.id, row.id)).run()
     record(ctx.db, actor(ctx).id, 'Turned down an entry request', row.requesterName, { before: { rejectedReason } })
-    tell(ctx, row, { kind: 'entry_rejected', title: 'Your entry was not approved', detail: rejectedReason, link: `${base(row)}/register` })
+    tell(ctx, row, { kind: 'entry_rejected', title: 'Entry not approved', detail: `${about(ctx, row)}. Reason: ${rejectedReason}`, link: linkTo(row) })
     return entryRequests.getEntryRequests(ctx)
   },
 }

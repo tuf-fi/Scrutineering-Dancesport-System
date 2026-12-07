@@ -3,6 +3,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { join } from 'node:path'
 import { newId } from '../ids.ts'
 import type { Db } from './client.ts'
+import { upgradeEntryNotes } from './entryNotes.ts'
 import * as t from './schema.ts'
 
 const migrationsFolder = join(import.meta.dirname, '..', '..', 'drizzle')
@@ -41,4 +42,5 @@ export function runMigrations(db: Db) {
   if (!rows.some((r) => r.round === 'quarter_final')) {
     db.insert(t.pointsTable).values({ id: newId(), place: null, round: 'quarter_final', label: 'Quarter-final', points: 0, sortOrder: rows.length }).run()
   }
+  upgradeEntryNotes(db)
 }

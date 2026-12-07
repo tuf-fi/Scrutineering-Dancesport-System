@@ -22,7 +22,7 @@ Athletes sign up at **Athlete sign-in** with their email and a password, fill in
 A coach or a team makes an account and asks to be linked to its record. Open **Account links** to see who is asking and which record they want. Press the tick to link them (they then see their dancers, results and entries) or the cross to turn the request down. Check that the person really is that coach or team before you link.
 
 ## Entry requests
-A team, or an athlete for their own name, can send an entry online with a screenshot of the payment. Open **Entry requests**; the newest come first, each with its date, who sent it, the events and the fee. A pop-up tells you the moment one arrives.
+A team can send an entry online with a screenshot of the payment. A team can also pair athletes already on its team (accounts or your records) into a new solo or couple first. No new athlete is made: on **Athletes** the pairing shows as an entry of those athletes, with the details from their records. Open **Entry requests**; the newest come first, each with its date, who sent it, the events and the fee. A pop-up tells you the moment one arrives.
 - Press the screenshot to enlarge it and check it against the money you received.
 - **Approve** enters the dancer in the events and records the payment, with the screenshot kept on it. The sender is told.
 - **Turn down** needs a reason, which the sender reads so they can fix it and send again.

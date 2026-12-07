@@ -171,6 +171,7 @@ export const useMyEntryRequests = () => {
   return useQuery({ queryKey: ['my-entry-requests', id], queryFn: () => api.getMyEntryRequests(id), enabled: id !== '' })
 }
 
+export const useAddMyEntrant = () => useWrite((athleteIds: string[]) => api.addMyEntrant(actor(), athleteIds), ['my-entrants', 'my-roster'])
 export const useSubmitEntryRequest = () => useWrite((input: EntryRequestInput) => api.submitEntryRequest(actor(), input), ['my-entry-requests', 'my-entrants'])
 export const useCancelEntryRequest = () => useWrite((id: string) => api.cancelEntryRequest(actor(), id), ['my-entry-requests'])
 

@@ -52,6 +52,10 @@ describe('entering a competition online', () => {
     // The sample already has a request waiting, so approve everything that is
     for (let left = (await screen.findAllByRole('button', { name: /^Approve the entry of/ })).length; left > 0; left--) {
       await userEvent.click(screen.getAllByRole('button', { name: /^Approve the entry of/ })[0]!)
+      // A dialog shows the details before anything is entered
+      const confirm = await screen.findByRole('dialog', { name: 'Approve this entry?' })
+      expect(within(confirm).getByText('Competition')).toBeInTheDocument()
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Approve' }))
       await waitFor(() => expect(screen.queryAllByRole('button', { name: /^Approve the entry of/ })).toHaveLength(left - 1))
     }
     expect(await screen.findByText('Nothing waiting')).toBeInTheDocument()

@@ -611,9 +611,25 @@ export interface MemberPaymentRow {
   status: PaymentStatus
 }
 
+// One person on a team's or coach's list: an athlete account, a name on an entry form, or both, matched by name
+export interface MemberDancerRow {
+  name: string
+  // Their athlete account, or the secretariat's record when they have no account yet
+  athleteId: Id | null
+  // The solo or couple to open; null until the secretariat puts them on an entry form
+  competitorId: Id | null
+  // The events they are entered in, scratched ones left out, with the partner they dance it with (null for a solo)
+  entries: { competitionId: Id; eventId: Id; backNumber: number | null; partner: string | null }[]
+}
+
+export type MemberRosterEvent = Pick<Event, 'id' | 'competitionId' | 'number' | 'ageGroup' | 'class' | 'discipline' | 'dances' | 'isSolo'>
+
 // What a linked coach or team sees: their dancers, and for a team its payments, for a coach the membership years
 export interface MemberRoster {
-  rows: MemberRosterRow[]
+  dancers: MemberDancerRow[]
+  // The competitions and events the dancers are entered in, newest competition first
+  competitions: { id: Id; name: string; date: string }[]
+  events: MemberRosterEvent[]
   payments: MemberPaymentRow[]
   membership: { memberYear: number | null; summitYear: number | null; membershipId?: string | null; summits?: string[] } | null
 }

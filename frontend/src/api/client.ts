@@ -340,6 +340,7 @@ export const getMyMember = (_memberId: string) => call<MemberAccount>('getMyMemb
 export const saveMyMember = (_memberId: string, input: MemberInput) => call<MemberAccount>('saveMyMember', input)
 export const saveMyMemberPhoto = (_memberId: string, photo: string | null) => call<MemberAccount>('saveMyMemberPhoto', photo)
 export const getMyEntrants = (_requesterId: string) => call<MemberRosterRow[]>('getMyEntrants')
+export const addMyEntrant = (_requesterId: string, athleteIds: string[]) => call<MemberRosterRow>('addMyEntrant', athleteIds)
 export const getEntryPaymentMethods = (_requesterId: string) => call<PaymentMethod[]>('getEntryPaymentMethods')
 export const quoteMyEntries = (_requesterId: string, competitorId: string, eventIds: string[]) => call<RegistrationQuote>('quoteMyEntries', competitorId, eventIds)
 export const submitEntryRequest = (_requesterId: string, input: EntryRequestInput) => call<EntryRequest>('submitEntryRequest', input)

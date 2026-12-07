@@ -215,7 +215,7 @@ function addCompetitor(ctx: Ctx, names: string[], teamId: string, details: Compe
 const plainName = (name: string) => name.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim()
 
 // A competitor (a solo dancer or a couple) from an entry form
-function createCompetitorEntry(ctx: Ctx, input: { names: string[]; teamId: string; details?: CompetitorDetails }): CompetitorRow {
+export function createCompetitorEntry(ctx: Ctx, input: { names: string[]; teamId: string; details?: CompetitorDetails }): CompetitorRow {
   const names = cleanNames(input?.names)
   getTeamRow(ctx, input.teamId)
   // A double tap, or the same form sent twice, must not add the same dancers twice

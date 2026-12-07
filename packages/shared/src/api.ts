@@ -159,6 +159,7 @@ export const API_FUNCTIONS = [
   'saveMyMember',
   'saveMyMemberPhoto',
   'getMyEntrants',
+  'addMyEntrant',
   'getEntryPaymentMethods',
   'quoteMyEntries',
   'submitEntryRequest',
@@ -222,6 +223,9 @@ export function competitionIsNear(date: string, days: number, now = Date.now()):
   const today = Date.parse(new Date(now + PH_OFFSET_MS).toISOString().slice(0, 10))
   return Math.abs(Date.parse(date) - today) <= days * 86_400_000
 }
+
+// A person's name as it is compared across records: "Ana  Cruz." and "ana cruz" are the same person
+export const nameKey = (name: string) => name.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim()
 
 // The competition happening now: one dated today, else the latest already held, else the next coming up.
 // Dates are in Philippine time, where the competitions are held.
