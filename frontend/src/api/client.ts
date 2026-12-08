@@ -2,6 +2,9 @@
 // Names and arguments match the sample API in ../mocks/api.ts, so screens and hooks do not change.
 // Writes still take the actor's id first, but the server ignores it and uses the signed-in session.
 import type {
+  MemberCard,
+  MemberCheck,
+  MyMemberCard,
   Incident,
   IncidentReason,
   RemovalPreview,
@@ -427,3 +430,9 @@ export const requestRemoval = (_actorId: string, eventId: string, competitorId: 
 export const confirmIncident = (_actorId: string, id: string) => call<void>('confirmIncident', id)
 export const cancelIncident = (_actorId: string, id: string) => call<void>('cancelIncident', id)
 export const requestRemovalUndo = (_actorId: string, id: string, note: string) => call<void>('requestRemovalUndo', id, note)
+
+// ---- ID cards ----
+
+export const getMyMemberCard = (_memberId: string) => call<MyMemberCard>('getMyMemberCard')
+export const getMemberCards = (kind: 'athlete' | 'coach', ids?: string[]) => call<MemberCard[]>('getMemberCards', kind, ids)
+export const getMemberCheck = (membershipId: string, code?: string) => call<MemberCheck>('getMemberCheck', membershipId, code)

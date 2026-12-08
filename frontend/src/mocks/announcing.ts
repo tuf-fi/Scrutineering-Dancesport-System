@@ -87,6 +87,7 @@ export function announcements(): Announcement[] {
           backNumber: dancer?.backNumber ?? null,
           names: dancer?.names ?? [],
           teamName: teams.find((c) => c.id === dancer?.teamId)?.name ?? '',
+          ...(r.place <= 3 ? { teamLogo: null } : {}),
         },
       })
     }

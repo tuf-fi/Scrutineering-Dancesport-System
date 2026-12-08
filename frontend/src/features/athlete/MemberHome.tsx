@@ -1,5 +1,5 @@
 import { membershipLabel, type MemberAccount, type MemberPaymentRow, type MemberRoster } from '@bis/shared'
-import { Bell, ClipboardList, FilePlus2, KeyRound, Link2, ListChecks, Medal, Pencil, Receipt, Trophy, UserRound, Users, WalletCards } from 'lucide-react'
+import { Bell, ClipboardList, FilePlus2, IdCard, KeyRound, Link2, ListChecks, Medal, Pencil, Receipt, Trophy, UserRound, Users, WalletCards } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router'
 import { Avatars } from '../../components/Avatars.tsx'
@@ -38,6 +38,7 @@ function groupsFor(role: 'coach' | 'team'): NavGroup[] {
         { to: base, label: 'Account', icon: UserRound, end: true },
         { to: `${base}/link`, label: role === 'team' ? 'Link your team' : 'Link your coach', icon: Link2 },
         { to: `${base}/edit`, label: 'Edit account', icon: Pencil },
+        ...(role === 'coach' ? [{ to: `${base}/id-card`, label: 'ID card', icon: IdCard }] : []),
         { to: `${base}/notifications`, label: 'Notifications', icon: Bell },
       ],
     },

@@ -9,7 +9,7 @@ import logo from '../../assets/logo.png'
 import { ErrorState, toast } from '../../components/ui/index.ts'
 import { useAnnouncements, useCompetitions, useProgram, useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
-import { ROUND_TYPE_LABEL, eventDanceNames, ordinal } from '../../lib/format.ts'
+import { ROUND_TYPE_LABEL, eventDanceNames, initials, ordinal } from '../../lib/format.ts'
 import { AccountMenu } from '../../app/layouts/AccountMenu.tsx'
 import { NotificationBell } from '../../app/layouts/NotificationBell.tsx'
 import { useSignOut } from '../../app/useSignOut.ts'
@@ -266,27 +266,56 @@ function View({ item }: { item: Announcement }) {
 // The winner block. Its type shrinks with the phase: big in the middle of the slide, small above the podium,
 // smaller still on top of its bar. Position, scale and type size all ease between the phases.
 const BLOCK = {
-  big: { box: 'translate(-50%, -50%) scale(1)', number: 'text-[26vmin]', name: 'text-[5vmin]', team: 'text-[2.6vmin]' },
-  above: { box: 'translate(-50%, -100%) scale(1)', number: 'text-[7vmin]', name: 'text-[3vmin]', team: 'text-[2vmin]' },
-  bar: { box: 'translate(-50%, -100%) scale(0.92)', number: 'text-[7vmin]', name: 'text-[3vmin]', team: 'text-[2vmin]' },
+  big: { box: 'translate(-50%, -50%) scale(1)', number: 'text-[26vmin]', logo: 'size-[17vmin] rounded-[2vmin] text-[6vmin]', name: 'text-[5vmin]', team: 'text-[2.6vmin]' },
+  above: { box: 'translate(-50%, -100%) scale(1)', number: 'text-[7vmin]', logo: 'size-[5.6vmin] rounded-[0.8vmin] text-[2vmin]', name: 'text-[3vmin]', team: 'text-[2vmin]' },
+  bar: { box: 'translate(-50%, -100%) scale(0.92)', number: 'text-[7vmin]', logo: 'size-[5.6vmin] rounded-[0.8vmin] text-[2vmin]', name: 'text-[3vmin]', team: 'text-[2vmin]' },
 } as const
 
-function WinnerBlock({ result, phase, style, still = false, raised = false }: { result: NonNullable<Announcement['result']>; phase: keyof typeof BLOCK; style: { left: number | string; top: number | string }; still?: boolean; raised?: boolean }) {
+// The team's logo beside the back number, on a white tile so any logo reads on the dark slide; initials when there is none
+function TeamLogo({ result, className }: { result: NonNullable<Announcement['result']>; className: string }) {
+  if (result.teamLogo === undefined) return null
+  return (
+    <span aria-hidden className={cn('grid shrink-0 place-items-center overflow-hidden bg-white font-semibold text-brown-900', className)}>
+      {result.teamLogo ? <img src={result.teamLogo} alt="" className="size-full object-contain p-[8%]" /> : initials(result.teamName)}
+    </span>
+  )
+}
+
+// A couple's names on one line, or the second dancer under the first when the line does not fit
+function CoupleNames({ names }: { names: string[] }) {
+  return (
+    <span className="flex flex-wrap justify-center gap-x-[0.3em]">
+      {names.map((n, i) => (
+        <span key={`${n}-${i}`} className="whitespace-nowrap">
+          {n}
+          {i < names.length - 1 ? ' &' : ''}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function WinnerBlock({ result, phase, style, still = false, raised = false }: { result: NonNullable<Announcement['result']>; phase: keyof typeof BLOCK; style: { left: number | string; top: number | string; maxWidth?: number | string }; still?: boolean; raised?: boolean }) {
   const look = BLOCK[phase]
-  const ease = still ? '' : 'transition-[font-size] duration-[900ms] ease-in-out motion-reduce:transition-none'
+  const ease = still ? '' : 'transition-[font-size,width,height] duration-[900ms] ease-in-out motion-reduce:transition-none'
   return (
     <div
       className={cn(
-        'pointer-events-none absolute flex origin-bottom flex-col items-center whitespace-nowrap text-center motion-reduce:transition-none',
+        'pointer-events-none absolute flex w-max origin-bottom flex-col items-center text-center motion-reduce:transition-none',
         raised && 'z-50',
         !still && 'transition-[left,top,transform] duration-[900ms] ease-in-out',
       )}
       style={{ ...style, transform: look.box }}
     >
       <div key={result.backNumber} className="flex animate-fade-in flex-col items-center">
-        <p className={cn('font-mono font-semibold leading-none tabular-nums text-white', look.number, ease)}>{result.backNumber}</p>
-        <p className={cn('mt-[0.6vmin] font-semibold leading-tight tracking-[-0.02em] text-white', look.name, ease)}>{result.names.join(' & ')}</p>
-        <p className={cn('font-medium text-brown-100', look.team, ease)}>{result.teamName}</p>
+        <div className="flex items-center gap-[0.35em]">
+          <TeamLogo result={result} className={cn(look.logo, ease)} />
+          <p className={cn('font-mono font-semibold leading-none tabular-nums text-white', look.number, ease)}>{result.backNumber}</p>
+        </div>
+        <p className={cn('mt-[0.6vmin] font-semibold leading-tight tracking-[-0.02em] text-white', look.name, ease)}>
+          <CoupleNames names={result.names} />
+        </p>
+        <p className={cn('text-balance font-medium text-brown-100', look.team, ease)}>{result.teamName}</p>
       </div>
     </div>
   )
@@ -341,6 +370,8 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
     setGeo({ top: chart.top - room.top, left: chart.left - room.left, width: chart.width, vmin })
   }, [podium, host, plot])
   const barIndex = slotOf(item.id)
+  // A block on a bar keeps within its bar's width (it is drawn at 92%)
+  const slotWidth = geo ? (geo.width / slots) * 0.98 / 0.92 : undefined
   // The winner is at the centre until it flies to its bar
   const atCentre = podium && !(placedFor === item.id && plot && geo)
   // Where the room for the winner block is, in the slide's own coordinates
@@ -403,6 +434,7 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
                     style={{
                       left: geo.left + (geo.width * (slotOf(a.id) + 0.5)) / slots,
                       top: geo.top + plot.y + plot.height * (1 - (4 - a.result!.place) / 3) - 4,
+                      maxWidth: slotWidth,
                     }}
                     still
                   />
@@ -423,8 +455,8 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
                 phase={podium && placedFor === item.id && plot && geo ? 'bar' : 'big'}
                 style={
                   podium && placedFor === item.id && plot && geo
-                    ? { left: geo.left + (geo.width * (barIndex + 0.5)) / slots, top: geo.top + plot.y + plot.height * (1 - (4 - item.result!.place) / 3) - 4 }
-                    : { left: zone.x, top: zone.y }
+                    ? { left: geo.left + (geo.width * (barIndex + 0.5)) / slots, top: geo.top + plot.y + plot.height * (1 - (4 - item.result!.place) / 3) - 4, maxWidth: slotWidth }
+                    : { left: zone.x, top: zone.y, maxWidth: '90vw' }
                 }
               />
             )}

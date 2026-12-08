@@ -4,6 +4,10 @@ const MONTHS_END = 'December 31'
 
 export const membershipEnds = (memberYear: number) => `${memberYear}-12-31`
 
+// The page an ID card's QR code opens; the code lets it show the photo
+export const memberCheckPath = (membershipId: string, checkCode?: string) =>
+  `/verify/${encodeURIComponent(membershipId)}${checkCode ? `?c=${encodeURIComponent(checkCode)}` : ''}`
+
 export const isMember = (memberYear: number | null, currentYear: number) => memberYear !== null && memberYear >= currentYear
 
 export function membershipLabel(memberYear: number | null, currentYear: number, memberMonth?: number | null): string {

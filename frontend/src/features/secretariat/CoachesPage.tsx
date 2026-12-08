@@ -1,6 +1,6 @@
 import { membershipPaidText, summitPaidLabel, type Coach } from '@bis/shared'
 import { formatDate } from '../../lib/format.ts'
-import { Pencil, Trash2 } from 'lucide-react'
+import { IdCard, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button, ErrorState, IconButton, PageHeader, SearchField, Table, Toolbar, ToolbarActions } from '../../components/ui/index.ts'
 import { BulkDeleteDialog, type BulkTarget } from '../../components/BulkDeleteDialog.tsx'
@@ -19,6 +19,8 @@ export function CoachesPage() {
 
   if (coaches.isError) return <ErrorState onRetry={() => void coaches.refetch()} />
 
+  // The chosen coaches' ID cards, or every member's
+  const printCards = (ids: string[] = []) => window.open(`/print/member-cards/coach${ids.length > 0 ? `?ids=${ids.join(',')}` : ''}`, '_blank')
   const needle = query.trim().toLowerCase()
   const rows = (coaches.data ?? []).filter((c) => !needle || c.name.toLowerCase().includes(needle))
   const teams = new Map<string, number>()
@@ -34,6 +36,9 @@ export function CoachesPage() {
       <Toolbar>
         <SearchField className="w-full sm:w-64" label="Search coaches" value={query} onChange={setQuery} />
         <ToolbarActions>
+          <Button variant="secondary" onClick={() => printCards()}>
+            Print ID cards
+          </Button>
           <Button onClick={() => setEditing('new')}>Add coach</Button>
         </ToolbarActions>
       </Toolbar>
@@ -45,7 +50,7 @@ export function CoachesPage() {
         minWidthClass="min-w-0"
         paginationLabel="Coaches pagination"
         detailTitle={(c) => c.name}
-        bulk={{ noun: 'coach', actions: [{ label: 'Delete', icon: Trash2, tone: 'danger', run: (picked, done) => setBulkDelete({ rows: picked.map((c) => ({ id: c.id, label: c.name })), done }) }] }}
+        bulk={{ noun: 'coach', actions: [{ label: 'Print ID cards', icon: IdCard, run: (picked, done) => { printCards(picked.map((c) => c.id)); done() } }, { label: 'Delete', icon: Trash2, tone: 'danger', run: (picked, done) => setBulkDelete({ rows: picked.map((c) => ({ id: c.id, label: c.name })), done }) }] }}
         empty={needle ? { title: 'No coaches match', description: 'Try a different name.' } : { title: 'No coaches yet', description: 'Add the coaches named on the entry forms.' }}
         columns={[
           { key: 'name', header: 'Coach', cell: (c) => <span className="font-medium">{c.name}</span> },

@@ -41,7 +41,7 @@ export const useSaveMyAthlete = () => useWrite((input: AthleteInput) => api.save
 export const useChangeMyPassword = () =>
   useWrite((v: { current: string; next: string }) => api.changeMyPassword(actor(), v.current, v.next), [])
 
-export const useSaveMyPhoto = () => useWrite((photo: string | null) => api.saveMyPhoto(actor(), photo), ['my-athlete'])
+export const useSaveMyPhoto = () => useWrite((photo: string | null) => api.saveMyPhoto(actor(), photo), ['my-athlete', 'my-member-card'])
 
 export const useSignOutEverywhere = () => useMutation({ mutationFn: () => api.signOutEverywhere(actor()) })
 
@@ -131,7 +131,7 @@ export const useTeamMembership = () => {
 export const useRequestTeamMembership = () => useWrite((input: TeamMembershipInput) => api.requestTeamMembership(actor(), input), ['team-membership', 'athletes'])
 
 export const useSaveMyMember = () => useWrite((input: MemberInput) => api.saveMyMember(actor(), input), ['my-member'])
-export const useSaveMyMemberPhoto = () => useWrite((photo: string | null) => api.saveMyMemberPhoto(actor(), photo), ['my-member'])
+export const useSaveMyMemberPhoto = () => useWrite((photo: string | null) => api.saveMyMemberPhoto(actor(), photo), ['my-member', 'my-member-card'])
 export const useClaimRecord = () => useWrite((targetId: string) => api.claimRecord(actor(), targetId), ['my-member', 'my-roster'])
 export const useCancelClaim = () => useWrite(() => api.cancelClaim(actor()), ['my-member'])
 
@@ -179,3 +179,14 @@ export const useCancelEntryRequest = () => useWrite((id: string) => api.cancelEn
 export const useEntryRequests = () => useQuery({ queryKey: ['entry-requests'], queryFn: api.getEntryRequests })
 export const useApproveEntryRequest = () => useWrite((id: string) => api.approveEntryRequest(actor(), id), ['entry-requests', 'payments', 'competitors', 'entries'])
 export const useRejectEntryRequest = () => useWrite((v: { id: string; reason: string }) => api.rejectEntryRequest(actor(), v.id, v.reason), ['entry-requests'])
+
+// ID cards: the signed-in athlete's or coach's own, the secretariat's printout, and the public check behind the QR code
+export const useMyMemberCard = () => {
+  const id = useAuth((s) => s.user?.id ?? '')
+  const canHave = useAuth((s) => s.user?.role === Role.Athlete || s.user?.role === Role.Coach)
+  return useQuery({ queryKey: ['my-member-card', id], queryFn: () => api.getMyMemberCard(id), enabled: canHave })
+}
+export const useMemberCards = (kind: 'athlete' | 'coach', ids?: string[]) =>
+  useQuery({ queryKey: ['member-cards', kind, ids ?? []], queryFn: () => api.getMemberCards(kind, ids) })
+export const useMemberCheck = (membershipId: string, code?: string) =>
+  useQuery({ queryKey: ['member-check', membershipId, code ?? ''], queryFn: () => api.getMemberCheck(membershipId, code), retry: false })

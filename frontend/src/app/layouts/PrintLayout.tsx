@@ -1,7 +1,7 @@
 import { certificatePage } from '@bis/shared'
 import { Download } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Outlet, useLocation, useMatch, useNavigate } from 'react-router'
+import { Outlet, useLocation, useMatch } from 'react-router'
 import { Button, toast } from '../../components/ui/index.ts'
 import { useCertificateLayout } from '../../hooks/index.ts'
 import { downloadPdf } from '../../lib/pdf.ts'
@@ -23,9 +23,8 @@ function PageGuides() {
   )
 }
 
-// Print pages are plain documents. On screen a slim bar offers Print; on paper only the sheet shows.
+// Print pages are plain documents, mostly opened in a tab of their own. On screen a slim bar offers Download PDF and Print; on paper only the sheet shows.
 export function PrintLayout() {
-  const navigate = useNavigate()
   // A certificate's sheet is as wide as its paper, in the size and direction the layout says
   const certificates = useMatch('/print/certificates/:eventId') !== null
   const layout = useCertificateLayout(certificates)
@@ -34,7 +33,8 @@ export function PrintLayout() {
   // so a dashed line shows about where the printer starts a new page.
   const blankSheets = useMatch('/print/blank-sheets/:eventId') !== null
   const eventList = useMatch('/print/event-list/:competitionId') !== null
-  const paged = certificates || blankSheets || eventList
+  const memberCards = useMatch('/print/member-cards/:kind') !== null
+  const paged = certificates || blankSheets || eventList || memberCards
   const sheet = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
   const { pathname } = useLocation()
@@ -56,10 +56,7 @@ export function PrintLayout() {
 
   return (
     <div className="min-h-dvh bg-neutral-100 print:min-h-0 print:bg-white">
-      <div className="print:hidden sticky top-0 z-10 flex items-center justify-between border-b border-neutral-200 bg-white px-4 py-2.5 sm:px-8">
-        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
-          Back
-        </Button>
+      <div className="print:hidden sticky top-0 z-10 flex items-center justify-end border-b border-neutral-200 bg-white px-4 py-2.5 sm:px-8">
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" disabled={saving} onClick={() => void save()}>
             <Download aria-hidden size={16} strokeWidth={2} />

@@ -1,5 +1,5 @@
 import { membershipPaidText, Role, type AthleteRecord, type AthleteRow, type CompetitorRow } from '@bis/shared'
-import { Check, Hash, ListPlus, Pencil, Trash2, X } from 'lucide-react'
+import { Check, Hash, IdCard, ListPlus, Pencil, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Badge, Button, Dialog, ErrorState, IconButton, Input, PageHeader, SearchField, Select, Table, Textarea, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
@@ -115,7 +115,6 @@ export function AthletesPage() {
       },
       { replace: true },
     )
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   const [entering, setEntering] = useState<CompetitorRow | null>(null)
@@ -187,24 +186,25 @@ export function AthletesPage() {
     return !needle || text.some((v) => v.toLowerCase().includes(needle))
   })
 
-  const chosen = rows.filter((row) => selected.has(row.key))
-  const allChosen = rows.length > 0 && chosen.length === rows.length
-  const toggleRow = (key: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
-  const toggleAll = () => setSelected(allChosen ? new Set() : new Set(rows.map((row) => row.key)))
-  function markChosen(paid: boolean) {
+  function markChosen(picked: Row[], paid: boolean, done: () => void) {
+    // Only the ones that change
+    const chosen = picked.filter((row) => isPaid(row) !== paid)
     const count = chosen.length
     Promise.all(chosen.map((row) => setPaid.mutateAsync({ name: row.name, paid }))).then(
       () => {
         toast.success(`${count} athlete${count === 1 ? '' : 's'} marked ${paid ? 'paid' : 'not paid'}`)
-        setSelected(new Set())
+        done()
       },
       (e: Error) => toast.error(e.message),
     )
+  }
+
+  // Only accounts and records get a membership ID, so only they have a card
+  const cardId = (row: Row) => (row.kind === 'account' ? row.a.membershipId : row.kind === 'record' ? row.r.membershipId : null)
+  // The chosen athletes' ID cards, or every member's
+  const printCards = (chosen: Row[] = []) => {
+    const ids = chosen.filter(cardId).map((row) => row.key)
+    window.open(`/print/member-cards/athlete${ids.length > 0 ? `?ids=${ids.join(',')}` : ''}`, '_blank')
   }
 
   function assignAll() {
@@ -274,21 +274,14 @@ export function AthletesPage() {
         </div>
         {!readOnly && (
           <ToolbarActions>
-            {chosen.length > 0 && (
-              <>
-                <Button variant="secondary" disabled={setPaid.isPending} onClick={() => markChosen(true)}>
-                  {`Mark ${chosen.length} paid`}
-                </Button>
-                <Button variant="secondary" disabled={setPaid.isPending} onClick={() => markChosen(false)}>
-                  {`Mark ${chosen.length} not paid`}
-                </Button>
-              </>
-            )}
             {missing > 0 && (
               <Button variant="secondary" disabled={assign.isPending} onClick={assignAll}>
                 {`Assign ${missing} back number${missing === 1 ? '' : 's'}`}
               </Button>
             )}
+            <Button variant="secondary" onClick={() => printCards()}>
+              Print ID cards
+            </Button>
             <Button variant="secondary" onClick={() => setImporting(true)}>
               Import CSV
             </Button>
@@ -327,28 +320,19 @@ export function AthletesPage() {
             ? { title: 'No athletes match', description: 'Try a different name or filter.' }
             : { title: 'No athletes yet', description: 'Athletes appear here once they make an account, are added, or are entered in a competition.' }
         }
+        bulk={
+          readOnly
+            ? undefined
+            : {
+                noun: 'athlete',
+                actions: [
+                  { label: 'Mark paid', icon: Check, when: (picked) => picked.some((row) => !isPaid(row)), run: (picked, done) => markChosen(picked, true, done) },
+                  { label: 'Mark not paid', icon: X, when: (picked) => picked.some(isPaid), run: (picked, done) => markChosen(picked, false, done) },
+                  { label: 'Print ID cards', icon: IdCard, when: (picked) => picked.some(cardId), run: (picked, done) => { printCards(picked); done() } },
+                ],
+              }
+        }
         columns={[
-          ...(readOnly
-            ? []
-            : [
-                {
-                  key: 'select',
-                  header: '',
-                  detail: false as const,
-                  widthClass: 'w-12',
-                  headerCell: <input type="checkbox" aria-label="Select every athlete in the list" checked={allChosen} onChange={toggleAll} className="size-4 accent-gold-500" />,
-                  cell: (row: Row) => (
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.name}`}
-                      checked={selected.has(row.key)}
-                      onChange={() => toggleRow(row.key)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="size-4 accent-gold-500"
-                    />
-                  ),
-                },
-              ]),
           { key: 'name', header: 'Athlete', cell: (row) => <span className="font-medium">{row.name}</span> },
           { key: 'id', header: 'Membership ID', cell: (row) => (row.kind === 'account' ? row.a.membershipId : row.kind === 'record' ? row.r.membershipId : null) ?? '–', mono: true, muted: true, hideBelow: 'sm' },
           { key: 'email', header: 'Email', cell: (row) => (row.kind === 'account' ? row.a.email : '–'), muted: true, hideBelow: '2xl' },

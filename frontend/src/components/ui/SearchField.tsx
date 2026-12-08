@@ -7,14 +7,15 @@ interface SearchFieldProps {
   onChange: (value: string) => void
   className?: string
   placeholder?: string
+  required?: boolean
 }
 
 // A search box with a magnifier; the label stays visible above it
-export function SearchField({ label = 'Search', value, onChange, className, placeholder = 'Type to search…' }: SearchFieldProps) {
+export function SearchField({ label = 'Search', value, onChange, className, placeholder = 'Type to search…', required = false }: SearchFieldProps) {
   const id = useId()
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-small font-medium text-neutral-600">
+      <label htmlFor={id} className={cn('text-small font-medium text-neutral-600', required && "after:ml-0.5 after:text-danger after:content-['*']")}>
         {label}
       </label>
       <div className="relative">
@@ -33,6 +34,7 @@ export function SearchField({ label = 'Search', value, onChange, className, plac
         <input
           id={id}
           type="search"
+          aria-required={required || undefined}
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}

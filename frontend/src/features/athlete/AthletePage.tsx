@@ -1,5 +1,5 @@
 import { membershipState, type AthletePage as AthleteData } from '@bis/shared'
-import { Bell, KeyRound, ListChecks, Medal, Pencil, Receipt, Trophy, UserRound, WalletCards } from 'lucide-react'
+import { Bell, IdCard, KeyRound, ListChecks, Medal, Pencil, Receipt, Trophy, UserRound, WalletCards } from 'lucide-react'
 import { Outlet, useLocation, useOutletContext } from 'react-router'
 import { ErrorState, Skeleton, SkeletonList } from '../../components/ui/index.ts'
 import { useMyAthlete } from '../../hooks/index.ts'
@@ -24,6 +24,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { to: '/athlete', label: 'Account', icon: UserRound, end: true },
       { to: '/athlete/edit', label: 'Edit account', icon: Pencil },
+      { to: '/athlete/id-card', label: 'ID card', icon: IdCard },
     ],
   },
   {

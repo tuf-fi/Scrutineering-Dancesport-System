@@ -20,6 +20,7 @@ import { secretariat } from './services/secretariat.ts'
 import { security } from './services/security.ts'
 import { accountFunctions } from './services/accounts.ts'
 import { athletes } from './services/athletes.ts'
+import { memberCards } from './services/memberCards.ts'
 import { entryRequests } from './services/entryRequests.ts'
 import { getTeamMembership, requestTeamMembership } from './services/teamMembership.ts'
 import { resendVerification } from './services/emailLinks.ts'
@@ -86,6 +87,7 @@ const handlers: Record<string, Handler> = {
   ...scrutiny,
   ...accountFunctions,
   ...athletes,
+  ...memberCards,
   ...entryRequests,
   getMyMember,
   correctMember,
@@ -344,6 +346,11 @@ const access: Record<string, Access> = {
   getMemberChanges: ADMIN_OR_SECRETARIAT,
   approveMemberChange: ADMIN_OR_SECRETARIAT,
   rejectMemberChange: ADMIN_OR_SECRETARIAT,
+
+  // ID cards: each member their own, the secretariat prints them, and anyone can check the one in their hand
+  getMyMemberCard: [Role.Athlete, Role.Coach],
+  getMemberCards: [...ADMIN_OR_SECRETARIAT, Role.Chairperson],
+  getMemberCheck: 'public',
 }
 
 // Lookups that are not named get…: they change nothing. A lookup taken for a change would make every screen refetch,

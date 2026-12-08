@@ -73,8 +73,8 @@ function CoachForm({ coach, onDone }: { coach: Coach | null; onDone: () => void 
         <div className="sm:col-span-2">
           <Input label="Contact no." inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
-        <Select label="Membership paid for" value={memberMonth} onChange={(e) => setMemberMonth(e.target.value)}>
-          <option value="">Not paid</option>
+        <Select label="Membership paid in" value={memberMonth} onChange={(e) => setMemberMonth(e.target.value)}>
+          <option value="">Month not recorded</option>
           {MONTH_NAMES.map((m, i) => (
             <option key={m} value={i + 1}>
               {m}
@@ -83,7 +83,7 @@ function CoachForm({ coach, onDone }: { coach: Coach | null; onDone: () => void 
         </Select>
         <Input
           label="Membership year"
-          hint="It ends December 31 of this year, whenever it was paid."
+          hint="Paid until December 31 of this year. Leave it empty when not paid."
           inputMode="numeric"
           value={memberYear}
           onChange={(e) => setMemberYear(e.target.value)}
@@ -91,7 +91,7 @@ function CoachForm({ coach, onDone }: { coach: Coach | null; onDone: () => void 
           className="font-mono tabular-nums"
         />
         <Select label="Coaches Summit paid for" value={period} onChange={(e) => setPeriod(e.target.value)}>
-          <option value="">Not paid</option>
+          <option value="">Period not recorded</option>
           {SUMMIT_QUARTERS.map((q) => (
             <option key={q} value={q}>
               {q}
@@ -101,6 +101,7 @@ function CoachForm({ coach, onDone }: { coach: Coach | null; onDone: () => void 
         </Select>
         <Input
           label="Summit year"
+          hint="Leave it empty when not paid."
           inputMode="numeric"
           value={summitYear}
           onChange={(e) => setSummitYear(e.target.value)}

@@ -464,7 +464,7 @@ describe('coaches', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add coach' }))
     expect(await within(dialog).findByText('Enter the coach’s name.')).toBeInTheDocument()
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Lito Santos')
-    await userEvent.selectOptions(within(dialog).getByLabelText('Membership paid for'), 'January')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Membership paid in'), 'January')
     await userEvent.type(within(dialog).getByLabelText('Membership year'), '2026')
     await userEvent.selectOptions(within(dialog).getByLabelText('Coaches Summit paid for'), '4th Quarter')
     await userEvent.type(within(dialog).getByLabelText('Summit year'), '2026')
@@ -531,6 +531,8 @@ describe('a coach who has not paid', () => {
     await userEvent.selectOptions(team, within(team).getAllByRole('option')[1])
     await userEvent.selectOptions(within(adding).getByLabelText('Coach'), 'Ramon Villanueva')
     await fillDetails(adding)
+    // Junior I, which the sample competition has solo events for
+    fireEvent.change(within(adding).getByLabelText('Date of birth'), { target: { value: '2013-05-05' } })
     await userEvent.click(within(adding).getByRole('button', { name: 'Add athlete' }))
     await screen.findByText('Added Coached Solo')
 
@@ -539,7 +541,8 @@ describe('a coach who has not paid', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Enter Coached Solo' })
     await userEvent.selectOptions(within(dialog).getByLabelText('Competition'), currentCompetitionId)
     const box = await waitFor(() => {
-      const first = within(dialog).getAllByRole('checkbox')[0]
+      // Events this dancer cannot enter are greyed out
+      const first = within(dialog).queryAllByRole('checkbox').find((b) => !(b as HTMLInputElement).disabled)
       if (!first) throw new Error('events not listed yet')
       return first
     })

@@ -327,6 +327,11 @@ The black box at the top of the Live board, Rounds, Heats, Recall, the adjudicat
 - Bottom-right on laptops and full width across the top on phones and tablets. After 9 seconds, or on dismiss or click, it fades out while sliding to the right on laptops and upward on phones and tablets.
 - Shown to every role except the adjudicator and compere. Athletes, coaches and teams see what is saved in their notifications; staff see live alerts that are not kept.
 
+### Member ID card
+- ID-1 size (85.6 × 54 mm), drawn in mm so the screen preview, the PDF and the print match. Front: a black band with the logo and the role (ATHLETE or COACH) in white; then the photo, the name, data rows with small mono labels (an athlete's coach included), and under a 1px black rule the ID number large in mono with the valid-until date. Back: a thin black band, the QR code, "Check this card" with the check address (typed by hand when the code cannot be scanned), a signature line and a return note. The card says BOSS. On the ID card page a side opens large on its own over a dark backdrop (no dialog frame); a click turns it over.
+- Following WDSF, no address, phone or email is printed. The QR opens `/verify/<ID>`, which shows the name, team and status; the photo appears only with the card's own code.
+- On the A4 sheet the corners are square with dashed cut lines, four cards to a page, centred, each back 4 mm under its front; printed on one side, cut out and laminated back to back.
+
 ### Public site
 These apply to the public pages only. They reuse the tokens above; nothing here introduces a colour.
 

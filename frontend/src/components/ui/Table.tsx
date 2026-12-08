@@ -47,6 +47,8 @@ export interface BulkAction<T> {
   label: string
   icon?: LucideIcon
   tone?: 'default' | 'danger'
+  // Shown only when it applies to the ticked rows
+  when?: (rows: T[]) => boolean
   // Gets the ticked rows; call done() once the work is over to clear the ticks
   run: (rows: T[], done: () => void) => void
 }
@@ -199,7 +201,7 @@ export function Table<T>({
             <span className="font-mono tabular-nums">{chosen.length}</span> {bulk.noun} selected
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            {bulk.actions.map((a) => {
+            {bulk.actions.filter((a) => a.when?.(chosen) !== false).map((a) => {
               const Icon = a.icon
               return (
                 <button

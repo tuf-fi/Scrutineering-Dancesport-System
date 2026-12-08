@@ -209,6 +209,9 @@ export const API_FUNCTIONS = [
   'confirmIncident',
   'cancelIncident',
   'requestRemovalUndo',
+  'getMyMemberCard',
+  'getMemberCards',
+  'getMemberCheck',
 ] as const
 
 export type ApiFunction = (typeof API_FUNCTIONS)[number]

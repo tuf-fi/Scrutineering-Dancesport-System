@@ -54,6 +54,9 @@ import { HeatListPage } from '../features/print/HeatListPage.tsx'
 import { PrintIndexPage } from '../features/print/PrintIndexPage.tsx'
 import { ProgramPrintPage } from '../features/print/ProgramPrintPage.tsx'
 import { PinCardsPage } from '../features/print/PinCardsPage.tsx'
+import { MemberCardsPage } from '../features/print/MemberCardsPage.tsx'
+import { MyCardPage } from '../features/card/MyCardPage.tsx'
+import { CheckMemberPage } from '../features/public/CheckMemberPage.tsx'
 import { QualifiedPage } from '../features/print/QualifiedPage.tsx'
 import { ScoresPage } from '../features/print/ScoresPage.tsx'
 import { EventPage } from '../features/secretariat/EventPage.tsx'
@@ -129,6 +132,7 @@ export const routes: RouteObject[] = [
                     children: [
                       { index: true, element: <AccountPage /> },
                       { path: 'edit', element: <EditAccountPage /> },
+                      { path: 'id-card', element: <MyCardPage /> },
                       { path: 'membership', element: <MembershipPage /> },
                       { path: 'payments', element: <MyPaymentsPage /> },
                       { path: 'results', element: <MyResultsPage /> },
@@ -167,6 +171,7 @@ export const routes: RouteObject[] = [
                       { path: 'rankings', element: <MemberRankingsPage /> },
                       { path: 'entries', element: <MemberEntriesPage /> },
                       { path: 'password', element: <MemberPasswordPage /> },
+                      ...(kind === 'coach' ? [{ path: 'id-card', element: <MyCardPage /> }] : []),
                       ...(kind === 'team'
                         ? [
                             { path: 'payments', element: <MemberPaymentsPage /> },
@@ -315,6 +320,7 @@ export const routes: RouteObject[] = [
               { path: 'certificates/:eventId', element: <CertificatesPage /> },
               { path: 'blank-sheets/:eventId', element: <BlankSheetsPage /> },
               { path: 'pin-cards/:competitionId', element: <PinCardsPage /> },
+              { path: 'member-cards/:kind', element: <MemberCardsPage /> },
             ],
           },
         ],
@@ -346,6 +352,7 @@ export const routes: RouteObject[] = [
           { path: 'standings', element: <RankingsPage /> },
           { path: 'rankings', element: <LegacyRankings /> },
           { path: 'privacy', element: <PrivacyPage /> },
+          { path: 'verify/:membershipId', element: <CheckMemberPage /> },
           { path: 'competitors/:id', element: <CompetitorPage /> },
         ],
       },

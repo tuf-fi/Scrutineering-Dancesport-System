@@ -1,14 +1,15 @@
-import { PayMethod, type CompetitorRow } from '@bis/shared'
+import { PayMethod, entryBlock, type CompetitorRow } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, Select, Skeleton, SkeletonList, toast } from '../../components/ui/index.ts'
 import { useCompetitionEntries, useCompetitions, useEvents, useRegisterCompetitor, useRegistrationQuote, useCatalog } from '../../hooks/index.ts'
+import { cn } from '../../lib/cn.ts'
 import { competitorName, eventCode, eventDances, PAY_METHOD_LABEL } from '../../lib/format.ts'
 
 const FORM_ID = 'registration-form'
 const peso = (n: number) => `₱${n.toLocaleString('en-PH')}`
 
 function RegistrationForm({ competitor, onDone }: { competitor: CompetitorRow; onDone: () => void }) {
-  const { eventGrade, kindLabel } = useCatalog()
+  const { eventGrade, kindLabel, catalog } = useCatalog()
   const competitions = useCompetitions()
   const register = useRegisterCompetitor()
   const [competitionId, setCompetitionId] = useState('')
@@ -26,8 +27,12 @@ function RegistrationForm({ competitor, onDone }: { competitor: CompetitorRow; o
   const solo = competitor.names.length === 1
   const entries = useCompetitionEntries(competitionId)
   const entered = new Set((entries.data ?? []).filter((e) => e.competitorId === competitor.id && !e.scratched).map((e) => e.eventId))
-  // Solo dancers take solo events and couples take couple events; the age group is a warning, not a filter
+  // Solo dancers take solo events and couples take couple events; an event they cannot enter is shown greyed out with why
   const options = [...(events.data ?? [])].filter((e) => e.isSolo === solo).sort((a, b) => a.number - b.number)
+  const blocked = new Map(options.flatMap((e) => {
+    const why = entryBlock(competitor, e, catalog)
+    return why ? [[e.id, why] as const] : []
+  }))
   // A free competition takes no fee, payment or method
   const pays = competitions.data?.find((c) => c.id === competitionId)?.paymentRequired !== false
   const pay = pays && method !== PayMethod.Unpaid && method !== PayMethod.Cash
@@ -80,13 +85,16 @@ function RegistrationForm({ competitor, onDone }: { competitor: CompetitorRow; o
             <fieldset className="flex flex-col">
               <legend className="mb-1 text-small font-medium text-neutral-600">Events</legend>
               <ul className="max-h-64 overflow-y-auto border-y border-neutral-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {options.map((ev) => (
+                {options.map((ev) => {
+                  const why = blocked.get(ev.id)
+                  const off = why !== undefined || entered.has(ev.id)
+                  return (
                   <li key={ev.id} className="border-b border-neutral-100 last:border-b-0">
-                    <label className="flex cursor-pointer items-center gap-3 px-1 py-2 text-small text-neutral-900">
+                    <label className={cn('flex items-center gap-3 px-1 py-2 text-small text-neutral-900', off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
                       <input
                         type="checkbox"
                         checked={chosen.includes(ev.id)}
-                        disabled={entered.has(ev.id)}
+                        disabled={off}
                         onChange={() => toggle(ev.id)}
                         className="size-5 accent-neutral-900"
                       />
@@ -97,10 +105,12 @@ function RegistrationForm({ competitor, onDone }: { competitor: CompetitorRow; o
                           {eventDances(ev)}
                           {ev.kind && ev.kind !== 'standard' ? ` · ${kindLabel(ev.kind)}` : ''}
                         </span>
+                        {why && <span className="text-neutral-600">{why}</span>}
                       </span>
                     </label>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             </fieldset>
           ))}

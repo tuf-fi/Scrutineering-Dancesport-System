@@ -750,6 +750,50 @@ export interface AthleteRecord {
 
 export type AthleteRecordInput = Omit<AthleteRecord, 'id' | 'membershipId'>
 
+// What a member's ID card carries. Like a WDSF card it identifies the person; the QR code's check page says whether the
+// membership is active. No address, phone or email is printed.
+export interface MemberCard {
+  kind: 'athlete' | 'coach'
+  // The athlete account, athlete record or coach record
+  id: Id
+  // A-00001 or C-00001
+  membershipId: string
+  name: string
+  photo: string | null
+  // YYYY-MM-DD for an athlete; empty for a coach or when not known
+  birthDate: string
+  teamName: string
+  province: string
+  // An athlete's coach; empty for a coach
+  coachName: string
+  memberYear: number | null
+  // A coach's latest Coaches Summit, YYYY-MM-DD
+  lastSummit: string | null
+  // Printed into the QR code: shows the check page the card is real, so it may show the photo
+  checkCode: string
+}
+
+// The signed-in athlete's or coach's own card; null until a membership ID is given (and, for a coach, the account is linked)
+export interface MyMemberCard {
+  card: MemberCard | null
+  year: number
+}
+
+// What the public check page shows for a membership ID, as WDSF's athlete list does: who it is and whether it is active
+export interface MemberCheck {
+  kind: 'athlete' | 'coach'
+  membershipId: string
+  name: string
+  teamName: string
+  memberYear: number | null
+  // The current year, to tell active from expired
+  year: number
+  // Only when the code from the card's QR matches, so a face can be compared with the card in hand
+  photo: string | null
+  // Signed-in staff get the record's id, to open it
+  recordId?: Id
+}
+
 export type AthleteInput = Pick<AthleteProfile, 'name' | 'birthDate' | 'phone' | 'address' | 'province' | 'teamId' | 'coachId'>
 
 export interface AthletePage {
@@ -1076,7 +1120,7 @@ export interface Announcement {
   // Semi-final and final only: who the numbers are, for the wall to name them; empty in earlier rounds
   entries: Array<{ backNumber: number; names: string[]; teamName: string }>
   // result: one competitor and their place
-  result: { place: number; backNumber: number | null; names: string[]; teamName: string } | null
+  result: { place: number; backNumber: number | null; names: string[]; teamName: string; teamLogo?: string | null } | null
 }
 
 export interface PaymentMethod {

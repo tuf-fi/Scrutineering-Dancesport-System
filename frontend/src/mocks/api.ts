@@ -61,6 +61,9 @@ import {
   type EntryRequest,
   type EntryRequestInput,
   type MemberAccount,
+  type MemberCard,
+  type MemberCheck,
+  type MyMemberCard,
   type MemberRosterRow,
   listedInBicolAthletes,
   type BarkerBoard,
@@ -2940,4 +2943,45 @@ export const requestRemovalUndo = (actorId: string, id: string, note: string) =>
     incident.status = 'undo_pending'
     incident.history.push(incidentStep('undo_requested', note.trim()))
     record(actorId, 'Requested removal undo', incident.names.join(' & '))
+  })
+
+// ---- ID cards ----
+
+const sampleCheckCode = (membershipId: string) => `sample${membershipId.replace(/\D/g, '').padStart(10, '0')}`
+
+function sampleAthleteCards(): MemberCard[] {
+  const teamName = (id: string | null) => teams.find((c) => c.id === id)?.name ?? ''
+  const coachName = (id: string | null) => coaches.find((c) => c.id === id)?.name ?? ''
+  return [...sampleAthletes, ...athleteRecords.map((r) => ({ ...r, photo: null }))]
+    .filter((a) => a.membershipId)
+    .map((a) => ({ kind: 'athlete', id: a.id, membershipId: a.membershipId!, name: a.name, photo: a.photo, birthDate: a.birthDate, teamName: teamName(a.teamId), province: a.province, coachName: coachName(a.coachId), memberYear: a.memberYear, lastSummit: null, checkCode: sampleCheckCode(a.membershipId!) }))
+}
+
+function sampleCoachCards(): MemberCard[] {
+  return coaches
+    .filter((c) => c.membershipId)
+    .map((c) => {
+      const account = sampleMembers.find((m) => m.role === 'coach' && m.linkedId === c.id)
+      return { kind: 'coach', id: c.id, membershipId: c.membershipId!, name: c.name, photo: account?.photo ?? null, birthDate: '', teamName: '', province: account?.province ?? '', coachName: '', memberYear: c.memberYear, lastSummit: [...(c.summits ?? [])].sort().at(-1) ?? null, checkCode: sampleCheckCode(c.membershipId!) }
+    })
+}
+
+export const getMyMemberCard = (memberId: string) =>
+  settle<MyMemberCard>(() => {
+    const member = sampleMembers.find((m) => m.id === memberId)
+    const card = member ? (member.role === 'coach' && member.linkedId ? sampleCoachCards().find((c) => c.id === member.linkedId) : undefined) : sampleAthleteCards().find((c) => c.id === memberId)
+    return { card: card ?? null, year: membershipYear() }
+  })
+
+export const getMemberCards = (kind: 'athlete' | 'coach', ids?: string[]) =>
+  settle<MemberCard[]>(() =>
+    (kind === 'athlete' ? sampleAthleteCards() : sampleCoachCards()).filter((c) => !ids || ids.length === 0 || ids.includes(c.id)).sort((a, b) => a.name.localeCompare(b.name)),
+  )
+
+export const getMemberCheck = (membershipId: string, code?: string) =>
+  settle<MemberCheck>(() => {
+    const id = membershipId.trim().toUpperCase()
+    const card = [...sampleAthleteCards(), ...sampleCoachCards()].find((c) => c.membershipId === id)
+    if (!card) throw new ApiError(404, 'No member has this ID.')
+    return { kind: card.kind, membershipId: card.membershipId, name: card.name, teamName: card.teamName, memberYear: card.memberYear, year: membershipYear(), photo: code === card.checkCode ? card.photo : null }
   })

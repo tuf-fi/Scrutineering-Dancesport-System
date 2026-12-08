@@ -1,11 +1,9 @@
 import {
   DISCIPLINE_DANCES,
-  ageGroupFits,
-  birthYearsFit,
+  entryBlock,
   kindOf,
   PaymentStatus,
   parseCompetitorCsv,
-  sameProvince,
   type CompetitorCsvRow,
   type CompetitorDetails,
   type CompetitorRow,
@@ -117,18 +115,9 @@ export function checkEligible(ctx: Ctx, competitorId: string, event: { competiti
   if (ctx.db.select().from(t.teams).where(eq(t.teams.id, competitor.teamId)).get()?.retiredAt) {
     return fail(`${competitor.names.join(' & ')} has no current team. Move them to a team first.`, 409)
   }
-  if ((competitor.names.length === 1) !== event.isSolo) return fail(event.isSolo ? 'This is a solo event.' : 'This is a couple event.')
-  const couple = competitor.names.length > 1
-  const catalog = catalogOf(ctx)
-  // The age that counts is the older partner's birth year
-  const birthYears = (competitor.details?.dancers ?? []).map((d) => Number(d.birthDate?.slice(0, 4))).filter((y) => y > 0)
-  const age = birthYears.length === competitor.names.length ? birthYearsFit(event.ageGroup, birthYears, couple, catalog.ageGroups) : null
-  if (age && !age.fits) return fail(`E${event.number}: ${age.message}`, 409)
-  // Without usable birth dates, the age group kept on the competitor is all there is to go by
-  if (!age && competitor.ageGroup && !ageGroupFits(event.ageGroup, competitor.ageGroup, couple, catalog.ageGroups)) return fail('This competitor is in a different age group.')
-  if (kindOf(catalog.kinds, event.kind)?.closedToProvince && !sameProvince(competitor.details?.province, event.province)) {
-    return fail(`E${event.number} is closed to ${event.province}. This entry is from ${competitor.details?.province?.trim() || 'no province'}.`, 409)
-  }
+  const block = entryBlock(competitor, event, catalogOf(ctx))
+  // Solo or couple and the kept age group are plain refusals; a birth year or a closed province is a conflict
+  if (block) return fail(block, /^This (is a|competitor)/.test(block) ? undefined : 409)
 }
 
 // Once an event's first round has started, who is entered is decided on the floor, not here

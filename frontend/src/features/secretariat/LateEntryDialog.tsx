@@ -1,4 +1,4 @@
-import { PaymentStatus, type LateEntryRow } from '@bis/shared'
+import { PaymentStatus, entryBlock, type LateEntryRow } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, SearchField, Select, toast } from '../../components/ui/index.ts'
 import { useCompetitorRows, useCreateLateEntry, useEvents, useUpdateLateEntry, useCatalog } from '../../hooks/index.ts'
@@ -17,7 +17,7 @@ function LateEntryForm({
   entry: LateEntryRow | null
   onDone: () => void
 }) {
-  const { eventGrade } = useCatalog()
+  const { eventGrade, catalog } = useCatalog()
   const events = useEvents(competitionId)
   const competitors = useCompetitorRows(competitionId)
   const create = useCreateLateEntry()
@@ -61,7 +61,7 @@ function LateEntryForm({
 
   return (
     <>
-      <form id={FORM_ID} onSubmit={submit} noValidate className="grid gap-4">
+      <form id={FORM_ID} onSubmit={submit} noValidate className="grid grid-cols-1 gap-4">
         <Select
           label="Event" required
           value={eventId}
@@ -88,26 +88,34 @@ function LateEntryForm({
           </div>
         ) : (
         <div className="flex flex-col gap-2">
-          <SearchField label="Competitor" value={query} onChange={(v) => { setQuery(v); setCompetitorId('') }} />
+          <SearchField label="Competitor" required value={query} onChange={(v) => { setQuery(v); setCompetitorId('') }} />
           {matches.length > 0 && (
             <ul aria-label="Matching competitors" className="overflow-hidden rounded-md border border-neutral-200">
-              {matches.map((c) => (
+              {matches.map((c) => {
+                // One who cannot enter the chosen event is greyed out with why
+                const why = event ? entryBlock(c, event, catalog) : null
+                return (
                 <li key={c.id} className="border-b border-neutral-100 last:border-b-0">
                   <button
                     type="button"
                     aria-pressed={c.id === competitorId}
+                    disabled={why !== null}
                     onClick={() => setCompetitorId(c.id)}
                     className={cn(
                       'flex w-full items-center gap-3 px-3.5 py-2 text-left text-small transition-colors',
-                      c.id === competitorId ? 'bg-neutral-100' : 'hover:bg-neutral-50',
+                      why ? 'cursor-not-allowed opacity-50' : c.id === competitorId ? 'bg-neutral-100' : 'hover:bg-neutral-50',
                     )}
                   >
-                    <span className="w-10 font-mono tabular-nums text-neutral-500">{c.backNumber ?? '–'}</span>
-                    <span className="flex-1 truncate font-medium text-neutral-900">{competitorName(c.names)}</span>
-                    <span className="hidden truncate text-neutral-500 sm:block">{c.teamName}</span>
+                    <span className="w-10 shrink-0 font-mono tabular-nums text-neutral-500">{c.backNumber ?? '–'}</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-medium text-neutral-900">{competitorName(c.names)}</span>
+                      {why && <span className="text-neutral-600">{why}</span>}
+                    </span>
+                    <span className="hidden max-w-[9rem] truncate text-neutral-500 sm:block">{c.teamName}</span>
                   </button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
           {errors.competitor && (

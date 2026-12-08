@@ -456,6 +456,13 @@ export function teamNamesIn(ctx: Ctx, competitionId: string): (competitor: { id:
   return (c) => registered.get(c.id)?.teamName ?? teams.get(c.teamId) ?? ''
 }
 
+// A team's logo is the picture on its team account
+export function teamLogosIn(ctx: Ctx, competitionId: string): (competitor: { id: string; teamId: string }) => string | null {
+  const registered = registrationsOf(ctx, competitionId)
+  const logos = new Map(ctx.db.select().from(t.memberAccounts).where(eq(t.memberAccounts.role, 'team')).all().flatMap((a) => (a.linkedId && a.photo ? [[a.linkedId, a.photo] as const] : [])))
+  return (c) => logos.get(registered.get(c.id)?.teamId ?? c.teamId) ?? null
+}
+
 const MAX_HEAT = 12
 
 // Splits a field into the fewest even heats of at most 12, lowest back numbers first

@@ -45,6 +45,7 @@ import {
   roundIdentities,
   competitionIdOf,
   registrationsOf,
+  teamLogosIn,
   teamNamesIn,
   removedByEvent,
   removedFrom,
@@ -610,6 +611,7 @@ function announcements(ctx: Ctx): Announcement[] {
     result: null,
   })
   const teamOf = teamNamesIn(ctx, competition.id)
+  const logoOf = teamLogosIn(ctx, competition.id)
   const numberOf = registrationsOf(ctx, competition.id)
   const entriesOf = (type: RoundType, ids: string[]): Announcement['entries'] => {
     if (type !== RoundType.SemiFinal && type !== RoundType.Final) return []
@@ -691,7 +693,7 @@ function announcements(ctx: Ctx): Announcement[] {
           id: `result:${r.id}`,
           kind: 'result',
           // Read out from last place up, one at a time
-          result: { place: r.place, backNumber: numberOf.get(r.competitorId)?.backNumber ?? null, names: dancer?.names ?? [], teamName: dancer ? teamOf(dancer) : '' },
+          result: { place: r.place, backNumber: numberOf.get(r.competitorId)?.backNumber ?? null, names: dancer?.names ?? [], teamName: dancer ? teamOf(dancer) : '', ...(r.place <= 3 ? { teamLogo: dancer ? logoOf(dancer) : null } : {}) },
         }
       }),
     ]
