@@ -69,6 +69,7 @@ const toRow = (ctx: Ctx, r: typeof t.entryRequests.$inferSelect, withReceipt: bo
     decidedAt: r.decidedAt,
     requesterRole: r.requesterRole,
     requesterName: r.requesterName,
+    ...(r.receipt ? { receiptUrl: `/api/entry-request-receipt/${r.id}` } : {}),
     ...(withReceipt ? { receipt: r.receipt } : {}),
   }
 }
@@ -97,14 +98,16 @@ export const entryRequests = {
     // Back numbers are those of the competition happening now
     const current = currentCompetition(ctx)
     const registered = current ? registrationsOf(ctx, current.id) : null
-    const counts = new Map<string, number>()
-    for (const e of ctx.db.select().from(t.entries).where(eq(t.entries.scratched, false)).all()) counts.set(e.competitorId, (counts.get(e.competitorId) ?? 0) + 1)
+    const entered = new Map<string, string[]>()
+    for (const e of ctx.db.select().from(t.entries).where(eq(t.entries.scratched, false)).all()) entered.set(e.competitorId, [...(entered.get(e.competitorId) ?? []), e.eventId])
+    const waiting = new Map<string, string[]>()
+    for (const r of ctx.db.select().from(t.entryRequests).where(eq(t.entryRequests.status, 'waiting')).all()) waiting.set(r.competitorId, [...(waiting.get(r.competitorId) ?? []), ...r.eventIds])
     return ctx.db
       .select()
       .from(t.competitors)
       .all()
       .filter((c) => mayEnter(ctx, who, c))
-      .map((c) => ({ competitorId: c.id, names: c.names, ageGroup: c.ageGroup, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: counts.get(c.id) ?? 0 }))
+      .map((c) => ({ competitorId: c.id, names: c.names, ageGroup: c.ageGroup, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: entered.get(c.id)?.length ?? 0, enteredEventIds: entered.get(c.id) ?? [], waitingEventIds: waiting.get(c.id) ?? [], birthDates: c.details?.dancers.map((d) => d.birthDate ?? '') ?? [], province: c.details?.province ?? '' }))
       .sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? ''))
   },
 
@@ -133,7 +136,7 @@ export const entryRequests = {
       },
     })
     const team = ctx.db.select({ name: t.teams.name }).from(t.teams).where(eq(t.teams.id, teamId)).get()
-    return { competitorId: row.id, names: row.names, ageGroup: null, backNumber: null, teamName: team?.name ?? '', entries: 0 }
+    return { competitorId: row.id, names: row.names, ageGroup: null, backNumber: null, teamName: team?.name ?? '', entries: 0, enteredEventIds: [], waitingEventIds: [], birthDates: row.details?.dancers.map((d) => d.birthDate ?? '') ?? [], province: row.details?.province ?? '' }
   },
 
   // Where to send the money, as the organizer set it

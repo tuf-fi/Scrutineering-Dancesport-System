@@ -8,7 +8,7 @@ import { approveAthleteClaim, athleteClaims, isAthleteAccount, rejectAthleteClai
 import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
 import { bumpSessionVersion } from '../auth/signin.ts'
-import { MIN_PASSWORD, checkPhoto, clean } from './shared.ts'
+import { MIN_PASSWORD, checkPhoto, clean, historyOf } from './shared.ts'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -88,7 +88,7 @@ export function cancelClaim(ctx: Ctx): MemberAccount {
 // membership years. Nothing until the account is linked.
 export function getMyRoster(ctx: Ctx): MemberRoster {
   const row = mine(ctx)
-  if (!row.linkedId) return { dancers: [], competitions: [], events: [], payments: [], membership: null }
+  if (!row.linkedId) return { dancers: [], competitions: [], events: [], payments: [], membershipPayments: [], membership: null }
   const linkedId = row.linkedId
 
   const competitors = memberCompetitors(ctx)
@@ -149,18 +149,41 @@ export function getMyRoster(ctx: Ctx): MemberRoster {
 
   if (row.role === 'coach') {
     const coach = ctx.db.select().from(t.coaches).where(eq(t.coaches.id, linkedId)).get()
-    return { ...roster, payments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
+    return { ...roster, payments: [], membershipPayments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
   }
   const all = new Map(ctx.db.select({ id: t.competitions.id, name: t.competitions.name, date: t.competitions.date }).from(t.competitions).all().map((c) => [c.id, c]))
-  const payments = ctx.db
+  const paid = ctx.db
     .select()
     .from(t.payments)
     .where(and(eq(t.payments.teamId, linkedId), isNotNull(t.payments.competitionId)))
     .all()
-    .map((p) => ({ id: p.id, competitionName: all.get(p.competitionId ?? '')?.name ?? '', date: all.get(p.competitionId ?? '')?.date ?? '', amountDue: p.amountDue, amountPaid: p.amountPaid, status: p.status }))
-    // Newest competition first
-    .sort((a, b) => b.date.localeCompare(a.date))
-  return { ...roster, payments, membership: null }
+  // What each payment is for: the dancers and the events on it
+  const lines = paid.length === 0
+    ? []
+    : ctx.db
+        .select({ paymentId: t.entries.paymentId, eventId: t.events.id, number: t.events.number, names: t.competitors.names })
+        .from(t.entries)
+        .innerJoin(t.events, eq(t.events.id, t.entries.eventId))
+        .innerJoin(t.competitors, eq(t.competitors.id, t.entries.competitorId))
+        .where(inArray(t.entries.paymentId, paid.map((p) => p.id)))
+        .all()
+  const payments = paid
+    .map((p) => ({ id: p.id, competitionName: all.get(p.competitionId ?? '')?.name ?? '', date: all.get(p.competitionId ?? '')?.date ?? '', amountDue: p.amountDue, amountPaid: p.amountPaid, status: p.status, receiptUrl: p.receipt ? `/api/payment-receipt/${p.id}` : null,
+      names: [...new Set(lines.filter((l) => l.paymentId === p.id).flatMap((l) => l.names))],
+      eventNumbers: lines.filter((l) => l.paymentId === p.id).map((l) => l.number).sort((a, b) => a - b),
+      eventIds: [...new Set(lines.filter((l) => l.paymentId === p.id).map((l) => l.eventId))],
+      paidAt: p.checkedAt }))
+    // Newest competition first, and within it the latest payment first
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.paidAt ?? '').localeCompare(a.paidAt ?? ''))
+  // The membership payments of the athletes on the team now
+  const membershipPayments = ctx.db
+    .select()
+    .from(t.athletes)
+    .where(and(eq(t.athletes.teamId, linkedId), isNull(t.athletes.retiredAt)))
+    .all()
+    .flatMap((a) => historyOf(a).map((e) => ({ ...e, athleteId: a.id, athleteName: a.name })))
+    .sort((a, b) => b.at.localeCompare(a.at) || a.athleteName.localeCompare(b.athleteName))
+  return { ...roster, payments, membershipPayments, membership: null }
 }
 
 // ---- What the system tells them ----

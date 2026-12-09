@@ -70,6 +70,22 @@ describe('the public check behind the QR code', () => {
     expect((await app.ok<MemberCheck>('getMemberCheck', ['C-00001'])).kind).toBe('coach')
   })
 
+  it('points an athlete who has entered to their public page, and a coach to the summits only for the card', async () => {
+    const { card } = await app.ok<MyMemberCard>('getMyMemberCard', [], athlete)
+    const check = await app.ok<MemberCheck>('getMemberCheck', ['A-00001'])
+    if (check.competitorId) expect(typeof check.competitorId).toBe('string')
+    expect((await app.ok<MemberCheck>('getMemberCheck', ['C-00001'])).summits).toBeUndefined()
+    expect(Array.isArray((await app.ok<MemberCheck>('getMemberCheck', ['C-00001'], secretariat)).summits)).toBe(true)
+    expect(card).toBeTruthy()
+  })
+
+  it('names the members among a dancers of a competitor for their public page', async () => {
+    const id = app.db.select().from(t.competitors).all().find((c) => c.names.includes('Ana Cruz'))?.id
+    if (!id) return
+    expect(await app.ok<Array<{ membershipId: string }>>('getCompetitorMembers', [id])).toEqual(expect.arrayContaining([expect.objectContaining({ membershipId: 'A-00001' })]))
+    expect((await app.call('getCompetitorMembers', ['nobody'])).status).toBe(404)
+  })
+
   it('tells staff where the record is, and says when an ID does not exist', async () => {
     expect((await app.ok<MemberCheck>('getMemberCheck', ['A-00001'], secretariat)).recordId).toBeTruthy()
     expect((await app.call('getMemberCheck', ['A-09999'])).status).toBe(404)

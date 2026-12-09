@@ -23,6 +23,7 @@ import {
   type Event,
   type Heat,
   type Mark,
+  type MembershipEvent,
   type Panel,
   type Payment,
   type PaymentDetail,
@@ -549,6 +550,16 @@ function pricedLines<L extends { eventId: string; eventNumber: number; names: st
   return lines.map((l) => ({ ...l, fee: l.charged ?? priced.get(l)! }))
 }
 
+// An athlete's membership payments; the screenshot stays on the server and a list carries only the address it is shown from
+// A decision shows the screenshot sent with the payment it settles, so it is kept once
+export const historyOf = (r: typeof t.athletes.$inferSelect): MembershipEvent[] => {
+  const all = r.membershipHistory ?? []
+  return all.map(({ receipt, ...e }, i) => {
+    const source = receipt ? i : e.kind === 'sent' ? -1 : all.findLastIndex((x, j) => j < i && x.kind === 'sent' && x.year === e.year && Boolean(x.receipt))
+    return source >= 0 ? { ...e, receiptUrl: `/api/membership-receipt/${r.id}/${source}` } : e
+  })
+}
+
 export function paymentDetail(ctx: Ctx, row: typeof t.payments.$inferSelect): PaymentDetail {
   const lines = ctx.db
     .select({
@@ -573,7 +584,7 @@ export function paymentDetail(ctx: Ctx, row: typeof t.payments.$inferSelect): Pa
     amountDue: row.amountDue,
     amountPaid: row.amountPaid,
     referenceNumber: row.referenceNumber,
-    receiptUrl: null,
+    receiptUrl: row.receipt ? `/api/payment-receipt/${row.id}` : null,
     status: row.status,
     rejectionReason: row.rejectionReason,
     checkedBy: row.checkedBy,

@@ -125,6 +125,15 @@ describe('athlete accounts', () => {
     await app.ok('confirmMembership', [row!.id], secretariat)
     const page = await app.ok<AthletePage>('getMyAthlete', [], athlete)
     expect(page.profile).toMatchObject({ memberYear: 2026, request: null })
+    // The screenshot is kept in the history, shown from its own address rather than inside the list
+    const [after] = await app.ok<AthleteRow[]>('getAthletes', [], secretariat)
+    const confirmed = after!.history.at(-1)!
+    expect(confirmed).toMatchObject({ kind: 'confirmed', receiptUrl: `/api/membership-receipt/${row!.id}/${after!.history.length - 1}` })
+    expect(JSON.stringify(after!.history)).not.toContain(SHOT)
+    expect(page.profile.history.at(-1)?.receiptUrl).toBe(confirmed.receiptUrl)
+    const shown = (cookie?: string) => app.app.inject({ method: 'GET', url: confirmed.receiptUrl!, headers: cookie ? { cookie } : {} })
+    for (const who of [secretariat, athlete]) expect((await shown(who)).statusCode).toBe(200)
+    expect((await shown()).statusCode).toBe(403)
   })
 
   it('keeps athletes from paying a membership themselves', async () => {

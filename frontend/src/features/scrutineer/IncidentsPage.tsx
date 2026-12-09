@@ -201,7 +201,7 @@ export function IncidentsPage() {
               )}
               columns={[
                 { key: 'back', header: 'Back no.', cell: (i) => i.backNumber ?? '–', mono: true },
-                { key: 'who', header: 'Competitor', cell: (i) => <span className="font-medium">{competitorName(i.names)}</span>, hideBelow: 'md' },
+                { key: 'who', header: 'Competitor', truncate: true, cell: (i) => <span className="font-medium">{competitorName(i.names)}</span>, hideBelow: 'md' },
                 { key: 'event', header: 'Event', cell: where, hideBelow: 'lg' },
                 { key: 'competition', header: 'Competition', cell: (i) => i.competitionName, detailOnly: true },
                 { key: 'reason', header: 'Reason', cell: (i) => REASON_LABEL[i.reason], hideBelow: 'sm' },

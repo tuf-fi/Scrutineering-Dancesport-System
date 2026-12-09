@@ -10,6 +10,9 @@ import { MAX_RECEIPT, PHOTO, clean } from './shared.ts'
 
 const year = () => new Date().getFullYear()
 
+// Who a payment is for, in a notification: up to three names, then a count
+const paidFor = (names: string[]) => (names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`)
+
 // The team this account is linked to; a team that is not linked has no athletes to pay for
 function linkedTeam(ctx: Ctx) {
   const account = found(ctx.db.select().from(t.memberAccounts).where(eq(t.memberAccounts.id, actor(ctx).id)).get(), 'Account')
@@ -59,11 +62,11 @@ export function requestTeamMembership(ctx: Ctx, input: TeamMembershipInput): voi
   const at = now()
   for (const a of rows) {
     const request = { year: current, method, receipt, requestedAt: at, paidBy: team.name }
-    const membershipHistory = [...(a.membershipHistory ?? []), { at, kind: 'sent' as const, year: current, method }]
+    const membershipHistory = [...(a.membershipHistory ?? []), { at, kind: 'sent' as const, year: current, method, receipt }]
     ctx.db.update(t.athletes).set({ request, membershipHistory }).where(eq(t.athletes.id, a.id)).run()
   }
   record(ctx.db, actor(ctx).id, 'Sent a membership payment for athletes', team.name, { after: { year: current, method, athletes: rows.map((a) => a.name) } })
   ctx.defer(() =>
-    ctx.hub.alert([Role.Secretariat, Role.Admin], { title: 'Membership payment sent', detail: `${team.name} · ${rows.length} athlete${rows.length === 1 ? '' : 's'} by ${method}`, link: '/secretariat/athletes' }),
+    ctx.hub.alert([Role.Secretariat, Role.Admin], { title: 'Membership payment sent', detail: `${team.name} · ${paidFor(rows.map((a) => a.name))} by ${method}`, link: `/secretariat/athletes?filter=waiting${rows.length === 1 ? `&payment=${rows[0]!.id}` : ''}` }),
   )
 }

@@ -1,6 +1,7 @@
 import { ageGroupForBirthYear, memberCheckPath, type MemberCard } from '@bis/shared'
 import { forwardRef, type ReactNode } from 'react'
-import logo from '../../assets/logo.png'
+import bgdtLogo from '../../assets/bgdt-logo.png'
+import bossLogo from '../../assets/boss-logo.png'
 import { QrCode } from '../../components/QrCode.tsx'
 import { useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
@@ -61,7 +62,7 @@ export function CardFront({ card, cut }: { card: MemberCard; cut?: boolean }) {
   return (
     <Face label={`ID card front, ${card.name}`} cut={cut}>
       <header className="flex h-[11mm] shrink-0 items-center justify-between bg-black px-[4mm]">
-        <img src={logo} alt="Bicol Oragon Scrutineering System" className="h-[8.5mm] w-auto select-none" />
+        <img src={bossLogo} alt="BOSS" className="h-[7.5mm] w-auto select-none" />
         <span className="text-[7pt] font-bold uppercase tracking-[0.2em] text-white">{KIND[card.kind]}</span>
       </header>
 
@@ -101,10 +102,10 @@ export function CardBack({ card, cut }: { card: MemberCard; cut?: boolean }) {
     <Face label={`ID card back, ${card.name}`} cut={cut}>
       <div className="h-[3mm] shrink-0 bg-black" />
       <div className="flex min-h-0 flex-1 gap-[4mm] px-[4mm] pt-[3.5mm]">
-        <QrCode value={address} label={`Check code for ${card.membershipId}`} size={Math.round(25 * MM_PX)} />
+        <QrCode value={address} label={`Check code for ${card.membershipId}`} size={Math.round(25 * MM_PX)} logo={bgdtLogo} />
         <div className="flex min-w-0 flex-1 flex-col gap-[1.4mm]">
           <h3 className="text-[8pt] font-bold leading-tight">Check this card</h3>
-          <p className="text-[5.6pt] leading-snug text-neutral-600">Scan the code to see if this membership is active today.</p>
+          <p className="text-[5.6pt] leading-snug text-neutral-600">Scan the code to see if this membership is active today and the competitions entered.</p>
           <p className="break-all font-mono text-[5pt] leading-snug text-neutral-700">
             {window.location.host}
             {memberCheckPath(card.membershipId)}

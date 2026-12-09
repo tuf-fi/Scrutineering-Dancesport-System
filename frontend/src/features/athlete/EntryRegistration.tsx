@@ -1,7 +1,8 @@
-import { PayMethod, type Event } from '@bis/shared'
+import { PayMethod, entryBlock, type CompetitorDetails, type Event } from '@bis/shared'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
-import { Badge, Button, EmptyState, ErrorState, Pagination, Select, Skeleton, SkeletonList, Table, toast } from '../../components/ui/index.ts'
+import { Badge, Button, Dialog, EmptyState, IconButton, ErrorState, Pagination, Select, Skeleton, SkeletonList, Table, toast } from '../../components/ui/index.ts'
 import {
   useCancelEntryRequest,
   useCompetitions,
@@ -19,6 +20,8 @@ import { competitorName, eventCode, eventDances, formatDate, formatDateTime, for
 import { screenshotImage } from '../../lib/image.ts'
 import { AccountSection } from './AccountSection.tsx'
 import { NewEntrant } from './NewEntrant.tsx'
+import { NameList, NameStack, namesTitle } from '../../components/NameStack.tsx'
+import { ScreenshotPanel } from '../../components/ScreenshotPanel.tsx'
 import { WarningList } from '../../components/WarningList.tsx'
 
 // The events a dancer or couple can enter: solo events for one name, couple events for two, in their own age group
@@ -30,7 +33,7 @@ const payMethodOf = (name: string): PayMethod => (/gcash/i.test(name) ? PayMetho
 
 // Choose a competition, a dancer or couple and the events, see the fee, pay, and send it for the secretariat to approve
 export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
-  const { eventGrade } = useCatalog()
+  const { eventGrade, catalog } = useCatalog()
   const [params] = useSearchParams()
   const entrants = useMyEntrants()
   const competitions = useCompetitions()
@@ -42,6 +45,7 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
   const [method, setMethod] = useState('')
   const [receipt, setReceipt] = useState<string | null>(null)
   const [error, setError] = useState<string | undefined>()
+  const [confirming, setConfirming] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
 
   const open = useMemo(() => (competitions.data ?? []).filter((c) => c.date >= todayIso()).sort((a, b) => a.date.localeCompare(b.date)), [competitions.data])
@@ -52,7 +56,20 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
   const dancer = list.find((r) => r.competitorId === competitorId) ?? list[0]
   const events = useEvents(activeCompetition || undefined)
   const eligible = useMemo(() => (dancer ? (events.data ?? []).filter((e) => fits(e, dancer.names, dancer.ageGroup)) : []), [events.data, dancer])
-  const ids = chosen.filter((id) => eligible.some((e) => e.id === id))
+  // Why an event does not apply to them: already entered, a request waiting, or the age, province and other rules
+  const blocked = useMemo(() => {
+    const reasons = new Map<string, string>()
+    if (!dancer) return reasons
+    const details = { province: dancer.province, dancers: dancer.birthDates.map((birthDate) => ({ birthDate })) } as CompetitorDetails
+    for (const e of eligible) {
+      const rule = entryBlock({ names: dancer.names, ageGroup: dancer.ageGroup, details }, e, catalog)
+      if (rule) reasons.set(e.id, rule.replace(/^E\d+: /, ''))
+    }
+    for (const id of dancer.waitingEventIds) reasons.set(id, 'A request for it is waiting for the secretariat.')
+    for (const id of dancer.enteredEventIds) reasons.set(id, 'Already entered.')
+    return reasons
+  }, [dancer, eligible, catalog])
+  const ids = chosen.filter((id) => !blocked.has(id) && eligible.some((e) => e.id === id))
   const quote = useQuoteMyEntries(dancer?.competitorId ?? '', ids)
   const { page, setPage, pageSize, total, pageItems } = usePagination(eligible, `${activeCompetition}|${dancer?.competitorId}`)
   // A free competition asks for no fee, payment method or screenshot
@@ -110,21 +127,31 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
     }
   }
 
+  // Checks the form, then asks the sender to look it over before it goes to the secretariat
   function send(event: FormEvent) {
     event.preventDefault()
     if (!dancer) return
     if (ids.length === 0) return setError('Choose at least one event.')
     if (pays && !receipt) return setError('Send a screenshot of your payment.')
     setError(undefined)
+    setConfirming(true)
+  }
+
+  function confirmSend() {
+    if (!dancer) return
     submit.mutate(
       { competitorId: dancer.competitorId, eventIds: ids, method: pays ? payMethodOf(payWith) : PayMethod.Unpaid, reference: '', receipt: pays ? (receipt ?? '') : '' },
       {
         onSuccess: () => {
           toast.success('Sent to the secretariat')
+          setConfirming(false)
           setChosen([])
           setReceipt(null)
         },
-        onError: (e) => setError(e.message),
+        onError: (e) => {
+          setConfirming(false)
+          setError(e.message)
+        },
       },
     )
   }
@@ -179,14 +206,16 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
               <ul aria-label="Events" className="border-y border-neutral-200">
                 {pageItems.map((e) => {
                   const on = ids.includes(e.id)
+                  const note = blocked.get(e.id)
                   return (
                     <li key={e.id} className="border-t border-neutral-200 first:border-t-0">
-                      <label className={cn('flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-gold-50', on && 'bg-gold-50')}>
-                        <input type="checkbox" checked={on} onChange={() => toggle(e.id)} className="size-4 accent-neutral-900" aria-label={`Enter ${eventCode(e)}`} />
-                        <span className="w-9 font-mono text-xs font-medium tabular-nums text-gold-700">{eventCode(e)}</span>
-                        <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-small font-semibold text-neutral-900">{eventGrade(e)}</span>
-                          <span className="text-xs text-neutral-600">{eventDances(e)}</span>
+                      <label className={cn('flex items-center gap-3 px-3 py-2.5 transition-colors', note ? 'cursor-not-allowed bg-neutral-50' : 'cursor-pointer hover:bg-gold-50', on && 'bg-gold-50')}>
+                        <input type="checkbox" checked={on} disabled={Boolean(note)} onChange={() => toggle(e.id)} className="size-4 accent-neutral-900 disabled:cursor-not-allowed" aria-label={`Enter ${eventCode(e)}`} />
+                        <span className={cn('w-9 font-mono text-xs font-medium tabular-nums', note ? 'text-neutral-400' : 'text-gold-700')}>{eventCode(e)}</span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className={cn('text-small font-semibold text-neutral-900', note && 'opacity-50')}>{eventGrade(e)}</span>
+                          <span className={cn('text-xs text-neutral-600', note && 'opacity-50')}>{eventDances(e)}</span>
+                          {note && <span className="text-xs font-medium text-neutral-700">{note}</span>}
                         </span>
                       </label>
                     </li>
@@ -284,6 +313,41 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
           </div>
         </form>
       </div>
+
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title="Send this entry?"
+        description="Check the details. The secretariat will check your payment, then enter you."
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button disabled={submit.isPending} onClick={confirmSend}>
+              {submit.isPending ? 'Sending…' : 'Confirm and send'}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <dl className="divide-y divide-neutral-100 border-y border-neutral-200 text-small">
+            {[
+              ['Dancers', dancer ? competitorName(dancer.names) : ''],
+              ['Competition', open.find((c) => c.id === activeCompetition)?.name ?? ''],
+              ['Events', eligible.filter((e) => ids.includes(e.id)).map((e) => eventCode(e)).join(', ')],
+              ...(pays ? [['Total', quote.data ? formatPeso(quote.data.total) : '–'], ['Paid with', payWith]] : [['Total', 'No payment needed']]),
+            ].map(([label, value]) => (
+              <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 py-2.5">
+                <dt className="text-neutral-500">{label}</dt>
+                <dd className="font-medium text-neutral-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {pays && receipt && <img src={receipt} alt="Your payment screenshot" className="h-28 w-auto max-w-full self-start border border-neutral-200 object-contain" />}
+          {pays && quote.data && <WarningList warnings={quote.data.warnings} />}
+        </div>
+      </Dialog>
     </AccountSection>
   )
 }
@@ -306,23 +370,31 @@ export function EntryRequestsList() {
         rowKey={(r) => r.id}
         openKey={params.get('request')}
         minWidthClass="min-w-0"
+        alignTop
         paginationLabel="Requests pagination"
-        detailTitle={(r) => competitorName(r.names)}
+        detailTitle={(r) => namesTitle(r.names)}
+        detailExtra={(r) => (
+          <div className="flex flex-col gap-5">
+            <NameList names={r.names} />
+            {r.rejectedReason && <p className="text-small text-danger">Not approved: {r.rejectedReason}</p>}
+            <ScreenshotPanel url={r.receiptUrl} alt={`Payment screenshot for ${competitorName(r.names)}`} />
+          </div>
+        )}
         empty={{ title: 'No requests yet', description: 'Entries you send appear here.' }}
         columns={[
-          { key: 'who', header: 'Dancers', bold: true, cell: (r) => competitorName(r.names) },
-          { key: 'competition', header: 'Competition', muted: true, hideBelow: 'md', cell: (r) => r.competitionName },
-          { key: 'events', header: 'Events', wrap: true, mono: true, cell: (r) => r.eventNumbers.map((n) => `E${n}`).join(', ') },
-          { key: 'sent', header: 'Sent', detailOnly: true, cell: (r) => formatDateTime(r.createdAt) },
+          { key: 'who', header: 'Dancers', bold: true, detail: false, cell: (r) => <NameStack names={r.names} /> },
+          { key: 'competition', header: 'Competition', muted: true, truncate: true, hideBelow: 'md', cell: (r) => r.competitionName },
+          { key: 'events', header: 'Events', truncate: true, mono: true, cell: (r) => r.eventNumbers.map((n) => `E${n}`).join(', ') },
+          { key: 'sent', header: 'Sent', mono: true, muted: true, hideBelow: 'sm', cell: (r) => formatDateTime(r.createdAt) },
           { key: 'decided', header: 'Decided', detailOnly: true, cell: (r) => (r.decidedAt ? formatDateTime(r.decidedAt) : '–') },
           { key: 'total', header: 'Total', align: 'right', mono: true, hideBelow: 'sm', cell: (r) => formatPeso(r.total) },
           {
             key: 'status',
             header: 'Status',
             cell: (r) => (
-              <span className="flex flex-col items-start gap-1">
+              <span className="flex max-w-56 flex-col items-start gap-1">
                 <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>
-                {r.rejectedReason && <span className="text-small text-neutral-600">{r.rejectedReason}</span>}
+                {r.rejectedReason && <span className="line-clamp-2 text-small text-neutral-600">{r.rejectedReason}</span>}
               </span>
             ),
           },
@@ -333,9 +405,7 @@ export function EntryRequestsList() {
             widthClass: 'w-28',
             cell: (r) =>
               r.status === 'waiting' ? (
-                <Button variant="ghost" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(r.id, { onError: (e) => toast.error(e.message) })}>
-                  Cancel
-                </Button>
+                <IconButton icon={X} tone="danger" label="Cancel this request" disabled={cancel.isPending} onClick={() => cancel.mutate(r.id, { onError: (e) => toast.error(e.message) })} />
               ) : null,
           },
         ]}

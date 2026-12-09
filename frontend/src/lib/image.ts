@@ -2,6 +2,12 @@
 export const MAX_PICTURE_BYTES = 10 * 1024 * 1024
 export const TOO_BIG = 'The image exceeded the maximum size of 10 MB.'
 
+// A JPEG has no clear pixels, so a PNG with a clear background would turn black; paint white under it first
+function whiteBackground(context: CanvasRenderingContext2D, width: number, height: number) {
+  context.fillStyle = '#fff'
+  context.fillRect(0, 0, width, height)
+}
+
 // Crops a picture to a centred square and shrinks it, so a profile photo stays a few kilobytes
 export async function squarePhoto(file: File, size = 256): Promise<string> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Choose a JPEG, PNG or WebP picture.')
@@ -13,6 +19,7 @@ export async function squarePhoto(file: File, size = 256): Promise<string> {
   canvas.height = size
   const context = canvas.getContext('2d')
   if (!context) throw new Error('This browser cannot resize pictures.')
+  whiteBackground(context, size, size)
   context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size)
   bitmap.close()
   return canvas.toDataURL('image/jpeg', 0.85)
@@ -31,6 +38,7 @@ export async function coverPhoto(file: File, width = 720): Promise<string> {
   canvas.height = height
   const context = canvas.getContext('2d')
   if (!context) throw new Error('This browser cannot resize pictures.')
+  whiteBackground(context, width, height)
   context.drawImage(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh, 0, 0, width, height)
   bitmap.close()
   return canvas.toDataURL('image/jpeg', 0.75)
@@ -46,6 +54,7 @@ export async function screenshotImage(file: File, longest = 1400): Promise<strin
   canvas.height = Math.round(bitmap.height * scale)
   const context = canvas.getContext('2d')
   if (!context) throw new Error('This browser cannot resize pictures.')
+  whiteBackground(context, canvas.width, canvas.height)
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return canvas.toDataURL('image/jpeg', 0.8)
@@ -61,6 +70,7 @@ export async function heroPhoto(file: File, longest = 1600): Promise<string> {
   canvas.height = Math.round(bitmap.height * scale)
   const context = canvas.getContext('2d')
   if (!context) throw new Error('This browser cannot resize pictures.')
+  whiteBackground(context, canvas.width, canvas.height)
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return canvas.toDataURL('image/jpeg', 0.8)

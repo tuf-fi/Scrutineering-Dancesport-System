@@ -30,6 +30,8 @@ export interface Column<T> {
   bold?: boolean
   // Lets long text break onto more lines; cells otherwise stay on one line so names, numbers and dates never split
   wrap?: boolean
+  // Cuts long text with "…" so one row stays one line; the row's side panel shows it in full
+  truncate?: boolean
   // Hides the column on screens narrower than this breakpoint
   hideBelow?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
   // Fixed width class for narrow columns such as a rank
@@ -67,6 +69,8 @@ interface TableProps<T> {
   detailTitle?: (row: T) => string
   // More for the Details part of the panel, under the columns: facts about the row that are not table columns
   detailExtra?: (row: T) => ReactNode
+  // Keeps every cell at the top of its row, so a row whose cell runs onto more lines stacks together
+  alignTop?: boolean
   // Further parts of the panel, each its own place in a side menu (Details first), like the fees page: entries, history and so on
   detailSections?: (row: T) => DetailSection[]
   // Opens this row's panel once the row is there, e.g. from a link in a notification
@@ -111,6 +115,7 @@ export function Table<T>({
   detailTitle,
   detailExtra,
   detailSections,
+  alignTop,
   openKey,
   onReorder,
   canReorder,
@@ -346,6 +351,8 @@ export function Table<T>({
                         key={c.key}
                         className={cn(
                           plain ? 'px-3 py-4' : dense ? 'px-2.5 py-3 first:pl-4 last:pr-4' : 'px-4 py-4 first:pl-6 last:pr-6',
+                          alignTop && 'align-top',
+                          c.truncate && 'max-w-60 truncate',
                           !c.wrap && 'sm:whitespace-nowrap',
                           c.muted ? 'text-neutral-600' : 'text-neutral-900',
                           align[c.align ?? 'left'],

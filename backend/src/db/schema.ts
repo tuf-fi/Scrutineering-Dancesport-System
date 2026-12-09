@@ -638,8 +638,8 @@ export const athletes = sqliteTable('athletes', {
   sessionVersion: integer('session_version').notNull().default(0),
   // A small picture as a data URL
   photo: text('photo'),
-  // Every payment sent, confirmed or turned down, oldest first
-  membershipHistory: text('membership_history', { mode: 'json' }).$type<MembershipEvent[]>().notNull().default([]),
+  // Every payment sent, confirmed or turned down, oldest first; a decision keeps the screenshot as a data URL
+  membershipHistory: text('membership_history', { mode: 'json' }).$type<(MembershipEvent & { receipt?: string })[]>().notNull().default([]),
   // A team or coach change waiting for the secretariat
   changeRequest: text('change_request', { mode: 'json' }).$type<ProfileChangeRequest>(),
   // False from sign-up until the link in the confirmation email is used; accounts from before email existed are confirmed

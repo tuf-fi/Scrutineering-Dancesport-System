@@ -128,7 +128,7 @@ export const useTeamMembership = () => {
   const id = useAuth((s) => s.user?.id ?? '')
   return useQuery({ queryKey: ['team-membership', id], queryFn: () => api.getTeamMembership(id), enabled: id !== '' })
 }
-export const useRequestTeamMembership = () => useWrite((input: TeamMembershipInput) => api.requestTeamMembership(actor(), input), ['team-membership', 'athletes'])
+export const useRequestTeamMembership = () => useWrite((input: TeamMembershipInput) => api.requestTeamMembership(actor(), input), ['team-membership', 'athletes', 'my-roster'])
 
 export const useSaveMyMember = () => useWrite((input: MemberInput) => api.saveMyMember(actor(), input), ['my-member'])
 export const useSaveMyMemberPhoto = () => useWrite((photo: string | null) => api.saveMyMemberPhoto(actor(), photo), ['my-member', 'my-member-card'])
@@ -188,5 +188,7 @@ export const useMyMemberCard = () => {
 }
 export const useMemberCards = (kind: 'athlete' | 'coach', ids?: string[]) =>
   useQuery({ queryKey: ['member-cards', kind, ids ?? []], queryFn: () => api.getMemberCards(kind, ids) })
+export const useCompetitorMembers = (competitorId: string) =>
+  useQuery({ queryKey: ['competitor-members', competitorId], queryFn: () => api.getCompetitorMembers(competitorId), enabled: Boolean(competitorId) })
 export const useMemberCheck = (membershipId: string, code?: string) =>
   useQuery({ queryKey: ['member-check', membershipId, code ?? ''], queryFn: () => api.getMemberCheck(membershipId, code), retry: false })

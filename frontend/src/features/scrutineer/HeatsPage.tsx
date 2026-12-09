@@ -223,7 +223,7 @@ function HeatEditor({
         empty={{ title: 'No competitors in this round' }}
         columns={[
           { key: 'back', header: 'Back no.', cell: (r) => r.backNumber ?? '–', mono: true, widthClass: 'w-28' },
-          { key: 'who', header: 'Competitor', cell: (r) => <span className="font-medium">{competitorName(r.names)}</span> },
+          { key: 'who', header: 'Competitor', truncate: true, cell: (r) => <span className="font-medium">{competitorName(r.names)}</span> },
           {
             key: 'heat',
             header: 'Heat',

@@ -1,6 +1,6 @@
 import { membershipPaidText, Role, type AthleteRecord, type AthleteRow, type CompetitorRow } from '@bis/shared'
-import { Check, Hash, IdCard, ListPlus, Pencil, Trash2, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Hash, IdCard, ListPlus, Pencil, Receipt, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Badge, Button, Dialog, ErrorState, IconButton, Input, PageHeader, SearchField, Select, Table, Textarea, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
 import { DeleteDialog } from '../../components/DeleteDialog.tsx'
@@ -21,8 +21,9 @@ import {
   useDeleteAthlete,
   useRejectMembership,
 } from '../../hooks/index.ts'
-import { competitorName, eventCode, eventDances } from '../../lib/format.ts'
+import { competitorName, eventCode, eventDances, formatDateTime } from '../../lib/format.ts'
 import { useAuth } from '../../stores/auth.ts'
+import { MembershipHistoryList } from '../athlete/PaymentHistory.tsx'
 import { ActivityOf, AthleteEntries } from './AthleteEntries.tsx'
 import { ACTIVITY } from './athleteActivity.tsx'
 import { AthleteRecordDialog } from './AthleteRecordDialog.tsx'
@@ -87,7 +88,9 @@ export function AthletesPage() {
   const [fixBirth, setFixBirth] = useState('')
   const [viewing, setViewing] = useState<AthleteRow | null>(null)
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  // A notification opens the list already filtered (?filter=waiting) and on one athlete (?athlete=<id>)
+  const [params, setParams] = useSearchParams()
+  const [filter, setFilter] = useState<Filter>(() => (['paid', 'unpaid', 'waiting', 'records'] as const).find((f) => f === params.get('filter')) ?? 'all')
   const [rejecting, setRejecting] = useState<AthleteRow | null>(null)
   const [reason, setReason] = useState('')
   const [toDelete, setToDelete] = useState<AthleteRow | null>(null)
@@ -104,8 +107,21 @@ export function AthletesPage() {
   const removeEntry = useDeleteCompetitor()
   const [eventId, setEventId] = useState('all')
   // The team filter lives in the address (?team=<id>), so the teams page can link to one team's athletes
-  const [params, setParams] = useSearchParams()
   const teamId = params.get('team') ?? 'all'
+  // A notification opens the payment itself (?payment=<athlete id>), where it is confirmed or turned down
+  const paymentId = params.get('payment')
+  const opened = useRef<string | null>(null)
+  useEffect(() => {
+    if (!paymentId || opened.current === paymentId) return
+    const athlete = athletes.data?.find((a) => a.id === paymentId)
+    if (!athlete) return
+    opened.current = paymentId
+    setViewing(athlete)
+  }, [paymentId, athletes.data])
+  const closePayment = () => {
+    setViewing(null)
+    if (params.has('payment')) setParams((p) => (p.delete('payment'), p), { replace: true })
+  }
   const setTeamId = (id: string) =>
     setParams(
       (p) => {
@@ -302,6 +318,7 @@ export function AthletesPage() {
         loading={athletes.isLoading || records.isLoading || competitors.isLoading}
         rows={rows}
         rowKey={(row) => row.key}
+        openKey={params.get('athlete')}
         minWidthClass="min-w-0"
         paginationLabel="Athletes pagination"
         detailTitle={(row) => row.name}
@@ -314,7 +331,12 @@ export function AthletesPage() {
             actions={readOnly ? undefined : { onEnter: setEntering, onNumber: setNumbering, onEdit: setEditingEntry, onDelete: setEntryToDelete, onAddDetails: () => setEntryFor(row.name) }}
           />
         )}
-        detailSections={(row) => ACTIVITY.map((a) => ({ id: a.id, label: a.label, icon: a.icon, content: <ActivityOf athlete={row.name} entries={entriesFor(row)} plain={plain} render={a.render} /> }))}
+        detailSections={(row) => [
+          ...ACTIVITY.map((a) => ({ id: a.id, label: a.label, icon: a.icon, content: <ActivityOf athlete={row.name} entries={entriesFor(row)} plain={plain} render={a.render} /> })),
+          ...(row.kind === 'account'
+            ? [{ id: 'payments', label: 'Payment history', icon: Receipt, content: <MembershipHistoryList history={row.a.history} empty={{ title: 'No membership payments', description: 'Payments sent for this athlete’s membership appear here.' }} /> }]
+            : []),
+        ]}
         empty={
           needle || filter !== 'all' || scoped || teamId !== 'all'
             ? { title: 'No athletes match', description: 'Try a different name or filter.' }
@@ -609,15 +631,61 @@ export function AthletesPage() {
 
       <Dialog
         open={viewing !== null}
-        onClose={() => setViewing(null)}
+        onClose={closePayment}
         title={`Payment of ${viewing?.name ?? ''}`}
-        description={viewing?.request ? `${viewing.request.method}, ${viewing.request.year} membership` : undefined}
+        description={viewing?.request ? `${viewing.request.year} membership` : undefined}
         actions={
-          <Button variant="ghost" onClick={() => setViewing(null)}>
-            Close
-          </Button>
+          <>
+            <Button variant="ghost" onClick={closePayment}>
+              Close
+            </Button>
+            {viewing && !readOnly && isWaiting(viewing) && (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setRejecting(viewing)
+                    closePayment()
+                  }}
+                >
+                  Turn down
+                </Button>
+                <Button
+                  disabled={confirm.isPending}
+                  onClick={() =>
+                    confirm.mutate(viewing.id, {
+                      onSuccess: () => {
+                        toast.success(`Confirmed ${viewing.name}`)
+                        closePayment()
+                      },
+                      onError: (e) => toast.error(e.message),
+                    })
+                  }
+                >
+                  {confirm.isPending ? 'Saving…' : 'Confirm payment'}
+                </Button>
+              </>
+            )}
+          </>
         }
       >
+        {viewing?.request && (
+          <dl className="mb-4 divide-y divide-neutral-100 border-y border-neutral-200 text-small">
+            {[
+              ['Paid for', viewing.name],
+              ['Team', viewing.teamName || '–'],
+              ['Paid by', viewing.request.paidBy ?? viewing.name],
+              ['Paid with', viewing.request.method],
+              ['Sent', formatDateTime(viewing.request.requestedAt)],
+              ...(viewing.request.rejectedReason ? [['Turned down', viewing.request.rejectedReason]] : []),
+            ].map(([label, value]) => (
+              <div key={label} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 py-2.5">
+                <dt className="text-neutral-500">{label}</dt>
+                <dd className="font-medium text-neutral-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {viewing?.request?.receipt && <img src={viewing.request.receipt} alt={`Payment screenshot of ${viewing.name}`} className="max-h-[60vh] w-full rounded-md border border-neutral-200 object-contain" />}
       </Dialog>
 

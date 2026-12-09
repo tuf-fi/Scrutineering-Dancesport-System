@@ -196,7 +196,12 @@ describe('coach and team accounts', () => {
     renderApp('/team/dancers', Role.Team, { id: 'member-sample-team' })
     expect(await screen.findByRole('region', { name: 'Dancers' })).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('link', { name: 'Payments' }))
-    expect(await screen.findByRole('region', { name: 'Payments' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Competition payments' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Membership payments' })).toBeInTheDocument()
+    // A row opens a side panel with the payment screenshot
+    const [, firstRow] = within(screen.getByRole('region', { name: 'Competition payments' })).getAllByRole('row')
+    await userEvent.click(firstRow!)
+    expect(await screen.findByText('Payment screenshot')).toBeInTheDocument()
   })
 
   it('shows the sample coach their dancers and membership', async () => {

@@ -212,6 +212,7 @@ export const API_FUNCTIONS = [
   'getMyMemberCard',
   'getMemberCards',
   'getMemberCheck',
+  'getCompetitorMembers',
 ] as const
 
 export type ApiFunction = (typeof API_FUNCTIONS)[number]

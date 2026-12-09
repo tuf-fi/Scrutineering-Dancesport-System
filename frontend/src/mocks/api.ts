@@ -62,6 +62,7 @@ import {
   type EntryRequestInput,
   type MemberAccount,
   type MemberCard,
+  type CompetitorMember,
   type MemberCheck,
   type MyMemberCard,
   type MemberRosterRow,
@@ -1988,7 +1989,7 @@ export const getMyRoster = (memberId: string) =>
   settle<MemberRoster>(() => {
     const member = memberOf(memberId)
     const linkedId = member.linkedId
-    if (!linkedId) return { dancers: [], competitions: [], events: [], payments: [], membership: null }
+    if (!linkedId) return { dancers: [], competitions: [], events: [], payments: [], membershipPayments: [], membership: null }
     const own = dancersOf(member)
     const entered = entries.filter((e) => !e.scratched && own.some((c) => c.id === e.competitorId))
     const rosterEvents = events.filter((e) => entered.some((n) => n.eventId === e.id)).sort((a, b) => a.number - b.number)
@@ -2016,13 +2017,27 @@ export const getMyRoster = (memberId: string) =>
     }
     if (member.role === 'coach') {
       const coach = coaches.find((c) => c.id === linkedId)
-      return { ...roster, payments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
+      return { ...roster, payments: [], membershipPayments: [], membership: coach ? { memberYear: coach.memberYear, summitYear: coach.summitYear, membershipId: coach.membershipId ?? null, summits: coach.summits ?? [] } : null }
     }
     const current = competitions.find((c) => c.id === currentCompetitionId)
     const competitionName = current?.name ?? ''
-    const paid = payments.filter((p) => p.teamId === linkedId).map((p) => ({ id: p.id, competitionName, date: current?.date ?? '', amountDue: p.amountDue, amountPaid: p.amountPaid, status: p.status }))
-    return { ...roster, payments: paid, membership: null }
+    const paid = payments.filter((p) => p.teamId === linkedId).map((p) => ({ id: p.id, competitionName, date: current?.date ?? '', amountDue: p.amountDue, amountPaid: p.amountPaid, status: p.status, receiptUrl: p.receiptUrl, ...paymentFor(p.id), paidAt: p.checkedAt }))
+    const membershipPayments = sampleAthletes
+      .filter((a) => a.teamId === linkedId)
+      .flatMap((a) => a.history.map((e) => ({ ...e, athleteId: a.id, athleteName: a.name })))
+      .sort((x, y) => y.at.localeCompare(x.at))
+    return { ...roster, payments: paid, membershipPayments, membership: null }
   })
+
+// Whose entries a sample payment pays for, and in which events
+const paymentFor = (paymentId: string) => {
+  const own = entries.filter((e) => e.paymentId === paymentId)
+  return {
+    names: [...new Set(own.flatMap((e) => competitors.find((c) => c.id === e.competitorId)?.names ?? []))],
+    eventNumbers: own.map((e) => events.find((v) => v.id === e.eventId)?.number ?? 0).filter(Boolean).sort((a, b) => a - b),
+    eventIds: [...new Set(own.map((e) => e.eventId))],
+  }
+}
 
 const athleteClaimRows = (): MemberClaimRow[] =>
   sampleAthletes.flatMap((a) => {
@@ -2110,6 +2125,10 @@ const entrantRow = (c: (typeof competitors)[number]): MemberRosterRow => ({
   backNumber: c.backNumber,
   teamName: teams.find((k) => k.id === c.teamId)?.name ?? '',
   entries: entries.filter((e) => e.competitorId === c.id && !e.scratched).length,
+  enteredEventIds: entries.filter((e) => e.competitorId === c.id && !e.scratched).map((e) => e.eventId),
+  waitingEventIds: sampleRequests.filter((r) => r.status === 'waiting' && r.competitorId === c.id).flatMap((r) => r.eventIds),
+  birthDates: c.details?.dancers.map((d) => d.birthDate) ?? [],
+  province: c.details?.province ?? '',
 })
 
 const ownDancer = (requesterId: string, competitorId: string) => {
@@ -2242,7 +2261,7 @@ export const getMyEntryRequests = (requesterId: string) =>
   settle<EntryRequest[]>(() =>
     sampleRequests
       .filter((r) => r.requesterId === requesterId)
-      .map(({ receipt: _receipt, eventIds: _eventIds, requesterId: _requesterId, ...r }) => r)
+      .map(({ receipt, eventIds: _eventIds, requesterId: _requesterId, ...r }) => ({ ...r, receiptUrl: receipt }))
       .reverse(),
   )
 
@@ -2425,6 +2444,7 @@ export const getAthletes = () =>
         requestedBirthDate: a.changeRequest?.birthDate ?? '',
         requestedTeamName: teams.find((c) => c.id === a.changeRequest?.teamId)?.name ?? '',
         requestedCoachName: coaches.find((c) => c.id === a.changeRequest?.coachId)?.name ?? '',
+        history: a.history,
       })),
   )
 
@@ -2978,10 +2998,17 @@ export const getMemberCards = (kind: 'athlete' | 'coach', ids?: string[]) =>
     (kind === 'athlete' ? sampleAthleteCards() : sampleCoachCards()).filter((c) => !ids || ids.length === 0 || ids.includes(c.id)).sort((a, b) => a.name.localeCompare(b.name)),
   )
 
+export const getCompetitorMembers = (competitorId: string) =>
+  settle<CompetitorMember[]>(() => {
+    void competitorId
+    return []
+  })
+
 export const getMemberCheck = (membershipId: string, code?: string) =>
   settle<MemberCheck>(() => {
     const id = membershipId.trim().toUpperCase()
     const card = [...sampleAthleteCards(), ...sampleCoachCards()].find((c) => c.membershipId === id)
     if (!card) throw new ApiError(404, 'No member has this ID.')
-    return { kind: card.kind, membershipId: card.membershipId, name: card.name, teamName: card.teamName, memberYear: card.memberYear, year: membershipYear(), photo: code === card.checkCode ? card.photo : null }
+    return { kind: card.kind, membershipId: card.membershipId, name: card.name, teamName: card.teamName, memberYear: card.memberYear, year: membershipYear(), photo: code === card.checkCode ? card.photo : null,
+      ...(card.kind === 'athlete' ? {} : code === card.checkCode ? { summits: card.lastSummit ? [card.lastSummit] : [] } : {}) }
   })

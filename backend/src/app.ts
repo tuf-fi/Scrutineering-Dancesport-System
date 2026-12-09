@@ -130,11 +130,11 @@ export async function buildApp({ config, sqlite, db, hub: givenHub, mailer = cre
 
   // A competition's card photo and the home page pictures are kept as data URLs; each is sent from an address of its own
   // so it can be cached, instead of inside every list that mentions it. The address carries a version, so it never goes stale.
-  const sendPicture = (request: FastifyRequest, reply: FastifyReply, data: string | null | undefined) => {
+  const sendPicture = (request: FastifyRequest, reply: FastifyReply, data: string | null | undefined, cache = 'public, max-age=31536000, immutable') => {
     const parts = data ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(data) : null
     if (!data || !parts) return reply.code(404).send({ error: 'There is no picture here.' })
     const etag = `"${pictureVersion(data)}"`
-    reply.header('ETag', etag).header('Cache-Control', 'public, max-age=31536000, immutable')
+    reply.header('ETag', etag).header('Cache-Control', cache)
     if (request.headers['if-none-match'] === etag) return reply.code(304).send()
     return reply.header('Content-Type', parts[1]).send(Buffer.from(parts[2]!, 'base64'))
   }
@@ -147,6 +147,36 @@ export async function buildApp({ config, sqlite, db, hub: givenHub, mailer = cre
     const key = SITE_IMAGE_KEYS[(request.params as { which: string }).which]
     const row = key ? (sqlite.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined) : undefined
     return sendPicture(request, reply, row?.value)
+  })
+  // A payment screenshot is private: the admin, the secretariat and the team it belongs to see it, and browsers do not share it
+  const staffRole = (user: SessionUser | null) => user?.role === Role.Admin || user?.role === Role.Secretariat
+  const teamOf = (user: SessionUser | null) =>
+    user?.role === Role.Team ? ((sqlite.prepare('SELECT linked_id AS teamId FROM member_accounts WHERE id = ?').get(user.id) as { teamId: string | null } | undefined)?.teamId ?? null) : null
+  const notYours = (reply: FastifyReply) => reply.code(403).send({ error: 'This screenshot is not yours to see.' })
+  app.get('/api/payment-receipt/:id', async (request, reply) => {
+    const user = sessionOf(request)
+    const row = sqlite.prepare('SELECT receipt, team_id AS teamId FROM payments WHERE id = ?').get((request.params as { id: string }).id) as { receipt: string | null; teamId: string } | undefined
+    const team = teamOf(user)
+    if (!staffRole(user) && !(team && row?.teamId === team)) return notYours(reply)
+    return sendPicture(request, reply, row?.receipt, 'private, no-cache')
+  })
+  // The screenshot sent with an entry request: for the staff and for whoever sent it
+  app.get('/api/entry-request-receipt/:id', async (request, reply) => {
+    const user = sessionOf(request)
+    const row = sqlite.prepare('SELECT receipt, requester_id AS requesterId FROM entry_requests WHERE id = ?').get((request.params as { id: string }).id) as { receipt: string; requesterId: string } | undefined
+    if (!staffRole(user) && !(user && row?.requesterId === user.id)) return notYours(reply)
+    return sendPicture(request, reply, row?.receipt, 'private, no-cache')
+  })
+  // A membership payment the secretariat decided on, from the athlete's history: for the staff, the athlete and their team
+  app.get('/api/membership-receipt/:id/:index', async (request, reply) => {
+    const { id, index } = request.params as { id: string; index: string }
+    const user = sessionOf(request)
+    const row = sqlite.prepare('SELECT membership_history AS history, team_id AS teamId FROM athletes WHERE id = ?').get(id) as { history: string; teamId: string | null } | undefined
+    const mine = user?.role === Role.Athlete && user.id === id
+    const team = teamOf(user)
+    if (!mine && !staffRole(user) && !(team && row?.teamId === team)) return notYours(reply)
+    const event = row ? (JSON.parse(row.history) as { receipt?: string }[])[Number(index)] : undefined
+    return sendPicture(request, reply, event?.receipt, 'private, no-cache')
   })
 
   // ---- Sign-in ----

@@ -49,6 +49,15 @@ export function PaymentReview({ payment, onClose }: { payment: PaymentDetail; on
           <Fact bare label="Reference number">{payment.referenceNumber ?? '–'}</Fact>
         </dl>
 
+        {payment.receiptUrl && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-small font-medium">Payment screenshot</h3>
+            <a href={payment.receiptUrl} target="_blank" rel="noreferrer" aria-label="Open the payment screenshot full size" className="w-fit border border-neutral-200 bg-neutral-50 p-1.5 transition-colors hover:border-gold-400">
+              <img src={payment.receiptUrl} alt={`Payment screenshot from ${payment.teamName}`} className="h-40 w-auto max-w-full object-contain" />
+            </a>
+          </section>
+        )}
+
         <section className="flex flex-col gap-3">
           <h3 className="text-small font-medium">
             Entries <span className="font-mono tabular-nums text-neutral-500">{payment.lines.length}</span>
@@ -62,7 +71,7 @@ export function PaymentReview({ payment, onClose }: { payment: PaymentDetail; on
             columns={[
               { key: 'event', header: 'Event', cell: (l) => eventCode({ number: l.eventNumber }), mono: true },
               { key: 'dances', header: 'Dances', cell: (l) => eventDances(l) },
-              { key: 'who', header: 'Dancers', cell: (l) => competitorName(l.competitorNames) },
+              { key: 'who', header: 'Dancers', wrap: true, cell: (l) => competitorName(l.competitorNames) },
               { key: 'fee', header: 'Fee', cell: (l) => formatPeso(l.fee), mono: true, align: 'right' },
             ]}
           />

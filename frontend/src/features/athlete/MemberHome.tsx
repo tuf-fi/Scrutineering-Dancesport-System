@@ -1,12 +1,14 @@
-import { membershipLabel, type MemberAccount, type MemberPaymentRow, type MemberRoster } from '@bis/shared'
+import { membershipLabel, type MemberAccount, type MemberMembershipPaymentRow, type MemberPaymentRow, type MemberRoster } from '@bis/shared'
 import { Bell, ClipboardList, FilePlus2, IdCard, KeyRound, Link2, ListChecks, Medal, Pencil, Receipt, Trophy, UserRound, Users, WalletCards } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router'
 import { Avatars } from '../../components/Avatars.tsx'
+import { NameList, NameStack } from '../../components/NameStack.tsx'
 import { PaymentStatusBadge } from '../../components/PaymentStatusBadge.tsx'
-import { Button, ButtonLink, ErrorState, Input, Select, Skeleton, SkeletonList, Table, toast } from '../../components/ui/index.ts'
-import { useCancelClaim, useClaimRecord, useTeams, useCoaches, useMyMember, useMyRoster, useSaveMyMember, useSaveMyMemberPhoto } from '../../hooks/index.ts'
-import { formatDate, formatPeso } from '../../lib/format.ts'
+import { ScreenshotPanel } from '../../components/ScreenshotPanel.tsx'
+import { Badge, Button, ButtonLink, ErrorState, Input, Select, Skeleton, SkeletonList, Table, toast } from '../../components/ui/index.ts'
+import { useCancelClaim, useCatalog, useClaimRecord, useTeams, useCoaches, useMyMember, useMyRoster, useSaveMyMember, useSaveMyMemberPhoto } from '../../hooks/index.ts'
+import { eventCode, eventDances, formatDate, formatDateTime, formatPeso } from '../../lib/format.ts'
 import { HeaderStat, HeaderStats, PublicHeader } from '../public/PublicHeader.tsx'
 import { AccountNav, type NavGroup } from './AccountNav.tsx'
 import { VerifyEmailBanner } from '../../components/VerifyEmailBanner.tsx'
@@ -187,28 +189,84 @@ function Dancers() {
   )
 }
 
+const MEMBERSHIP_KIND = { sent: 'Sent', confirmed: 'Confirmed', rejected: 'Not confirmed' } as const
+
 function Payments() {
   const { account, roster } = useMemberData()
+  const { eventGrade } = useCatalog()
   if (!account.linked) return <NotLinked title="Payments" />
+  const eventsOf = (r: MemberPaymentRow) => r.eventIds.map((id) => roster.events.find((e) => e.id === id)).filter((e) => e !== undefined)
 
   return (
-    <AccountSection title="Payments" note="What the secretariat works out as owed for each competition, and what has been paid.">
-      {(
+    <div className="flex flex-col gap-12">
+      <AccountSection title="Competition payments" note="What the secretariat works out as owed for each competition, what has been paid, and the screenshot you sent.">
         <Table<MemberPaymentRow>
           rows={roster.payments}
           rowKey={(r) => r.id}
           empty={{ title: 'No payments yet', description: 'They appear here once the secretariat records what is owed.' }}
-          paginationLabel="Payments pagination"
+          paginationLabel="Competition payments pagination"
+          detailTitle={(r) => r.competitionName}
+          detailExtra={(r) => (
+            <div className="flex flex-col gap-5">
+              <NameList names={r.names} />
+              <div className="flex flex-col gap-2">
+                <span className="font-mono text-xs uppercase text-neutral-500">Events</span>
+                <ul className="flex flex-col gap-1.5 text-small">
+                  {eventsOf(r).map((e) => (
+                    <li key={e.id}>
+                      <span className="font-mono text-xs font-medium text-gold-700">{eventCode(e)}</span> {eventGrade(e)} · {eventDances(e)}
+                    </li>
+                  ))}
+                  {r.eventIds.length === 0 && <li className="text-neutral-500">–</li>}
+                </ul>
+              </div>
+              <ScreenshotPanel url={r.receiptUrl} alt={`Payment screenshot for ${r.competitionName}`} />
+            </div>
+          )}
           columns={[
-            { key: 'competition', header: 'Competition', bold: true, cell: (r) => r.competitionName },
-            { key: 'date', header: 'Date', mono: true, muted: true, hideBelow: 'sm', cell: (r) => (r.date ? formatDate(r.date) : '–') },
-            { key: 'due', header: 'Due', align: 'right', mono: true, cell: (r) => formatPeso(r.amountDue) },
+            { key: 'dancers', header: 'Dancers', bold: true, detail: false, cell: (r) => (r.names.length ? <NameStack names={r.names} /> : '–') },
+            {
+              key: 'events',
+              header: 'Events',
+              truncate: true,
+              detail: false,
+              cell: (r) => eventsOf(r).map((e) => `${eventCode(e)} ${eventGrade(e)} · ${eventDances(e)}`).join(', ') || '–',
+            },
+            { key: 'competition', header: 'Competition', muted: true, truncate: true, hideBelow: 'lg', cell: (r) => r.competitionName },
+            { key: 'paid-on', header: 'Paid on', mono: true, muted: true, hideBelow: 'sm', cell: (r) => (r.paidAt ? formatDateTime(r.paidAt) : '–') },
+            { key: 'comp-date', header: 'Competition', detailOnly: true, cell: (r) => `${r.competitionName}${r.date ? ` · ${formatDate(r.date)}` : ''}` },
             { key: 'paid', header: 'Paid', align: 'right', mono: true, hideBelow: 'sm', cell: (r) => (r.amountPaid === null ? '–' : formatPeso(r.amountPaid)) },
             { key: 'status', header: 'Status', align: 'right', cell: (r) => <PaymentStatusBadge status={r.status} /> },
           ]}
         />
-      )}
-    </AccountSection>
+      </AccountSection>
+
+      <AccountSection title="Membership payments" note="Each membership payment for your athletes, newest first, and what the secretariat decided.">
+        <Table<MemberMembershipPaymentRow>
+          rows={roster.membershipPayments ?? []}
+          rowKey={(r) => `${r.athleteId}-${r.at}-${r.kind}`}
+          empty={{ title: 'No membership payments yet', description: 'Payments you send on the Membership page appear here.' }}
+          paginationLabel="Membership payments pagination"
+          detailTitle={(r) => `${r.athleteName} · ${r.year} membership`}
+          detailExtra={(r) => <ScreenshotPanel url={r.receiptUrl} alt={`Payment screenshot for ${r.athleteName}`} />}
+          columns={[
+            { key: 'date', header: 'Date', mono: true, muted: true, cell: (r) => formatDateTime(r.at) },
+            { key: 'athlete', header: 'Athlete', bold: true, cell: (r) => r.athleteName },
+            { key: 'year', header: 'Year', mono: true, hideBelow: 'sm', cell: (r) => r.year },
+            { key: 'method', header: 'Method', muted: true, hideBelow: 'md', cell: (r) => r.method || '–' },
+            { key: 'reason', header: 'Reason', detailOnly: true, cell: (r) => r.reason || '–' },
+            {
+              key: 'status',
+              header: 'Status',
+              align: 'right',
+              cell: (r) => (
+                <Badge tone={r.kind === 'confirmed' ? 'success' : r.kind === 'rejected' ? 'danger' : 'neutral'}>{MEMBERSHIP_KIND[r.kind]}</Badge>
+              ),
+            },
+          ]}
+        />
+      </AccountSection>
+    </div>
   )
 }
 

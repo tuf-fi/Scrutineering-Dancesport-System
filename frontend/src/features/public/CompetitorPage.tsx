@@ -2,9 +2,11 @@ import { useMemo } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Avatars } from '../../components/Avatars.tsx'
 import { ResultsByCompetition } from '../../components/ResultsByCompetition.tsx'
+import { isMember, type CompetitorMember } from '@bis/shared'
 import { Link, useLocation, useParams } from 'react-router'
+import { Badge } from '../../components/ui/index.ts'
 import { ButtonLink, EmptyState, ErrorState, Pagination, Skeleton } from '../../components/ui/index.ts'
-import { useDocumentTitle, useTeams, useCompetitorHistory, useCompetitors, useRankingPoints, useCatalog } from '../../hooks/index.ts'
+import { useDocumentTitle, useTeams, useCompetitorHistory, useCompetitors, useRankingPoints, useCatalog, useCompetitorMembers } from '../../hooks/index.ts'
 import { usePagination } from '../../hooks/usePagination.ts'
 import { competitorName } from '../../lib/format.ts'
 import { HeaderStat, HeaderStats, PublicHeader } from './PublicHeader.tsx'
@@ -16,6 +18,34 @@ interface CategoryStanding extends CategoryFilter {
   points: number
 }
 
+// Membership of each dancer, and the years they competed, to see at a glance whether they enter every year
+function MembershipFacts({ members, years }: { members: CompetitorMember[]; years: string[] }) {
+  if (members.length === 0 && years.length === 0) return null
+  return (
+    <dl className="flex flex-col gap-2 text-small">
+      {members.map((m) => {
+        const active = isMember(m.memberYear, m.year)
+        return (
+          <div key={m.membershipId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <dt className="font-mono font-semibold tabular-nums text-neutral-900">{m.membershipId}</dt>
+            <dd className="flex flex-wrap items-center gap-x-3 gap-y-1 text-neutral-600">
+              {members.length > 1 && <span>{m.name}</span>}
+              <Badge tone={active ? 'success' : 'danger'}>{active ? 'Active member' : 'Not active'}</Badge>
+              {m.memberYear && <span>{active ? 'Until' : 'Ended'} December 31, {m.memberYear}</span>}
+            </dd>
+          </div>
+        )
+      })}
+      {years.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <dt className="text-neutral-600">Competed in</dt>
+          <dd className="font-mono font-semibold tabular-nums text-neutral-900">{years.join(' · ')}</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
 export function CompetitorPage() {
   const { eventGrade } = useCatalog()
   const { id = '' } = useParams()
@@ -24,6 +54,7 @@ export function CompetitorPage() {
   const teams = useTeams()
   const history = useCompetitorHistory(id)
   const points = useRankingPoints()
+  const members = useCompetitorMembers(id)
 
   const competitor = competitors.data?.find((c) => c.id === id)
   useDocumentTitle('Dancer')
@@ -87,6 +118,12 @@ export function CompetitorPage() {
         title={competitorName(competitor.names)}
         description={competitor?.teamName ?? team?.name}
         leading={<Avatars names={competitor.names} size="xxl" />}
+        meta={
+          <MembershipFacts
+            members={members.data ?? []}
+            years={[...new Set(lines.map((l) => l.competitionDate.slice(0, 4)))].sort().reverse()}
+          />
+        }
         aside={
           <HeaderStats>
             <HeaderStat value={competitionCount} label="Competitions" />

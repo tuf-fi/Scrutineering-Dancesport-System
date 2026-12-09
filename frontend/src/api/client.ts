@@ -3,6 +3,7 @@
 // Writes still take the actor's id first, but the server ignores it and uses the signed-in session.
 import type {
   MemberCard,
+  CompetitorMember,
   MemberCheck,
   MyMemberCard,
   Incident,
@@ -435,4 +436,5 @@ export const requestRemovalUndo = (_actorId: string, id: string, note: string) =
 
 export const getMyMemberCard = (_memberId: string) => call<MyMemberCard>('getMyMemberCard')
 export const getMemberCards = (kind: 'athlete' | 'coach', ids?: string[]) => call<MemberCard[]>('getMemberCards', kind, ids)
+export const getCompetitorMembers = (competitorId: string) => call<CompetitorMember[]>('getCompetitorMembers', competitorId)
 export const getMemberCheck = (membershipId: string, code?: string) => call<MemberCheck>('getMemberCheck', membershipId, code)

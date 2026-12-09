@@ -82,7 +82,7 @@ function LateEntriesTab({
               </div>
             ),
           },
-          { key: 'who', header: 'Competitor', cell: (r) => <span className="font-medium">{competitorName(r.names)}</span> },
+          { key: 'who', header: 'Competitor', truncate: true, cell: (r) => <span className="font-medium">{competitorName(r.names)}</span> },
           { key: 'team', header: 'Team', cell: (r) => r.teamName, muted: true, hideBelow: 'md' },
           { key: 'fee', header: 'Fee', cell: (r) => formatPeso(r.fee), mono: true, align: 'right', hideBelow: 'sm' },
           {

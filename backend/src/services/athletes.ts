@@ -1,4 +1,4 @@
-import { Role, type AthleteInput, type AthletePage, type AthleteProfile, type AthleteRow, type AthleteSignUp, type AthleteNotification, type MembershipEvent, type MyActivity, type SessionUser } from '@bis/shared'
+import { Role, type AthleteInput, type AthletePage, type AthleteProfile, type AthleteRow, type AthleteSignUp, type AthleteNotification, type MyActivity, type SessionUser } from '@bis/shared'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { hashPassword, verifyPassword } from '../auth/password.ts'
 import { bumpSessionVersion } from '../auth/signin.ts'
@@ -12,12 +12,13 @@ import { claimOf } from './athleteRecords.ts'
 import { reads } from './reads.ts'
 import { changeMemberPassword, isMember, markMemberNotificationsRead, memberHistory, memberNotifications, signOutMember } from './members.ts'
 import { markStaffNotificationsRead, staffNotifications } from './staffAlerts.ts'
-import { MIN_PASSWORD, checkPhoto, clean, giveAthleteMembershipId, syncMembership, syncPerson } from './shared.ts'
+import { MIN_PASSWORD, checkPhoto, clean, giveAthleteMembershipId, historyOf, syncMembership, syncPerson } from './shared.ts'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 type AthleteRowDb = typeof t.athletes.$inferSelect
+type StoredEvent = AthleteRowDb['membershipHistory'][number]
 
 const toProfile = (r: AthleteRowDb): AthleteProfile => ({
   id: r.id,
@@ -34,7 +35,7 @@ const toProfile = (r: AthleteRowDb): AthleteProfile => ({
   membershipId: r.membershipId ?? null,
   request: r.request ?? null,
   photo: r.photo ?? null,
-  history: r.membershipHistory ?? [],
+  history: historyOf(r),
   changeRequest: r.changeRequest ?? null,
   emailVerified: r.emailVerified,
 })
@@ -51,7 +52,10 @@ function notifyAthlete(ctx: Ctx, athleteId: string, note: Pick<AthleteNotificati
   ctx.defer(() => ctx.hub.notify(athleteId))
 }
 
-const withEvent = (row: AthleteRowDb, event: MembershipEvent): MembershipEvent[] => [...(row.membershipHistory ?? []), event]
+// The screenshot a decision needs to keep: none when the payment's own entry already has it
+const keptReceipt = (row: AthleteRowDb) => ((row.membershipHistory ?? []).findLast((e) => e.kind === 'sent' && e.year === row.request?.year)?.receipt ? undefined : row.request?.receipt)
+
+const withEvent = (row: AthleteRowDb, event: StoredEvent): StoredEvent[] => [...(row.membershipHistory ?? []), event]
 
 // The year a membership paid now covers: this calendar year in the Philippines, ending December 31
 function membershipYear(): number {
@@ -267,6 +271,7 @@ export const athletes = {
         requestedBirthDate: r.changeRequest?.birthDate ?? '',
         requestedTeamName: (r.changeRequest?.teamId && teams.get(r.changeRequest.teamId)) || '',
         requestedCoachName: (r.changeRequest?.coachId && coaches.get(r.changeRequest.coachId)) || '',
+        history: historyOf(r),
       }))
   },
 
@@ -298,7 +303,7 @@ export const athletes = {
     const row = found(ctx.db.select().from(t.athletes).where(and(eq(t.athletes.id, id), isNull(t.athletes.retiredAt))).get(), 'Athlete')
     if (!row.request) return fail('This athlete has no payment waiting.', 409)
     if (row.request.rejectedReason) return fail('This payment was already turned down. The athlete has to send it again.', 409)
-    const membershipHistory = withEvent(row, { at: now(), kind: 'confirmed', year: row.request.year, method: row.request.method })
+    const membershipHistory = withEvent(row, { at: now(), kind: 'confirmed', year: row.request.year, method: row.request.method, receipt: keptReceipt(row) })
     ctx.db.update(t.athletes).set({ memberYear: row.request.year, memberMonth: new Date().getMonth() + 1, request: null, membershipHistory }).where(eq(t.athletes.id, id)).run()
     const membershipId = giveAthleteMembershipId(ctx, id)
     record(ctx.db, actor(ctx).id, 'Confirmed membership', row.name, { after: { year: row.request.year, membershipId } })
@@ -325,7 +330,7 @@ export const athletes = {
     if (!row.request) return fail('This athlete has no payment waiting.', 409)
     const rejectedReason = clean(reason)
     if (!rejectedReason) return fail('Say why it could not be confirmed.')
-    const membershipHistory = withEvent(row, { at: now(), kind: 'rejected', year: row.request.year, method: row.request.method, reason: rejectedReason.slice(0, 200) })
+    const membershipHistory = withEvent(row, { at: now(), kind: 'rejected', year: row.request.year, method: row.request.method, reason: rejectedReason.slice(0, 200), receipt: keptReceipt(row) })
     ctx.db.update(t.athletes).set({ request: { ...row.request, rejectedReason: rejectedReason.slice(0, 200) }, membershipHistory }).where(eq(t.athletes.id, id)).run()
     record(ctx.db, actor(ctx).id, 'Turned down a membership payment', row.name, { after: { reason: rejectedReason } })
     notifyAthlete(ctx, id, { kind: 'membership_rejected', title: 'Your membership payment was not confirmed', detail: rejectedReason.slice(0, 200), link: '/athlete/membership' })

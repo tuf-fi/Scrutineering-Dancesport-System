@@ -1,5 +1,5 @@
 import { Role } from '@bis/shared'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { confirmMembership, getAthletes, getCompetitorHistory, getCompetitors, getTeams, rejectMembership, requestTeamMembership, saveAthleteRecord, saveMyAthlete, signUpAthlete } from '../../mocks/api.ts'
@@ -272,6 +272,24 @@ describe('athlete account', () => {
     expect(await screen.findByRole('button', { name: 'Notifications' })).toBeInTheDocument()
   })
 
+  it('opens the athletes already filtered to the payments waiting, as a notification links to it', async () => {
+    renderApp('/secretariat/athletes?filter=waiting', Role.Secretariat)
+    expect(await screen.findByRole('combobox', { name: 'Show' })).toHaveValue('waiting')
+  })
+
+  it('opens a membership payment from its notification, with who it is for and the buttons to decide it', async () => {
+    const [team] = await getTeams()
+    const dina = await signUpAthlete('Dina Lopez', 'dina@test.example', 'A-long-password1', 'data:image/png;base64,iVBORw0KGgo=')
+    await saveMyAthlete(dina.id, { name: 'Dina Lopez', birthDate: '2015-01-01', phone: '0917', address: '', province: '', coachId: null, teamId: team!.id })
+    await teamPays(dina.id)
+    renderApp(`/secretariat/athletes?filter=waiting&payment=${dina.id}`, Role.Secretariat)
+    const dialog = await screen.findByRole('dialog', { name: 'Payment of Dina Lopez' })
+    expect(within(dialog).getByText('Paid for')).toBeInTheDocument()
+    expect(within(dialog).getByText('Paid by')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm payment' }))
+    expect(await screen.findByText('Confirmed Dina Lopez')).toBeInTheDocument()
+  })
+
   it('lets a team tick the athletes it pays the membership for, and only those', async () => {
     const [team] = await getTeams()
     const lia = await signUpAthlete('Lia Soriano', 'lia@test.example', 'A-long-password1', 'data:image/png;base64,iVBORw0KGgo=')
@@ -287,6 +305,14 @@ describe('athlete account', () => {
     expect(await screen.findByText('Send a screenshot of your payment.')).toBeInTheDocument()
     await userEvent.upload(screen.getByLabelText('Payment screenshot'), screenshot())
     await userEvent.click(screen.getByRole('button', { name: 'Send payment' }))
+    // A dialog shows the details before anything is sent; cancelling sends nothing
+    const confirm = await screen.findByRole('dialog', { name: 'Send this payment?' })
+    expect(within(confirm).getByText('Lia Soriano')).toBeInTheDocument()
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Send this payment?' })).not.toBeInTheDocument())
+    expect(screen.queryByText('Payment sent to the secretariat')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send payment' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Send this payment?' })).getByRole('button', { name: 'Confirm and send' }))
     expect(await screen.findByText('Payment sent to the secretariat')).toBeInTheDocument()
 
     expect(screen.getByRole('checkbox', { name: 'Lia Soriano' })).toBeDisabled()

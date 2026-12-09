@@ -63,7 +63,7 @@ describe('coach and team accounts', () => {
   })
 
   it('shows nothing until the secretariat links the account to a record', async () => {
-    expect(await app.ok<MemberRoster>('getMyRoster', [], coach)).toEqual({ dancers: [], competitions: [], events: [], payments: [], membership: null })
+    expect(await app.ok<MemberRoster>('getMyRoster', [], coach)).toEqual({ dancers: [], competitions: [], events: [], payments: [], membershipPayments: [], membership: null })
     expect((await app.call('claimRecord', ['team-1'], coach)).error).toMatch(/Choose your name/)
     expect((await app.call('claimRecord', ['coach-1'], team)).error).toMatch(/Choose your team/)
 

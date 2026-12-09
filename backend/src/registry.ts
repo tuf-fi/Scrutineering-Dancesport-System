@@ -351,6 +351,7 @@ const access: Record<string, Access> = {
   getMyMemberCard: [Role.Athlete, Role.Coach],
   getMemberCards: [...ADMIN_OR_SECRETARIAT, Role.Chairperson],
   getMemberCheck: 'public',
+  getCompetitorMembers: 'public',
 }
 
 // Lookups that are not named get…: they change nothing. A lookup taken for a change would make every screen refetch,

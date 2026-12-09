@@ -2,6 +2,7 @@ import type { EntryRequest } from '@bis/shared'
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { NameList, NameStack, namesTitle } from '../../components/NameStack.tsx'
 import { WarningList } from '../../components/WarningList.tsx'
 import { Badge, Button, Dialog, ErrorState, IconButton, PageHeader, SearchField, Select, Table, Textarea, Toolbar, toast } from '../../components/ui/index.ts'
 import { useApproveEntryRequest, useEntryRequests, useRejectEntryRequest } from '../../hooks/index.ts'
@@ -51,10 +52,11 @@ export function EntryRequestsPage() {
         openKey={params.get('request')}
         minWidthClass="min-w-0"
         paginationLabel="Entry requests pagination"
-        detailTitle={(r) => competitorName(r.names)}
+        detailTitle={(r) => namesTitle(r.names)}
         empty={needle || filter === 'all' ? { title: 'No requests match', description: 'Try a different name.' } : { title: 'Nothing waiting', description: 'Requests appear here when a team or an athlete sends an entry.' }}
         detailExtra={(r) => (
           <div className="flex flex-col gap-5">
+            <NameList names={r.names} />
             <div className="flex flex-col gap-2">
               <span className="font-mono text-xs uppercase text-neutral-500">Payment screenshot</span>
               {r.receipt ? (
@@ -80,11 +82,11 @@ export function EntryRequestsPage() {
           </div>
         )}
         columns={[
-          { key: 'who', header: 'Dancers', bold: true, cell: (r) => competitorName(r.names) },
+          { key: 'who', header: 'Dancers', bold: true, detail: false, cell: (r) => <NameStack names={r.names} /> },
           { key: 'from', header: 'Sent by', muted: true, hideBelow: 'md', cell: (r) => `${r.requesterName} (${r.requesterRole === 'team' ? 'team' : 'athlete'})` },
           { key: 'events', header: 'Events', wrap: true, mono: true, cell: (r) => r.eventNumbers.map((n) => `E${n}`).join(', ') },
           { key: 'competition', header: 'Competition', detailOnly: true, cell: (r) => r.competitionName },
-          { key: 'sent', header: 'Sent', detailOnly: true, cell: (r) => formatDateTime(r.createdAt) },
+          { key: 'sent', header: 'Sent', mono: true, muted: true, hideBelow: 'md', cell: (r) => formatDateTime(r.createdAt) },
           { key: 'total', header: 'Total', align: 'right', mono: true, cell: (r) => formatPeso(r.total) },
           {
             key: 'payment',

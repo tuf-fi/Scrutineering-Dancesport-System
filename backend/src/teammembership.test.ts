@@ -1,4 +1,4 @@
-import type { AthleteRow, MemberClaimRow, TeamMembershipPage } from '@bis/shared'
+import type { AthleteRow, MemberClaimRow, MemberRoster, TeamMembershipPage } from '@bis/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashPassword } from './auth/password.ts'
 import * as t from './db/schema.ts'
@@ -63,10 +63,28 @@ describe('a team paying the membership fee', () => {
     expect(page.athletes.map((a) => [a.name, a.status])).toEqual([['Ana Cruz', 'waiting'], ['Ben Reyes', 'unpaid']])
     expect((await app.call('requestTeamMembership', [{ athleteIds: [all['Ana Cruz']], method: 'GCash', receipt: SHOT }], team)).status).toBe(409)
 
+    // The screenshot is on the payment's own line from the moment it is sent, before anyone has decided
+    const waitingRows = (await app.ok<MemberRoster>('getMyRoster', [], team)).membershipPayments
+    expect(waitingRows).toMatchObject([{ athleteName: 'Ana Cruz', kind: 'sent', receiptUrl: expect.stringMatching(/^\/api\/membership-receipt\//) }])
+    expect((await app.app.inject({ method: 'GET', url: waitingRows[0]!.receiptUrl!, headers: { cookie: team } })).statusCode).toBe(200)
+
     const rows = await app.ok<AthleteRow[]>('getAthletes', [], secretariat)
     expect(rows.find((r) => r.name === 'Ana Cruz')?.request).toMatchObject({ method: 'GCash', paidBy: 'Naga Dancers' })
     expect(rows.find((r) => r.name === 'Ben Reyes')?.request).toBeNull()
     await app.ok('confirmMembership', [all['Ana Cruz']], secretariat)
     expect((await app.ok<TeamMembershipPage>('getTeamMembership', [], team)).athletes[0]).toMatchObject({ name: 'Ana Cruz', status: 'paid', membershipId: 'A-00001' })
+  })
+
+  it('shows the team its membership payments, with the screenshot only for itself and the staff', async () => {
+    const { membershipPayments } = await app.ok<MemberRoster>('getMyRoster', [], team)
+    expect(membershipPayments.map((p) => [p.athleteName, p.kind])).toEqual([['Ana Cruz', 'confirmed'], ['Ana Cruz', 'sent']])
+    // The decision points back to the screenshot sent with the payment
+    expect(membershipPayments[0]!.receiptUrl).toBe(membershipPayments[1]!.receiptUrl)
+    const url = membershipPayments[0]!.receiptUrl!
+    expect(url).toMatch(/^\/api\/membership-receipt\//)
+    const shown = (cookie?: string) => app.app.inject({ method: 'GET', url, headers: cookie ? { cookie } : {} })
+    for (const who of [team, secretariat, athlete]) expect((await shown(who)).statusCode).toBe(200)
+    const other = await app.signIn.memberSignUp('team', 'Legazpi Stars', 'legazpi@test.example', 'a-long-password')
+    for (const who of [coach, other, undefined]) expect((await shown(who)).statusCode).toBe(403)
   })
 })

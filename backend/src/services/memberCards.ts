@@ -1,4 +1,4 @@
-import { Role, type MemberCard, type MemberCheck, type MyMemberCard } from '@bis/shared'
+import { Role, type MemberCard, type CompetitorMember, type MemberCheck, type MyMemberCard } from '@bis/shared'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
@@ -81,6 +81,16 @@ function coachCards(ctx: Ctx, ids?: string[]): MemberCard[] {
   })
 }
 
+const normal = (name: string) => name.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim()
+
+// The public page of the dancer with this name: their solo entry first, otherwise the couple with the most entries
+function competitorOf(ctx: Ctx, name: string): string | undefined {
+  const me = normal(name)
+  const mine = ctx.db.select().from(t.competitors).where(isNull(t.competitors.retiredAt)).all().filter((c) => c.names.some((n) => normal(n) === me))
+  const count = (id: string) => ctx.db.select({ id: t.entries.id }).from(t.entries).where(eq(t.entries.competitorId, id)).all().length
+  return mine.map((c) => ({ id: c.id, solo: c.names.length === 1, n: count(c.id) })).filter((c) => c.n > 0).sort((a, b) => Number(b.solo) - Number(a.solo) || b.n - a.n)[0]?.id
+}
+
 const byName = (a: MemberCard, b: MemberCard) => a.name.localeCompare(b.name)
 
 // The signed-in athlete's or coach's own card
@@ -108,6 +118,8 @@ export function getMemberCheck(ctx: Ctx, membershipId: string, code?: string): M
     ? find(athleteCardsById(ctx, id))
     : find(coachCards(ctx, ctx.db.select({ id: t.coaches.id }).from(t.coaches).where(eq(t.coaches.membershipId, id)).all().map((c) => c.id)))
   if (!card) return fail('No member has this ID.', 404)
+  const own = ctx.user?.role === Role.Athlete ? ctx.user.id === card.id : ctx.user ? ctx.db.select().from(t.memberAccounts).where(and(eq(t.memberAccounts.id, ctx.user.id), eq(t.memberAccounts.linkedId, card.id))).get() !== undefined : false
+  const trusted = codeMatches(ctx, id, code) || isStaff(ctx) || own
   return {
     kind: card.kind,
     membershipId: card.membershipId,
@@ -115,10 +127,14 @@ export function getMemberCheck(ctx: Ctx, membershipId: string, code?: string): M
     teamName: card.teamName,
     memberYear: card.memberYear,
     year: year(),
-    photo: codeMatches(ctx, id, code) || isStaff(ctx) ? card.photo : null,
+    photo: trusted ? card.photo : null,
+    ...(card.kind === 'athlete' ? { competitorId: competitorOf(ctx, card.name) } : {}),
+    ...(trusted ? (card.kind === 'coach' ? { summits: coachSummits(ctx, card.id) } : {}) : {}),
     ...(isStaff(ctx) ? { recordId: card.id } : {}),
   }
 }
+
+const coachSummits = (ctx: Ctx, coachId: string) => [...(ctx.db.select({ s: t.coaches.summits }).from(t.coaches).where(eq(t.coaches.id, coachId)).get()?.s ?? [])].sort().reverse()
 
 function athleteCardsById(ctx: Ctx, membershipId: string): MemberCard[] {
   const account = ctx.db.select({ id: t.athletes.id }).from(t.athletes).where(and(eq(t.athletes.membershipId, membershipId), isNull(t.athletes.retiredAt))).get()
@@ -127,4 +143,15 @@ function athleteCardsById(ctx: Ctx, membershipId: string): MemberCard[] {
   return ids.length === 0 ? [] : athleteCards(ctx, ids)
 }
 
-export const memberCards = { getMyMemberCard, getMemberCards, getMemberCheck }
+// The members among the dancers of one competitor, matched by name
+export function getCompetitorMembers(ctx: Ctx, competitorId: string): CompetitorMember[] {
+  const row = ctx.db.select().from(t.competitors).where(eq(t.competitors.id, String(competitorId))).get()
+  if (!row) return fail('Competitor not found.', 404)
+  const all = athleteCards(ctx)
+  return row.names.flatMap((name) => {
+    const card = all.find((c) => normal(c.name) === normal(name))
+    return card ? [{ name: card.name, membershipId: card.membershipId, memberYear: card.memberYear, year: year() }] : []
+  })
+}
+
+export const memberCards = { getMyMemberCard, getMemberCards, getMemberCheck, getCompetitorMembers }

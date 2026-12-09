@@ -42,7 +42,7 @@ export function PlaceChanges({ changes, narrow = false }: { changes: PlaceChange
       empty={{ title: 'No places change' }}
       columns={[
         { key: 'back', header: 'Back no.', cell: (c) => c.backNumber ?? '–', mono: true },
-        { key: 'who', header: 'Competitor', cell: (c) => <span className="font-medium">{competitorName(c.names)}</span>, hideBelow: narrow ? '2xl' : 'xl', ...(narrow ? {} : { detail: false as const }) },
+        { key: 'who', header: 'Competitor', wrap: true, cell: (c) => <span className="font-medium">{competitorName(c.names)}</span>, hideBelow: narrow ? '2xl' : 'xl', ...(narrow ? {} : { detail: false as const }) },
         { key: 'before', header: 'Before', cell: (c) => (c.before ? rangeText(c.before) : 'Removed'), mono: true },
         { key: 'after', header: 'After', cell: (c) => (c.after ? rangeText(c.after) : <span className="font-semibold text-danger">Removed</span>), mono: true, bold: true },
         ...(points ? [{ key: 'points', header: 'Points', cell: (c: PlaceChange) => (c.pointsBefore === c.pointsAfter ? c.pointsAfter : `${c.pointsBefore} → ${c.pointsAfter}`), mono: true }] : []),

@@ -1,5 +1,5 @@
 import { priceSampleEvents } from './db/sample-fees.ts'
-import type { EntryRequest, MemberClaimRow, MemberRoster, MemberRosterRow, RegistrationQuote } from '@bis/shared'
+import type { EntryRequest, MemberClaimRow, MemberRoster, MemberRosterRow, PaymentDetail, RegistrationQuote } from '@bis/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashPassword } from './auth/password.ts'
 import * as t from './db/schema.ts'
@@ -122,14 +122,41 @@ describe('entering a competition online', () => {
     const [waiting] = await app.ok<EntryRequest[]>('getEntryRequests', [], secretariat)
     expect(waiting).toMatchObject({ status: 'waiting', receipt: SHOT, requesterName: 'Naga Dancers' })
     expect((await app.call('getEntryRequests', [], team)).status).toBe(403)
+    // The sender sees their own screenshot through its address, and nobody else but the staff
+    const [mineFirst] = await app.ok<EntryRequest[]>('getMyEntryRequests', [], team)
+    expect(mineFirst).toMatchObject({ receiptUrl: `/api/entry-request-receipt/${waiting!.id}` })
+    expect(mineFirst!.receipt).toBeUndefined()
+    const seen = (cookie?: string) => app.app.inject({ method: 'GET', url: mineFirst!.receiptUrl!, headers: cookie ? { cookie } : {} })
+    for (const who of [team, secretariat, admin]) expect((await seen(who)).statusCode).toBe(200)
+    for (const who of [athlete, undefined]) expect((await seen(who)).statusCode).toBe(403)
     expect((await app.call('approveEntryRequest', [waiting!.id], team)).status).toBe(403)
 
+    // While it waits, the form can grey the event out; once approved, it is an entered event
+    expect((await entrantsOf(team)).find((r) => r.competitorId === waiting!.competitorId)).toMatchObject({ waitingEventIds: [events.solo1], enteredEventIds: [] })
     await app.ok('approveEntryRequest', [waiting!.id], secretariat)
+    expect((await entrantsOf(team)).find((r) => r.competitorId === waiting!.competitorId)).toMatchObject({ waitingEventIds: [], enteredEventIds: [events.solo1] })
     const entries = app.db.select().from(t.entries).all().filter((e) => e.competitorId === waiting!.competitorId)
     expect(entries.map((e) => e.eventId)).toEqual([events.solo1])
     const payment = app.db.select().from(t.payments).all().find((p) => p.id === entries[0]!.paymentId)!
     expect(payment).toMatchObject({ teamId: 'team-1', method: 'gcash', referenceNumber: 'GC123', receipt: SHOT, status: 'approved' })
     expect((await app.call('approveEntryRequest', [waiting!.id], secretariat)).status).toBe(409)
+    // The screenshot stays visible on the payment, to the admin and the secretariat only
+    const detail = (await app.ok<PaymentDetail[]>('getPaymentDetails', [], admin)).find((p) => p.id === payment.id)!
+    expect(detail.receiptUrl).toBe(`/api/payment-receipt/${payment.id}`)
+    const shown = (cookie?: string) => app.app.inject({ method: 'GET', url: detail.receiptUrl!, headers: cookie ? { cookie } : {} })
+    for (const staff of [admin, secretariat]) {
+      const res = await shown(staff)
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['content-type']).toBe('image/png')
+    }
+    // The team that paid sees it in its payment history too
+    const { payments: mine } = await app.ok<MemberRoster>('getMyRoster', [], team)
+    expect(mine.find((p) => p.id === payment.id)?.receiptUrl).toBe(detail.receiptUrl)
+    // Each row says whose entries it pays for, and in which events
+    expect(mine.find((p) => p.id === payment.id)).toMatchObject({ names: ['Ana Cruz'], eventNumbers: [1] })
+    expect((await shown(team)).statusCode).toBe(200)
+    expect((await shown(athlete)).statusCode).toBe(403)
+    expect((await shown()).statusCode).toBe(403)
     // Already entered, so asking again is refused
     expect((await app.call('submitEntryRequest', [request(waiting!.competitorId, [events.solo1])], team)).error).toMatch(/Already entered/)
   })

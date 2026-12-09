@@ -599,6 +599,12 @@ export interface MemberRosterRow {
   backNumber: number | null
   teamName: string
   entries: number
+  // The events already entered, and those with an entry request waiting; the entry form greys these out
+  enteredEventIds: Id[]
+  waitingEventIds: Id[]
+  // What decides which events fit them: each dancer's birth date and the province they enter from
+  birthDates: string[]
+  province: string
 }
 
 export interface MemberPaymentRow {
@@ -609,6 +615,20 @@ export interface MemberPaymentRow {
   amountDue: number
   amountPaid: number | null
   status: PaymentStatus
+  // Where the payment screenshot can be seen, when one was sent online
+  receiptUrl: string | null
+  // Whose entries it pays for and in which events, so each row says what it is for
+  names: string[]
+  eventNumbers: number[]
+  eventIds: Id[]
+  // When the secretariat confirmed it
+  paidAt: string | null
+}
+
+// A membership payment for one of the team's athletes, as it appears in the athlete's history
+export interface MemberMembershipPaymentRow extends MembershipEvent {
+  athleteId: Id
+  athleteName: string
 }
 
 // One person on a team's or coach's list: an athlete account, a name on an entry form, or both, matched by name
@@ -631,6 +651,8 @@ export interface MemberRoster {
   competitions: { id: Id; name: string; date: string }[]
   events: MemberRosterEvent[]
   payments: MemberPaymentRow[]
+  // A team's membership payments for its athletes, newest first
+  membershipPayments: MemberMembershipPaymentRow[]
   membership: { memberYear: number | null; summitYear: number | null; membershipId?: string | null; summits?: string[] } | null
 }
 
@@ -692,6 +714,8 @@ export interface MembershipEvent {
   method?: string
   reference?: string
   reason?: string
+  // Where the payment screenshot can be seen, once the secretariat decided on it
+  receiptUrl?: string
 }
 
 // A change of team or coach the athlete asked for; the secretariat approves or turns it down
@@ -792,6 +816,18 @@ export interface MemberCheck {
   photo: string | null
   // Signed-in staff get the record's id, to open it
   recordId?: Id
+  // The dancer's public page, with every result, ranking and standing; for an athlete who has entered
+  competitorId?: Id
+  // A coach's Coaches Summit dates, newest first. Same access as the photo.
+  summits?: string[]
+}
+
+// A dancer of a competitor's entry who is a BOSS member, for the dancer's public page: who they are and whether active
+export interface CompetitorMember {
+  name: string
+  membershipId: string
+  memberYear: number | null
+  year: number
 }
 
 export type AthleteInput = Pick<AthleteProfile, 'name' | 'birthDate' | 'phone' | 'address' | 'province' | 'teamId' | 'coachId'>
@@ -823,6 +859,8 @@ export interface AthleteRow {
   requestedBirthDate: string
   requestedTeamName: string
   requestedCoachName: string
+  // Every membership payment sent, confirmed or turned down, oldest first
+  history: MembershipEvent[]
 }
 
 // Something the system tells an athlete: a payment decided on, a change approved or turned down
@@ -1199,7 +1237,8 @@ export interface EntryRequest {
   // Who sent it: a team's account or an athlete
   requesterRole: 'team' | 'athlete'
   requesterName: string
-  // Only the secretariat gets the screenshot back
+  // Where the sender and the staff can see the screenshot; the staff list also carries the picture itself
+  receiptUrl?: string
   receipt?: string
 }
 

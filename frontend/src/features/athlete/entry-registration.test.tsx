@@ -33,7 +33,7 @@ describe('entering a competition online', () => {
   it('lets a team send an entry with a screenshot, and the secretariat approves it', async () => {
     renderApp('/team/register', Role.Team, { id: 'member-sample-team' })
     const events = await screen.findByRole('list', { name: 'Events' })
-    const [first] = await within(events).findAllByRole('checkbox')
+    const first = (await within(events).findAllByRole('checkbox')).find((box) => !(box as HTMLInputElement).disabled)
     await userEvent.click(first!)
 
     // The fee shows before anything is sent
@@ -42,6 +42,10 @@ describe('entering a competition online', () => {
     expect(screen.queryByLabelText('Reference number')).not.toBeInTheDocument()
     await userEvent.upload(screen.getByLabelText('Payment screenshot'), new File(['x'], 'pay.png', { type: 'image/png' }))
     await userEvent.click(screen.getByRole('button', { name: 'Send to the secretariat' }))
+    // A dialog shows the details before anything is sent
+    const check = await screen.findByRole('dialog', { name: 'Send this entry?' })
+    expect(within(check).getByText('Competition')).toBeInTheDocument()
+    await userEvent.click(within(check).getByRole('button', { name: 'Confirm and send' }))
     expect(await screen.findByText('Sent to the secretariat')).toBeInTheDocument()
 
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Account' })).getByRole('link', { name: 'My requests' }))
@@ -66,13 +70,31 @@ describe('entering a competition online', () => {
     expect((await screen.findAllByText('Approved')).length).toBeGreaterThan(1)
   })
 
+  it('shows the team its own screenshot when a request is opened in My requests', async () => {
+    renderApp('/team/requests', Role.Team, { id: 'member-sample-team' })
+    // The table fills in once the requests arrive
+    const [row] = await screen.findAllByRole('row', { name: /Waiting|Approved|Not approved/ })
+    await userEvent.click(row!)
+    expect(await screen.findByText('Payment screenshot')).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: /^Payment screenshot for/ })).toBeInTheDocument()
+  })
+
   it('refuses to send without a screenshot', async () => {
     renderApp('/team/register', Role.Team, { id: 'member-sample-team' })
     const events = await screen.findByRole('list', { name: 'Events' })
-    const boxes = await within(events).findAllByRole('checkbox')
+    const boxes = (await within(events).findAllByRole('checkbox')).filter((box) => !(box as HTMLInputElement).disabled)
     await userEvent.click(boxes[1] ?? boxes[0]!)
     await userEvent.click(screen.getByRole('button', { name: 'Send to the secretariat' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Send a screenshot of your payment.'))
+  })
+
+  it('greys out an event the dancer is already entered in, with a note', async () => {
+    renderApp('/team/register', Role.Team, { id: 'member-sample-team' })
+    const events = await screen.findByRole('list', { name: 'Events' })
+    const rows = await within(events).findAllByRole('listitem')
+    const entered = rows.filter((row) => within(row).queryByText(/Already entered/))
+    expect(entered.length).toBeGreaterThan(0)
+    for (const row of entered) expect(within(row).getByRole('checkbox')).toBeDisabled()
   })
 
   it('says so when the account is not linked yet', async () => {

@@ -1,6 +1,6 @@
 import type { TeamMembershipRow } from '@bis/shared'
 import { useRef, useState, type FormEvent } from 'react'
-import { Badge, Button, EmptyState, ErrorState, Input, Select, SkeletonList, toast } from '../../components/ui/index.ts'
+import { Badge, Button, Dialog, EmptyState, ErrorState, Input, Select, SkeletonList, toast } from '../../components/ui/index.ts'
 import { useRequestTeamMembership, useTeamMembership } from '../../hooks/index.ts'
 import { formatPeso } from '../../lib/format.ts'
 import { screenshotImage } from '../../lib/image.ts'
@@ -21,6 +21,7 @@ export function TeamMembership() {
   const [method, setMethod] = useState('')
   const [receipt, setReceipt] = useState<string | null>(null)
   const [error, setError] = useState<string | undefined>()
+  const [confirming, setConfirming] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
 
   if (page.isError) return <ErrorState onRetry={() => void page.refetch()} />
@@ -41,21 +42,31 @@ export function TeamMembership() {
     }
   }
 
+  // Checks the form, then asks the sender to look it over before it goes to the secretariat
   function submit(event: FormEvent) {
     event.preventDefault()
     if (picked.length === 0) return setError('Choose the athletes you are paying for.')
     if (!how.trim()) return setError('Say how you paid.')
     if (!receipt) return setError('Send a screenshot of your payment.')
     setError(undefined)
+    setConfirming(true)
+  }
+
+  function confirmSend() {
+    if (!receipt) return
     send.mutate(
       { athleteIds: picked.map((a) => a.id), method: how, receipt },
       {
         onSuccess: () => {
           toast.success('Payment sent to the secretariat')
+          setConfirming(false)
           setChosen([])
           setReceipt(null)
         },
-        onError: (e) => setError(e.message),
+        onError: (e) => {
+          setConfirming(false)
+          setError(e.message)
+        },
       },
     )
   }
@@ -152,6 +163,39 @@ export function TeamMembership() {
           </form>
         </div>
       )}
+
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title="Send this payment?"
+        description="Check the details. The secretariat confirms the membership when the money arrives."
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button disabled={send.isPending} onClick={confirmSend}>
+              {send.isPending ? 'Sending…' : 'Confirm and send'}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <dl className="divide-y divide-neutral-100 border-y border-neutral-200 text-small">
+            {[
+              ['Athletes', picked.map((a) => a.name).join(', ')],
+              ['Total', formatPeso(fee * picked.length)],
+              ['Paid with', how],
+            ].map(([label, value]) => (
+              <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 py-2.5">
+                <dt className="text-neutral-500">{label}</dt>
+                <dd className="font-medium text-neutral-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {receipt && <img src={receipt} alt="Your payment screenshot" className="h-28 w-auto max-w-full self-start border border-neutral-200 object-contain" />}
+        </div>
+      </Dialog>
     </AccountSection>
   )
 }
