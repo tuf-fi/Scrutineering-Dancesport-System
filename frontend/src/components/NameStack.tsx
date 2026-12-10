@@ -25,6 +25,3 @@ export function NameList({ names, label = 'Dancers' }: { names: string[]; label?
     </div>
   )
 }
-
-// A side panel's title: everyone for a couple, the first name and a count for a group
-export const namesTitle = (names: string[]) => (names.length > 2 ? `${names[0]} +${names.length - 1} more` : names.join(' & '))

@@ -1,5 +1,5 @@
 import { Role, listedInBicolAthletes, type AdjudicatorAssignment, type CompetitorHistoryLine, type PaymentStatus, type RankingFilter } from '@bis/shared'
-import { and, asc, desc, eq, inArray, sql, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
 import {
@@ -31,6 +31,18 @@ export const reads = {
   getCompetition: (ctx: Ctx, id: string) =>
     toCompetition(found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, id)).get(), 'Competition')),
 
+  // Events whose rounds have begun: nobody can be entered in them any more
+  getStartedEventIds: (ctx: Ctx, competitionId: string): string[] => [
+    ...new Set(
+      ctx.db
+        .select({ eventId: t.rounds.eventId })
+        .from(t.rounds)
+        .innerJoin(t.events, eq(t.events.id, t.rounds.eventId))
+        .where(and(eq(t.events.competitionId, String(competitionId)), ne(t.rounds.status, 'pending')))
+        .all()
+        .map((r) => r.eventId),
+    ),
+  ],
   getEvents: (ctx: Ctx, competitionId?: string) =>
     ctx.db
       .select()

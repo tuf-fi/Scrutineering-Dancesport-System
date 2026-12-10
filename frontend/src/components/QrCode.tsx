@@ -14,7 +14,7 @@ export function QrCode({ value, label, size = 128, logo }: { value: string; labe
     return () => {
       current = false
     }
-  }, [value])
+  }, [value, logo])
 
   if (!src) return <Skeleton style={{ width: size, height: size }} />
   const qr = <img src={src} alt={label} width={size} height={size} className="print-exact bg-white" />

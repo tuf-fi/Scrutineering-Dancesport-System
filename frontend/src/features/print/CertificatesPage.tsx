@@ -2,7 +2,7 @@ import { certificatePage, type CertificateLayout } from '@bis/shared'
 import { useParams } from 'react-router'
 import { EmptyState } from '../../components/ui/index.ts'
 import { useCatalog, useCertificateLayout } from '../../hooks/index.ts'
-import { competitorName, eventCode, eventDances, ordinal, placeRange, sheetDate } from '../../lib/format.ts'
+import { certificateGrade, competitorName, eventCode, eventDances, ordinal, placeRange, sheetDate } from '../../lib/format.ts'
 import { CertificateSheet } from './CertificateSheet.tsx'
 import { certificateSignatures } from './certificateSignatures.ts'
 import { PrintState } from './PrintState.tsx'
@@ -30,7 +30,7 @@ export function CertificatesPage() {
   const { rows: placed, byId, failed, retry } = useFinalRows(eventId)
   // Last place prints first and 1st last, so the pile is in order when it is handed out from the top
   const rows = [...placed].sort((a, b) => b.place - a.place)
-  const { eventGrade } = useCatalog()
+  const { ageGroupLabel } = useCatalog()
   const layout = useCertificateLayout()
 
   return (
@@ -64,7 +64,7 @@ export function CertificatesPage() {
                       team: c?.teamName ?? '',
                       place: placeRange(r) ?? ordinal(r.place),
                       event: `${eventCode(event)} ${eventDances(event)}`,
-                      grade: eventGrade(event),
+                      grade: certificateGrade(event, ageGroupLabel),
                       number: typeof c?.backNumber === 'number' ? String(c.backNumber) : '',
                       venue: competition.venue,
                       date,

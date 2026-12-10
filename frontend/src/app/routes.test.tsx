@@ -226,6 +226,16 @@ describe('coach and team account pages', () => {
     expect(screen.getByRole('heading', { name: 'Password' })).toBeInTheDocument()
   })
 
+  it('lets a coach redraw the signature printed on their ID card', async () => {
+    renderApp('/coach/edit', Role.Coach, { id: 'member-sample-coach' })
+    expect(await screen.findByAltText('Your signature')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Redraw signature' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Sign your ID card' })
+    expect(within(dialog).getByRole('button', { name: 'Save signature' })).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sign your ID card' })).not.toBeInTheDocument())
+  })
+
   it('shows the notifications of a coach, and a picture and details to edit like the athlete', async () => {
     renderApp('/coach/notifications', Role.Coach, { id: 'member-sample-coach' })
     expect(await screen.findByText('You are linked to Ramon Villanueva')).toBeInTheDocument()

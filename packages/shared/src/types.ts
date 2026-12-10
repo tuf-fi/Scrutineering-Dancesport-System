@@ -575,6 +575,8 @@ export interface MemberAccount {
   province: string
   address: string
   photo: string | null
+  // The handwritten signature as a PNG data URL; null until it is drawn at the first sign-in
+  signature: string | null
   // Set once the secretariat approves the claim
   linked: { id: string; name: string } | null
   claim: { id: string; name: string; requestedAt: string } | null
@@ -749,6 +751,8 @@ export interface AthleteProfile {
   request: MembershipRequest | null
   // A small picture as a data URL, or null for the initials
   photo: string | null
+  // The handwritten signature as a PNG data URL; null until it is drawn at the first sign-in
+  signature: string | null
   history: MembershipEvent[]
   changeRequest: ProfileChangeRequest | null
   // False until they open the link in the confirmation email
@@ -784,6 +788,8 @@ export interface MemberCard {
   membershipId: string
   name: string
   photo: string | null
+  // The handwritten signature as a PNG data URL; null until it is drawn at the first sign-in
+  signature: string | null
   // YYYY-MM-DD for an athlete; empty for a coach or when not known
   birthDate: string
   teamName: string

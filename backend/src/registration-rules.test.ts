@@ -1,6 +1,6 @@
 import { priceSampleEvents } from './db/sample-fees.ts'
 import { type Coach, type CompetitorDetails, type CompetitorRow, type ImportResult, type RegistrationQuote, type RegistrationResult } from '@bis/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { hashPassword } from './auth/password.ts'
 import * as t from './db/schema.ts'
 import { startTestApp, type TestApp } from './testing.ts'
@@ -35,6 +35,8 @@ const event = (number: number, over: Record<string, unknown> = {}) => ({
 const rows = () => app.ok<CompetitorRow[]>('getCompetitorRows', [], secretariat)
 
 beforeAll(async () => {
+  // The competition below is dated 2026-12-06 and cannot be saved once that has passed
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-02T09:00:00+08:00'), shouldAdvanceTime: true })
   app = await startTestApp({ seed: false })
   for (const [id, username, role] of [['s1', 'admin', 'admin'], ['s2', 'secretariat', 'secretariat']] as const) {
     app.db.insert(t.staffUsers).values({ id, name: username, username: `${username}@sample.example`, role, passwordHash: hashPassword('pw-' + username), disabled: false }).run()

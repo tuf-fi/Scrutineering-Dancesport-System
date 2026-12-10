@@ -1,6 +1,6 @@
 import { membershipPaidText, Role, type AthleteRecord, type AthleteRow, type CompetitorRow } from '@bis/shared'
 import { Check, Hash, IdCard, ListPlus, Pencil, Receipt, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Badge, Button, Dialog, ErrorState, IconButton, Input, PageHeader, SearchField, Select, Table, Textarea, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
 import { DeleteDialog } from '../../components/DeleteDialog.tsx'
@@ -110,14 +110,12 @@ export function AthletesPage() {
   const teamId = params.get('team') ?? 'all'
   // A notification opens the payment itself (?payment=<athlete id>), where it is confirmed or turned down
   const paymentId = params.get('payment')
-  const opened = useRef<string | null>(null)
-  useEffect(() => {
-    if (!paymentId || opened.current === paymentId) return
-    const athlete = athletes.data?.find((a) => a.id === paymentId)
-    if (!athlete) return
-    opened.current = paymentId
-    setViewing(athlete)
-  }, [paymentId, athletes.data])
+  const [opened, setOpened] = useState<string | null>(null)
+  const linked = paymentId && opened !== paymentId ? athletes.data?.find((a) => a.id === paymentId) : undefined
+  if (linked) {
+    setOpened(linked.id)
+    setViewing(linked)
+  }
   const closePayment = () => {
     setViewing(null)
     if (params.has('payment')) setParams((p) => (p.delete('payment'), p), { replace: true })

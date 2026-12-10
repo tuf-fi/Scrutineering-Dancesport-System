@@ -54,6 +54,7 @@ function toAccount(ctx: Ctx, row: typeof t.memberAccounts.$inferSelect): MemberA
     province: row.province,
     address: row.address,
     photo: row.photo,
+    signature: row.signature ?? null,
     linked: row.linkedId && linked !== null ? { id: row.linkedId, name: linked } : null,
     claim: row.claimId && claim !== null ? { id: row.claimId, name: claim, requestedAt: row.claimedAt ?? '' } : null,
     changeRequest: row.changeRequest ?? null,

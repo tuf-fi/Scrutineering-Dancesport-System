@@ -1,5 +1,5 @@
 import { GripVertical, IdCard, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { usePagination } from '../../hooks/usePagination.ts'
 import { cn } from '../../lib/cn.ts'
 import { Drawer } from './Drawer.tsx'
@@ -149,15 +149,13 @@ export function Table<T>({
   const [dragKey, setDragKey] = useState<string | null>(null)
   const [overKey, setOverKey] = useState<string | null>(null)
   const open = onRowClick ?? (detailTitle ? (row: T) => (setSection('details'), setDetail(row)) : undefined)
-  const openedKey = useRef<string | null>(null)
-  useEffect(() => {
-    if (!openKey || openedKey.current === openKey || !detailTitle) return
-    const row = rows.find((r) => rowKey(r) === openKey)
-    if (!row) return
-    openedKey.current = openKey
+  const [openedKey, setOpenedKey] = useState<string | null>(null)
+  const linked = openKey && openedKey !== openKey && detailTitle ? rows.find((r) => rowKey(r) === openKey) : undefined
+  if (linked) {
+    setOpenedKey(openKey!)
     setSection('details')
-    setDetail(row)
-  }, [openKey, rows, rowKey, detailTitle])
+    setDetail(linked)
+  }
 
   // Buttons, links and fields inside a row do their own thing
   const fromControl = (e: MouseEvent | KeyboardEvent) =>

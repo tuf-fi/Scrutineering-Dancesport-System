@@ -43,6 +43,8 @@ export const useChangeMyPassword = () =>
 
 export const useSaveMyPhoto = () => useWrite((photo: string | null) => api.saveMyPhoto(actor(), photo), ['my-athlete', 'my-member-card'])
 
+export const useSaveMyIdSignature = () => useWrite((signature: string) => api.saveMySignature(actor(), signature), ['my-athlete', 'my-member', 'my-member-card'])
+
 export const useSignOutEverywhere = () => useMutation({ mutationFn: () => api.signOutEverywhere(actor()) })
 
 // Results and entries of the competitors that carry the athlete's name; it all comes from the database

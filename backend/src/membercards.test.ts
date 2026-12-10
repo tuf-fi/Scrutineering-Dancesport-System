@@ -57,6 +57,24 @@ describe('member ID cards', () => {
   })
 })
 
+describe('the signature on the card', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+
+  it('is drawn once by the athlete and printed on their card', async () => {
+    expect((await app.ok<MyMemberCard>('getMyMemberCard', [], athlete)).card!.signature).toBeNull()
+    expect((await app.call('saveMySignature', ['not a picture'], athlete)).status).toBe(400)
+    expect((await app.call('saveMySignature', [PNG], secretariat)).status).toBe(403)
+    await app.ok('saveMySignature', [PNG], athlete)
+    expect((await app.ok<MyMemberCard>('getMyMemberCard', [], athlete)).card!.signature).toBe(PNG)
+  })
+
+  it('is the same for a coach, and a team has none', async () => {
+    await app.ok('saveMySignature', [PNG], coachCookie)
+    const team = await app.signIn.memberSignUp('team', 'Naga Team', 'naga@test.example', 'a-long-password')
+    expect((await app.call('saveMySignature', [PNG], team)).status).toBe(403)
+  })
+})
+
 describe('the public check behind the QR code', () => {
   it('shows who the member is and whether they are active, with the photo only for the code on the card', async () => {
     const { card } = await app.ok<MyMemberCard>('getMyMemberCard', [], athlete)

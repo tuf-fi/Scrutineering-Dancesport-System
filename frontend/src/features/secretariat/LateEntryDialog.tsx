@@ -1,7 +1,7 @@
 import { PaymentStatus, entryBlock, type LateEntryRow } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, SearchField, Select, toast } from '../../components/ui/index.ts'
-import { useCompetitorRows, useCreateLateEntry, useEvents, useUpdateLateEntry, useCatalog } from '../../hooks/index.ts'
+import { useCompetitionEntries, useStartedEventIds, useCompetitorRows, useCreateLateEntry, useEvents, useUpdateLateEntry, useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
 import { competitorName, eventCode, eventDances } from '../../lib/format.ts'
 
@@ -30,6 +30,10 @@ function LateEntryForm({
   const [failure, setFailure] = useState<string | null>(null)
 
   const event = events.data?.find((e) => e.id === eventId)
+  const started = new Set(useStartedEventIds(competitionId).data ?? [])
+  const entries = useCompetitionEntries(competitionId)
+  // Who is already in the chosen event, scratched or not: the server refuses to enter them twice
+  const taken = new Set((entries.data ?? []).filter((e) => e.eventId === eventId).map((e) => e.competitorId))
   const needle = query.trim().toLowerCase()
   // Solo events take one dancer, couple events take two
   const matches = needle
@@ -75,8 +79,9 @@ function LateEntryForm({
           {[...(events.data ?? [])]
             .sort((a, b) => a.number - b.number)
             .map((ev) => (
-              <option key={ev.id} value={ev.id}>
+              <option key={ev.id} value={ev.id} disabled={started.has(ev.id) && ev.id !== entry?.eventId}>
                 {eventCode(ev)} {eventDances(ev)} · {eventGrade(ev)}
+                {started.has(ev.id) ? ' · Already started' : ''}
               </option>
             ))}
         </Select>
@@ -93,7 +98,7 @@ function LateEntryForm({
             <ul aria-label="Matching competitors" className="overflow-hidden rounded-md border border-neutral-200">
               {matches.map((c) => {
                 // One who cannot enter the chosen event is greyed out with why
-                const why = event ? entryBlock(c, event, catalog) : null
+                const why = !event ? null : taken.has(c.id) ? 'Already entered in this event.' : entryBlock(c, event, catalog)
                 return (
                 <li key={c.id} className="border-b border-neutral-100 last:border-b-0">
                   <button

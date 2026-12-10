@@ -1,4 +1,4 @@
-import { PayMethod, entryBlock, type CompetitorDetails, type Event } from '@bis/shared'
+import { PayMethod, entryBlock, type CompetitorDetails } from '@bis/shared'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
@@ -12,21 +12,18 @@ import {
   useMyEntryRequests,
   useQuoteMyEntries,
   useSubmitEntryRequest,
+  useStartedEventIds,
   useCatalog,
 } from '../../hooks/index.ts'
 import { usePagination } from '../../hooks/usePagination.ts'
 import { cn } from '../../lib/cn.ts'
-import { competitorName, eventCode, eventDances, formatDate, formatDateTime, formatPeso, todayIso } from '../../lib/format.ts'
+import { competitorName, eventCode, eventDances, formatDate, formatDateTime, formatPeso, todayIso, namesTitle } from '../../lib/format.ts'
 import { screenshotImage } from '../../lib/image.ts'
 import { AccountSection } from './AccountSection.tsx'
 import { NewEntrant } from './NewEntrant.tsx'
-import { NameList, NameStack, namesTitle } from '../../components/NameStack.tsx'
+import { NameList, NameStack } from '../../components/NameStack.tsx'
 import { ScreenshotPanel } from '../../components/ScreenshotPanel.tsx'
 import { WarningList } from '../../components/WarningList.tsx'
-
-// The events a dancer or couple can enter: solo events for one name, couple events for two, in their own age group
-const fits = (event: Event, names: string[], ageGroup: string | null | undefined) =>
-  event.isSolo === (names.length === 1) && (!ageGroup || event.ageGroup === ageGroup)
 
 // The organizer names the ways to pay ("Bank transfer"); the entry stores one of GCash, Maya or bank
 const payMethodOf = (name: string): PayMethod => (/gcash/i.test(name) ? PayMethod.GCash : /maya/i.test(name) ? PayMethod.Maya : PayMethod.Bank)
@@ -55,20 +52,27 @@ export function RegisterPage({ who }: { who: 'team' | 'athlete' }) {
   const list = entrants.data ?? []
   const dancer = list.find((r) => r.competitorId === competitorId) ?? list[0]
   const events = useEvents(activeCompetition || undefined)
-  const eligible = useMemo(() => (dancer ? (events.data ?? []).filter((e) => fits(e, dancer.names, dancer.ageGroup)) : []), [events.data, dancer])
-  // Why an event does not apply to them: already entered, a request waiting, or the age, province and other rules
+  const started = useStartedEventIds(activeCompetition)
+  // Every event is listed; those that do not apply are greyed out with why
+  // Why an event does not apply to them: started, already entered, a request waiting, or the solo, age and province rules
   const blocked = useMemo(() => {
     const reasons = new Map<string, string>()
     if (!dancer) return reasons
     const details = { province: dancer.province, dancers: dancer.birthDates.map((birthDate) => ({ birthDate })) } as CompetitorDetails
-    for (const e of eligible) {
+    for (const e of events.data ?? []) {
       const rule = entryBlock({ names: dancer.names, ageGroup: dancer.ageGroup, details }, e, catalog)
       if (rule) reasons.set(e.id, rule.replace(/^E\d+: /, ''))
     }
+    for (const id of started.data ?? []) reasons.set(id, 'Already started.')
     for (const id of dancer.waitingEventIds) reasons.set(id, 'A request for it is waiting for the secretariat.')
     for (const id of dancer.enteredEventIds) reasons.set(id, 'Already entered.')
     return reasons
-  }, [dancer, eligible, catalog])
+  }, [dancer, events.data, started.data, catalog])
+  // The ones they can enter come first, each group in event number order
+  const eligible = useMemo(
+    () => (dancer ? [...(events.data ?? [])].sort((a, b) => Number(blocked.has(a.id)) - Number(blocked.has(b.id)) || a.number - b.number) : []),
+    [events.data, dancer, blocked],
+  )
   const ids = chosen.filter((id) => !blocked.has(id) && eligible.some((e) => e.id === id))
   const quote = useQuoteMyEntries(dancer?.competitorId ?? '', ids)
   const { page, setPage, pageSize, total, pageItems } = usePagination(eligible, `${activeCompetition}|${dancer?.competitorId}`)

@@ -8,7 +8,8 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
       'From the entry form: for each dancer the name, date of birth, address, email and contact number; the province, the team and the coach; and the year the membership was paid.',
       'For a team or a coach: the name, a contact person, a contact number and an email. For a coach, also the years the membership and the Coaches Summit were paid.',
       'For an athlete account: the name, email and a scrambled form of the password (never the password itself), and the details the athlete fills in on their own page (date of birth, contact number, address, province, team and coach).',
-      'For payments: the amount, how it was paid, the reference number and who recorded it. Card details and bank logins are never kept.',
+      'For payments: the amount, how it was paid, the reference number and who recorded it, and the screenshot of the payment you send. A screenshot is kept with the payment history after the payment is confirmed or turned down. Card details and bank logins are never kept.',
+      'For the ID card of an athlete or a coach: the photo and the signature you draw (the e-signature). Both are printed on the card.',
     ],
   },
   {
@@ -20,7 +21,9 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
   {
     title: 'Who sees it',
     body: [
-      'Only the organizer’s staff see dates of birth, addresses, emails, contact numbers and payments. An athlete who signs in sees only their own page.',
+      'Only the organizer’s staff see dates of birth, addresses, emails and contact numbers. Payments and their screenshots are seen by the staff and by the athlete or team they belong to. An athlete who signs in sees only their own page.',
+      'Anyone can see on a dancer’s public page their membership ID, whether the membership is active, until when, and the years they competed. The photo is shown to someone who scans the code on the card, to staff and to the member.',
+      'An ID card shows the photo, name, date of birth, province, team, coach and signature to whoever holds it.',
       'Results, placings, points, dancer names and team names are public, because that is what a published result is. Many dancers are minors, so the entry form should be signed with a parent’s or guardian’s agreement.',
     ],
   },

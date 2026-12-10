@@ -18,6 +18,7 @@ import { EntryRequestsList, RegisterPage } from './EntryRegistration.tsx'
 import { Notifications } from './Notifications.tsx'
 import type { Todo } from './todos.ts'
 import { PhotoField } from './PhotoField.tsx'
+import { SignatureField } from './SignaturePrompt.tsx'
 import { MemberDancers } from './MemberDancers.tsx'
 import { MyEntries } from './MyEntries.tsx'
 import { MyRankings } from './MyRankings.tsx'
@@ -291,6 +292,7 @@ function EditAccount() {
   return (
     <AccountSection title="Edit account" note="Only the secretariat sees these. They use them for your entry form.">
       <PhotoField profile={account} useSave={useSaveMyMemberPhoto} />
+      {!team && <SignatureField signature={account.signature} />}
       <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         <Input label={team ? 'Team name' : 'Full name'} required value={name} onChange={(e) => setName(e.target.value)} error={error} hint={team ? undefined : 'A new name is sent to the secretariat to approve.'} />
         <Input label="Email" value={account.email} disabled readOnly />

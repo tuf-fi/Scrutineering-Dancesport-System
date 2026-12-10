@@ -4,6 +4,7 @@ import { Button, Input, Select, toast } from '../../components/ui/index.ts'
 import { useTeams, useCoaches, useSaveMyAthlete } from '../../hooks/index.ts'
 import { AccountSection } from './AccountSection.tsx'
 import { PhotoField } from './PhotoField.tsx'
+import { SignatureField } from './SignaturePrompt.tsx'
 
 export function EditAccount({ page }: { page: AthleteData }) {
   const { profile } = page
@@ -36,6 +37,7 @@ export function EditAccount({ page }: { page: AthleteData }) {
   return (
     <AccountSection title="Edit account" note="Only the secretariat sees these. They use them for your entry form.">
       <PhotoField profile={profile} />
+      <SignatureField signature={profile.signature} />
       <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         <Input label="Full name" required value={name} onChange={(e) => setName(e.target.value)} error={error} hint="A new name is sent to the secretariat to approve." />
         <Input label="Email" value={profile.email} disabled readOnly />

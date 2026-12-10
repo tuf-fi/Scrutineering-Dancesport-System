@@ -2,11 +2,11 @@ import type { EntryRequest } from '@bis/shared'
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { NameList, NameStack, namesTitle } from '../../components/NameStack.tsx'
+import { NameList, NameStack } from '../../components/NameStack.tsx'
 import { WarningList } from '../../components/WarningList.tsx'
 import { Badge, Button, Dialog, ErrorState, IconButton, PageHeader, SearchField, Select, Table, Textarea, Toolbar, toast } from '../../components/ui/index.ts'
 import { useApproveEntryRequest, useEntryRequests, useRejectEntryRequest } from '../../hooks/index.ts'
-import { competitorName, formatDateTime, formatPeso } from '../../lib/format.ts'
+import { competitorName, formatDateTime, formatPeso, namesTitle } from '../../lib/format.ts'
 
 type Filter = 'waiting' | 'all'
 const TONE = { waiting: 'gold', approved: 'success', rejected: 'danger' } as const

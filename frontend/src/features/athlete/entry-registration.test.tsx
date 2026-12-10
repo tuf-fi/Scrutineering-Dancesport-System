@@ -91,8 +91,15 @@ describe('entering a competition online', () => {
   it('greys out an event the dancer is already entered in, with a note', async () => {
     renderApp('/team/register', Role.Team, { id: 'member-sample-team' })
     const events = await screen.findByRole('list', { name: 'Events' })
-    const rows = await within(events).findAllByRole('listitem')
-    const entered = rows.filter((row) => within(row).queryByText(/Already entered/))
+    await within(events).findAllByRole('listitem')
+    // Greyed events are listed after the ones that can be entered, so walk the pages until one shows
+    const shown = () => within(screen.getByRole('list', { name: 'Events' })).getAllByRole('listitem').filter((row) => within(row).queryByText(/Already entered/))
+    let next = screen.queryByRole('button', { name: 'Next page' }) as HTMLButtonElement | null
+    while (shown().length === 0 && next && !next.disabled) {
+      await userEvent.click(next)
+      next = screen.queryByRole('button', { name: 'Next page' }) as HTMLButtonElement | null
+    }
+    const entered = shown()
     expect(entered.length).toBeGreaterThan(0)
     for (const row of entered) expect(within(row).getByRole('checkbox')).toBeDisabled()
   })

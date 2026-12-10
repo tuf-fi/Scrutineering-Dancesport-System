@@ -45,24 +45,28 @@ export function CardFront({ card, cut }: { card: MemberCard; cut?: boolean }) {
   const { catalog, ageGroupLabel } = useCatalog()
   const born = card.birthDate ? Number(card.birthDate.slice(0, 4)) : null
   const group = born ? ageGroupForBirthYear(born, catalog.ageGroups) : null
+  const dob = ['Born', card.birthDate ? formatDate(card.birthDate) : ''] as [string, string]
   const rows: Array<[string, string]> =
     card.kind === 'athlete'
       ? [
-          ['Born', card.birthDate ? formatDate(card.birthDate) : ''],
+          dob,
           ['Age group', group ? ageGroupLabel(group) : ''],
           ['Team', card.teamName],
           ['Province', card.province],
           ['Coach', card.coachName],
         ]
       : [
+          dob,
           ['Province', card.province],
-          ['Summit', card.lastSummit ? formatDate(card.lastSummit) : ''],
         ]
 
   return (
     <Face label={`ID card front, ${card.name}`} cut={cut}>
       <header className="flex h-[11mm] shrink-0 items-center justify-between bg-black px-[4mm]">
-        <img src={bossLogo} alt="BOSS" className="h-[7.5mm] w-auto select-none" />
+        <span className="flex items-center gap-[2.5mm]">
+          <img src={bossLogo} alt="BOSS" className="h-[7.5mm] w-auto select-none" />
+          <img src={bgdtLogo} alt="Bicol Grassroot Dancesport Tournament" className="h-[7.5mm] w-auto select-none" />
+        </span>
         <span className="text-[7pt] font-bold uppercase tracking-[0.2em] text-white">{KIND[card.kind]}</span>
       </header>
 
@@ -113,8 +117,11 @@ export function CardBack({ card, cut }: { card: MemberCard; cut?: boolean }) {
         </div>
       </div>
       <footer className="flex items-end justify-between gap-[3mm] px-[4mm] pb-[3mm] pt-[2mm]">
-        <span className="flex w-[36mm] flex-col gap-[0.8mm] border-t border-neutral-900 pt-[0.8mm]">
-          <Label>Member's signature</Label>
+        <span className="flex w-[36mm] flex-col">
+          {card.signature && <img src={card.signature} alt="" className="print-exact h-[7mm] w-auto max-w-full select-none self-center object-contain" />}
+          <span className="border-t border-neutral-900 pt-[0.8mm]">
+            <Label>Member's signature</Label>
+          </span>
         </span>
         <span className="max-w-[34mm] text-right text-[4.6pt] leading-snug text-neutral-500">Property of BOSS. If found, please return it to the BOSS secretariat.</span>
       </footer>

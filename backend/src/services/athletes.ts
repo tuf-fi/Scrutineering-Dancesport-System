@@ -12,7 +12,7 @@ import { claimOf } from './athleteRecords.ts'
 import { reads } from './reads.ts'
 import { changeMemberPassword, isMember, markMemberNotificationsRead, memberHistory, memberNotifications, signOutMember } from './members.ts'
 import { markStaffNotificationsRead, staffNotifications } from './staffAlerts.ts'
-import { MIN_PASSWORD, checkPhoto, clean, giveAthleteMembershipId, historyOf, syncMembership, syncPerson } from './shared.ts'
+import { MIN_PASSWORD, checkPhoto, checkSignature, clean, giveAthleteMembershipId, historyOf, syncMembership, syncPerson } from './shared.ts'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -35,6 +35,7 @@ const toProfile = (r: AthleteRowDb): AthleteProfile => ({
   membershipId: r.membershipId ?? null,
   request: r.request ?? null,
   photo: r.photo ?? null,
+  signature: r.signature ?? null,
   history: historyOf(r),
   changeRequest: r.changeRequest ?? null,
   emailVerified: r.emailVerified,
@@ -200,6 +201,18 @@ export const athletes = {
     const value = checkPhoto(photo)
     ctx.db.update(t.athletes).set({ photo: value }).where(eq(t.athletes.id, row.id)).run()
     return toProfile({ ...row, photo: value })
+  },
+
+  // The signature printed on the ID card, drawn at the first sign-in; it can be drawn again
+  saveMySignature(ctx: Ctx, signature: string): void {
+    const value = checkSignature(signature)
+    if (isMember(ctx)) {
+      const user = actor(ctx)
+      if (user.role !== Role.Coach) return fail('Only athletes and coaches sign their ID.', 403)
+      ctx.db.update(t.memberAccounts).set({ signature: value }).where(eq(t.memberAccounts.id, user.id)).run()
+      return
+    }
+    ctx.db.update(t.athletes).set({ signature: value }).where(eq(t.athletes.id, mine(ctx).id)).run()
   },
 
   getMyNotifications(ctx: Ctx): AthleteNotification[] {

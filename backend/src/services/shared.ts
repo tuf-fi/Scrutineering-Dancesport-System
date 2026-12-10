@@ -165,6 +165,12 @@ export function checkPhoto(photo: unknown): string {
   return photo
 }
 
+// A drawn signature: a small PNG
+export function checkSignature(signature: unknown): string {
+  if (typeof signature !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature) || signature.length > 200_000) return fail('Draw your signature again.')
+  return signature
+}
+
 export const toPin = (r: typeof t.adjudicatorPins.$inferSelect): AdjudicatorPin => ({
   competitionId: r.competitionId,
   adjudicatorId: r.adjudicatorId,

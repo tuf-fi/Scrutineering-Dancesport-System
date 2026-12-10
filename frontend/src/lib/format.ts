@@ -167,6 +167,11 @@ export const defaultAgeGroupLabel = (id: string) => ageGroupName(DEFAULT_AGE_GRO
 export const eventGrade = (event: Pick<Event, 'ageGroup' | 'class' | 'discipline'>, ageGroupLabel: (id: string) => string = defaultAgeGroupLabel) =>
   `${ageGroupLabel(event.ageGroup)} · ${event.class} · ${DISCIPLINE_LABEL[event.discipline]}`
 
+// On a certificate the E1 and D classes name the dance ("Junior I · E1 · Cha Cha Cha"), as the letter alone does not say it;
+// C, B and A print as the usual grade
+export const certificateGrade = (event: Pick<Event, 'ageGroup' | 'class' | 'discipline' | 'dances'>, ageGroupLabel: (id: string) => string = defaultAgeGroupLabel) =>
+  /^[ED]/i.test(event.class) ? `${ageGroupLabel(event.ageGroup)} · ${event.class} · ${eventDances(event)}` : eventGrade(event, ageGroupLabel)
+
 export const competitorName = (names: string[]) => names.join(' & ')
 
 // "Mia A. Santos" -> "MS"; a trailing year or number is ignored ("Naga Cup 2025" -> "NC")
@@ -216,9 +221,10 @@ export const programLineName = (row: ProgramRow) =>
     ? `${eventCode({ number: row.eventNumber })} ${eventDances(row)} · ${ROUND_TYPE_LABEL[row.roundType]}`
     : (row.label ?? PROGRAM_KIND_LABEL[row.kind])
 
-// What happens to the field in a round: "Select 24" while rounds remain, "Rank 6" in a final
+// What happens to the field in a round: "Select 24" while rounds remain, "Rank 6" in a final, and "HD" (Honor Dance)
+// when only one competitor is in it
 export const programAction = (row: Pick<ProgramRow, 'kind' | 'recallNumber' | 'entryCount'>) =>
-  row.kind !== 'round' ? '' : row.recallNumber !== null ? `Select ${row.recallNumber}` : `Rank ${row.entryCount}`
+  row.kind !== 'round' ? '' : row.recallNumber !== null ? `Select ${row.recallNumber}` : row.entryCount === 1 ? 'HD' : `Rank ${row.entryCount}`
 
 // "10/Oct/2026", as on the paper result sheets
 export function sheetDate(iso: string) {
@@ -226,3 +232,5 @@ export function sheetDate(iso: string) {
   return `${String(d.getDate()).padStart(2, '0')}/${d.toLocaleDateString('en-GB', { month: 'short' })}/${d.getFullYear()}`
 }
 
+// A side panel's title: everyone for a couple, the first name and a count for a group
+export const namesTitle = (names: string[]) => (names.length > 2 ? `${names[0]} +${names.length - 1} more` : names.join(' & '))

@@ -99,7 +99,12 @@ export const entryRequests = {
     const current = currentCompetition(ctx)
     const registered = current ? registrationsOf(ctx, current.id) : null
     const entered = new Map<string, string[]>()
-    for (const e of ctx.db.select().from(t.entries).where(eq(t.entries.scratched, false)).all()) entered.set(e.competitorId, [...(entered.get(e.competitorId) ?? []), e.eventId])
+    // A scratched entry still blocks sending the event again, so it is greyed out too but not counted
+    const taken = new Map<string, string[]>()
+    for (const e of ctx.db.select().from(t.entries).all()) {
+      taken.set(e.competitorId, [...(taken.get(e.competitorId) ?? []), e.eventId])
+      if (!e.scratched) entered.set(e.competitorId, [...(entered.get(e.competitorId) ?? []), e.eventId])
+    }
     const waiting = new Map<string, string[]>()
     for (const r of ctx.db.select().from(t.entryRequests).where(eq(t.entryRequests.status, 'waiting')).all()) waiting.set(r.competitorId, [...(waiting.get(r.competitorId) ?? []), ...r.eventIds])
     return ctx.db
@@ -107,7 +112,7 @@ export const entryRequests = {
       .from(t.competitors)
       .all()
       .filter((c) => mayEnter(ctx, who, c))
-      .map((c) => ({ competitorId: c.id, names: c.names, ageGroup: c.ageGroup, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: entered.get(c.id)?.length ?? 0, enteredEventIds: entered.get(c.id) ?? [], waitingEventIds: waiting.get(c.id) ?? [], birthDates: c.details?.dancers.map((d) => d.birthDate ?? '') ?? [], province: c.details?.province ?? '' }))
+      .map((c) => ({ competitorId: c.id, names: c.names, ageGroup: c.ageGroup, backNumber: registered?.get(c.id)?.backNumber ?? null, teamName: teams.get(c.teamId) ?? '', entries: entered.get(c.id)?.length ?? 0, enteredEventIds: taken.get(c.id) ?? [], waitingEventIds: waiting.get(c.id) ?? [], birthDates: c.details?.dancers.map((d) => d.birthDate ?? '') ?? [], province: c.details?.province ?? '' }))
       .sort((a, b) => (a.names[0] ?? '').localeCompare(b.names[0] ?? ''))
   },
 

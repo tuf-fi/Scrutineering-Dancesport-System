@@ -205,6 +205,12 @@ function withLiveStatus<T extends { id: string; status: RoundStatus }>(round: T)
 
 export const getRounds = (eventId: string) =>
   reply(rounds.filter((r) => r.eventId === eventId).map(withLiveStatus))
+export const getStartedEventIds = (competitionId: string) =>
+  reply(
+    events
+      .filter((e) => e.competitionId === competitionId && rounds.some((r) => r.eventId === e.id && withLiveStatus(r).status !== 'pending'))
+      .map((e) => e.id),
+  )
 export const getRound = (id: string) =>
   reply(withLiveStatus(found(rounds.find((r) => r.id === id), 'Round')))
 export const getHeats = (roundId: string) => reply(heats.filter((h) => h.roundId === roundId))
@@ -1708,11 +1714,16 @@ export const savePaymentSettings = (actorId: string, input: PaymentSettings) =>
 
 // ---- Athletes ----
 
-interface SampleAthlete extends AthleteProfile {
+interface SampleAthlete extends Omit<AthleteProfile, 'signature'> {
+  signature?: string | null
   password: string
   claimId?: string | null
   claimedAt?: string | null
 }
+// The sample accounts already have a signature, so the first-sign-in prompt stays out of the way
+const SAMPLE_ID_SIGNATURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+const signatureOf = (value: string | null | undefined) => (value === undefined ? SAMPLE_ID_SIGNATURE : value)
+
 const SAMPLE_ATHLETE_EMAIL = 'athlete@sample.example'
 const sampleAthletes: SampleAthlete[] = [
   {
@@ -1777,7 +1788,7 @@ const athleteOf = (id: string) => found(sampleAthletes.find((a) => a.id === id),
 const athleteRecords: AthleteRecord[] = []
 const publicAthlete = ({ password: _password, claimId, claimedAt, ...profile }: SampleAthlete): AthleteProfile => {
   const target = athleteRecords.find((r) => r.id === claimId)
-  return { ...profile, claim: claimId && target ? { id: claimId, name: target.name, requestedAt: claimedAt ?? '' } : null }
+  return { ...profile, signature: signatureOf(profile.signature), claim: claimId && target ? { id: claimId, name: target.name, requestedAt: claimedAt ?? '' } : null }
 }
 
 export const signUpAthlete = (name: string, email: string, password: string, photo: string) =>
@@ -1820,6 +1831,7 @@ export const signInAthlete = (email: string, password: string) =>
 const SAMPLE_COACH_EMAIL = 'coach@sample.example'
 const SAMPLE_TEAM_EMAIL = 'team@sample.example'
 interface SampleMember {
+  signature?: string | null
   id: string
   role: 'coach' | 'team'
   name: string
@@ -1858,6 +1870,7 @@ function memberAccount(m: SampleMember): MemberAccount {
     province: m.province,
     address: m.address,
     photo: m.photo,
+    signature: signatureOf(m.signature),
     linked: m.linkedId && linked !== null ? { id: m.linkedId, name: linked } : null,
     claim: m.claimId && claim !== null ? { id: m.claimId, name: claim, requestedAt: m.claimedAt ?? '' } : null,
     changeRequest: m.changeRequest ?? null,
@@ -2540,6 +2553,14 @@ export const rejectProfileChange = (actorId: string, id: string, reason: string)
     notifyAthlete(id, { kind: 'change_rejected', title: 'Your change was turned down', detail: reason.trim(), link: '/athlete/edit' })
   })
 
+export const saveMySignature = (id: string, signature: string) =>
+  settle<void>(() => {
+    if (!/^data:image\/png;base64,/.test(signature)) throw new Error('Draw your signature again.')
+    const member = sampleMembers.find((m) => m.id === id)
+    if (member) member.signature = signature
+    else athleteOf(id).signature = signature
+  })
+
 export const saveMyPhoto = (athleteId: string, photo: string | null) =>
   settle<AthleteProfile>(() => {
     const athlete = athleteOf(athleteId)
@@ -2974,7 +2995,7 @@ function sampleAthleteCards(): MemberCard[] {
   const coachName = (id: string | null) => coaches.find((c) => c.id === id)?.name ?? ''
   return [...sampleAthletes, ...athleteRecords.map((r) => ({ ...r, photo: null }))]
     .filter((a) => a.membershipId)
-    .map((a) => ({ kind: 'athlete', id: a.id, membershipId: a.membershipId!, name: a.name, photo: a.photo, birthDate: a.birthDate, teamName: teamName(a.teamId), province: a.province, coachName: coachName(a.coachId), memberYear: a.memberYear, lastSummit: null, checkCode: sampleCheckCode(a.membershipId!) }))
+    .map((a) => ({ kind: 'athlete', id: a.id, membershipId: a.membershipId!, name: a.name, photo: a.photo, signature: 'signature' in a ? signatureOf(a.signature) : null, birthDate: a.birthDate, teamName: teamName(a.teamId), province: a.province, coachName: coachName(a.coachId), memberYear: a.memberYear, lastSummit: null, checkCode: sampleCheckCode(a.membershipId!) }))
 }
 
 function sampleCoachCards(): MemberCard[] {
@@ -2982,7 +3003,7 @@ function sampleCoachCards(): MemberCard[] {
     .filter((c) => c.membershipId)
     .map((c) => {
       const account = sampleMembers.find((m) => m.role === 'coach' && m.linkedId === c.id)
-      return { kind: 'coach', id: c.id, membershipId: c.membershipId!, name: c.name, photo: account?.photo ?? null, birthDate: '', teamName: '', province: account?.province ?? '', coachName: '', memberYear: c.memberYear, lastSummit: [...(c.summits ?? [])].sort().at(-1) ?? null, checkCode: sampleCheckCode(c.membershipId!) }
+      return { kind: 'coach', id: c.id, membershipId: c.membershipId!, name: c.name, photo: account?.photo ?? null, signature: account ? signatureOf(account.signature) : null, birthDate: account?.birthDate ?? '', teamName: '', province: account?.province ?? '', coachName: '', memberYear: c.memberYear, lastSummit: [...(c.summits ?? [])].sort().at(-1) ?? null, checkCode: sampleCheckCode(c.membershipId!) }
     })
 }
 

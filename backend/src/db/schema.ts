@@ -638,6 +638,8 @@ export const athletes = sqliteTable('athletes', {
   sessionVersion: integer('session_version').notNull().default(0),
   // A small picture as a data URL
   photo: text('photo'),
+  // The handwritten signature printed on the ID card, a PNG data URL; asked at the first sign-in
+  signature: text('signature'),
   // Every payment sent, confirmed or turned down, oldest first; a decision keeps the screenshot as a data URL
   membershipHistory: text('membership_history', { mode: 'json' }).$type<(MembershipEvent & { receipt?: string })[]>().notNull().default([]),
   // A team or coach change waiting for the secretariat
@@ -688,6 +690,7 @@ export const memberAccounts = sqliteTable('member_accounts', {
   address: text('address').notNull().default(''),
   // A small picture as a data URL
   photo: text('photo'),
+  signature: text('signature'),
   sessionVersion: integer('session_version').notNull().default(0),
   emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(true),
   // The coach or team record this account stands for, set when the secretariat approves a claim

@@ -13,6 +13,7 @@ import { AccountMenu } from './AccountMenu.tsx'
 import { NotificationBell } from './NotificationBell.tsx'
 import { useScrollActive } from '../../hooks/useScrollActive.ts'
 import { PublicMenu } from './PublicMenu.tsx'
+import { SignaturePrompt } from '../../features/athlete/SignaturePrompt.tsx'
 import { SiteFooter } from './SiteFooter.tsx'
 
 // The site navbar, shared by the public pages and the athlete's page
@@ -69,6 +70,7 @@ function TopNavLayout({ items, right }: { items: NavItem[]; right: ReactNode }) 
       </header>
       <main className={cn('mx-auto w-full flex-1 px-4 py-8 sm:px-8 sm:py-14', wide ? 'max-w-none lg:px-12' : 'max-w-5xl')}>
         <Outlet />
+        <SignaturePrompt />
       </main>
       {!wide && <SiteFooter />}
     </div>

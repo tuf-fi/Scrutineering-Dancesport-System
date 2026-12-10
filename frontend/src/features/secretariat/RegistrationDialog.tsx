@@ -1,7 +1,7 @@
 import { PayMethod, entryBlock, type CompetitorRow } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, Select, Skeleton, SkeletonList, toast } from '../../components/ui/index.ts'
-import { useCompetitionEntries, useCompetitions, useEvents, useRegisterCompetitor, useRegistrationQuote, useCatalog } from '../../hooks/index.ts'
+import { useCompetitionEntries, useCompetitions, useEvents, useRegisterCompetitor, useRegistrationQuote, useStartedEventIds, useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
 import { competitorName, eventCode, eventDances, PAY_METHOD_LABEL } from '../../lib/format.ts'
 
@@ -24,11 +24,12 @@ function RegistrationForm({ competitor, onDone }: { competitor: CompetitorRow; o
   const quote = useRegistrationQuote(competitor.id, chosen, coachFees)
   const coach = quote.data?.coach
 
-  const solo = competitor.names.length === 1
+  const started = new Set(useStartedEventIds(competitionId).data ?? [])
   const entries = useCompetitionEntries(competitionId)
-  const entered = new Set((entries.data ?? []).filter((e) => e.competitorId === competitor.id && !e.scratched).map((e) => e.eventId))
-  // Solo dancers take solo events and couples take couple events; an event they cannot enter is shown greyed out with why
-  const options = [...(events.data ?? [])].filter((e) => e.isSolo === solo).sort((a, b) => a.number - b.number)
+  // A scratched entry still blocks entering the event again, so it is greyed out too
+  const entered = new Set((entries.data ?? []).filter((e) => e.competitorId === competitor.id).map((e) => e.eventId))
+  // Every event is listed; one they cannot enter is greyed out with why
+  const options = [...(events.data ?? [])].sort((a, b) => a.number - b.number)
   const blocked = new Map(options.flatMap((e) => {
     const why = entryBlock(competitor, e, catalog)
     return why ? [[e.id, why] as const] : []
@@ -80,14 +81,14 @@ function RegistrationForm({ competitor, onDone }: { competitor: CompetitorRow; o
           (events.isLoading ? (
             <SkeletonList rows={5} />
           ) : options.length === 0 ? (
-            <p className="text-small text-neutral-600">This competition has no {solo ? 'solo' : 'couple'} events.</p>
+            <p className="text-small text-neutral-600">This competition has no events yet.</p>
           ) : (
             <fieldset className="flex flex-col">
               <legend className="mb-1 text-small font-medium text-neutral-600">Events</legend>
               <ul className="max-h-64 overflow-y-auto border-y border-neutral-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {options.map((ev) => {
-                  const why = blocked.get(ev.id)
-                  const off = why !== undefined || entered.has(ev.id)
+                  const why = entered.has(ev.id) ? 'Already entered.' : started.has(ev.id) ? 'Already started.' : blocked.get(ev.id)
+                  const off = why !== undefined
                   return (
                   <li key={ev.id} className="border-b border-neutral-100 last:border-b-0">
                     <label className={cn('flex items-center gap-3 px-1 py-2 text-small text-neutral-900', off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
