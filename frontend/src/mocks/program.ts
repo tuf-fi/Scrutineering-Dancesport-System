@@ -146,7 +146,7 @@ export function programOf(competitionId: string): Program {
     elapsed += slot.minutes
     return row
   })
-  return { start, rows }
+  return { start, rows, posted: !unposted.has(competitionId) }
 }
 
 export function setStart(competitionId: string, start: string | null): Program {
@@ -157,6 +157,7 @@ export function setStart(competitionId: string, start: string | null): Program {
 
 export function generate(competitionId: string): Program {
   const list = slotsOf(competitionId)
+  if (list.length === 0) unposted.add(competitionId)
   const has = new Set(list.filter((s) => s.kind === ProgramKind.Round).map((s) => `${s.eventId}:${s.roundType}`))
   const missing = events
     .filter((e) => e.competitionId === competitionId)
@@ -179,6 +180,7 @@ export function addBreak(competitionId: string, input: { kind: ProgramKind; labe
   const label = input.label.trim()
   if (!label) throw new Error('Give it a name, like Lunch.')
   const list = slotsOf(competitionId)
+  if (list.length === 0) unposted.add(competitionId)
   const at = Number.isInteger(input.afterSequence) ? Math.min(Math.max(input.afterSequence!, 0), list.length) : list.length
   list.splice(at, 0, { id: `slot-${crypto.randomUUID()}`, kind: input.kind, eventId: null, roundType: null, label, minutes: minutesOf(input.minutes) })
   return programOf(competitionId)
@@ -228,6 +230,20 @@ export function syncEvent(eventId: string, types: RoundType[]) {
       list.push({ id: `slot-${eventId}-${type}`, kind: ProgramKind.Round, eventId, roundType: type, label: null, minutes: defaultMinutes(type, event.dances.length, couples) })
     }
   }
+}
+
+const unposted = new Set<string>()
+
+export function setPosted(competitionId: string, posted: boolean): Program {
+  if (posted) unposted.delete(competitionId)
+  else unposted.add(competitionId)
+  return programOf(competitionId)
+}
+
+export function removeAll(competitionId: string): Program {
+  if (slotsOf(competitionId).length === 0) throw new Error('There is no program to remove.')
+  slots.set(competitionId, [])
+  return programOf(competitionId)
 }
 
 export function removeSlot(slotId: string): Program {

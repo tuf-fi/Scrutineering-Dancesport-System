@@ -33,7 +33,7 @@ export const useEntriesByBackNumber = (competitionId: string, backNumber: number
     enabled: competitionId !== '' && backNumber !== null,
   })
 
-function useProgramWrite<TVars>(competitionId: string, mutationFn: (vars: TVars) => Promise<unknown>) {
+function useProgramWrite<TVars, TData>(competitionId: string, mutationFn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
@@ -84,6 +84,12 @@ export const useMoveProgramSlot = (competitionId: string) =>
 
 export const useMoveProgramSlotTo = (competitionId: string) =>
   useProgramWrite(competitionId, (v: { slotId: string; to: number }) => api.moveProgramSlotTo(actor(), v.slotId, v.to))
+
+export const useSetProgramPosted = (competitionId: string) =>
+  useProgramWrite(competitionId, (posted: boolean) => api.setProgramPosted(actor(), competitionId, posted))
+
+export const useRemoveProgram = (competitionId: string) =>
+  useProgramWrite(competitionId, () => api.removeProgram(actor(), competitionId))
 
 export const useRemoveProgramSlot = (competitionId: string) =>
   useProgramWrite(competitionId, (slotId: string) => api.removeProgramSlot(actor(), slotId))

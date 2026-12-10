@@ -124,12 +124,13 @@ import {
   type Panel,
   type PanelsResult,
   type Redance,
-  type RoundType,
+  RoundType,
   type SheetSignatures,
   type PaymentDetail,
   type PointsRow,
   type SessionUser,
   type StaffUser,
+  type MedalAward,
 } from '@bis/shared'
 import { adjudicatorPins, adjudicators, panels } from './data/adjudicators.ts'
 import { teams } from './data/teams.ts'
@@ -216,6 +217,21 @@ export const getRound = (id: string) =>
 export const getHeats = (roundId: string) => reply(heats.filter((h) => h.roundId === roundId))
 export const getMarks = (roundId: string) => reply(visibleMarks(roundId))
 export const getResults = (eventId: string) => reply(results.filter((r) => r.eventId === eventId))
+
+export const getMedalAwards = (competitionId: string) =>
+  reply<MedalAward[]>(
+    results
+      .filter((r) => r.stage === RoundType.Final && r.place <= 3)
+      .flatMap((r) => {
+        const event = events.find((e) => e.id === r.eventId && e.competitionId === competitionId)
+        const competitor = competitors.find((c) => c.id === r.competitorId)
+        if (!event || !competitor) return []
+        const { id: eventId, number: eventNumber, ageGroup, class: eventClass, discipline, dances } = event
+        const teamName = teams.find((t) => t.id === competitor.teamId)?.name ?? ''
+        return [{ eventId, eventNumber, ageGroup, class: eventClass, discipline, dances, place: r.place, competitorId: competitor.id, names: competitor.names, teamName }]
+      })
+      .sort((a, b) => a.eventNumber - b.eventNumber || a.place - b.place),
+  )
 
 export const getPayments = (status?: PaymentStatus) =>
   reply(status ? payments.filter((p) => p.status === status) : payments)
@@ -1373,6 +1389,16 @@ export const moveProgramSlotTo = (actorId: string, slotId: string, to: number) =
   settle<Program>(() => {
     record(actorId, 'Moved program line', slotId)
     return sampleProgram.moveSlotTo(slotId, to)
+  })
+export const setProgramPosted = (actorId: string, competitionId: string, posted: boolean) =>
+  settle<Program>(() => {
+    record(actorId, posted ? 'Posted program' : 'Unposted program', competitionId)
+    return sampleProgram.setPosted(competitionId, posted)
+  })
+export const removeProgram = (actorId: string, competitionId: string) =>
+  settle<Program>(() => {
+    record(actorId, 'Removed program', competitionId)
+    return sampleProgram.removeAll(competitionId)
   })
 export const removeProgramSlot = (actorId: string, slotId: string) =>
   settle<Program>(() => {

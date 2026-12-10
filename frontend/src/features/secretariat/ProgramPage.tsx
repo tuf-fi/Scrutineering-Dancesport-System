@@ -21,7 +21,9 @@ import {
   useGenerateProgram,
   useMoveProgramSlotTo,
   useProgram,
+  useRemoveProgram,
   useRemoveProgramSlot,
+  useSetProgramPosted,
   useSetProgramStart,
   useCatalog,
 } from "../../hooks/index.ts";
@@ -35,8 +37,7 @@ import {
   adjudicatorSets,
   letterRanges,
   programAction,
-  programLineName,
-} from "../../lib/format.ts";
+  programLineName, todayIso } from "../../lib/format.ts";
 import { programPrintPath } from "../../lib/programFilter.ts";
 import { MovePositionDialog } from "./MovePositionDialog.tsx";
 import { ProgramLineDialog } from "./ProgramLineDialog.tsx";
@@ -80,6 +81,9 @@ export function ProgramPage() {
   const setStart = useSetProgramStart(competitionId ?? "");
   const move = useMoveProgramSlotTo(competitionId ?? "");
   const remove = useRemoveProgramSlot(competitionId ?? "");
+  const removeAll = useRemoveProgram(competitionId ?? "");
+  const [removingAll, setRemovingAll] = useState(false);
+  const setPosted = useSetProgramPosted(competitionId ?? "");
   // The line being edited, or 'new' while adding a break
   const [editing, setEditing] = useState<ProgramRow | "new" | null>(null);
   const [toRemove, setToRemove] = useState<ProgramRow | null>(null);
@@ -101,13 +105,21 @@ export function ProgramPage() {
     );
 
   const rows = program.data?.rows ?? [];
+  // A competition whose day has passed is a record: its program is only read and printed
+  const finished = (list.find((c) => c.id === competitionId)?.date ?? todayIso()) < todayIso();
   const setName = adjudicatorSets(rows);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Program"
-        description="The running order: every round, break and the awarding, with the time each starts. Drag a line to move it."
+        description={
+          finished
+            ? "This competition is finished, so its program can no longer be changed."
+            : program.data?.posted === false && rows.length > 0
+            ? "Not posted: the public cannot see this program. When it is final, press Post."
+            : "The running order: every round, break and the awarding, with the time each starts. Drag a line to move it."
+        }
       />
 
       <Toolbar>
@@ -119,18 +131,22 @@ export function ProgramPage() {
         <StartField
           key={program.data?.start ?? ""}
           saved={program.data?.start ?? ""}
-          disabled={!competitionId}
+          disabled={!competitionId || finished}
           onSave={(value) => setStart.mutate(value || null, fail)}
         />
         <ToolbarActions>
+          {!finished && (
           <Button
             variant="secondary"
             disabled={!competitionId || generate.isPending}
             onClick={() =>
               generate.mutate(undefined, {
                 ...fail,
-                onSuccess: () =>
-                  toast.success("Program updated from the events"),
+                onSuccess: (result) => {
+                  if (result.rows.length > rows.length) toast.success("Program updated from the events");
+                  else if (rows.length > 0) toast.success("No rounds are missing");
+                  else toast.error("Nothing to add: no event has any entries yet.");
+                },
               })
             }
           >
@@ -140,7 +156,8 @@ export function ProgramPage() {
                 ? "Add missing rounds"
                 : "Generate"}
           </Button>
-          {competitionId &&
+          )}
+          {!finished && competitionId &&
             rows.some((r) => r.kind === ProgramKind.Round) && (
               <Button
                 variant="secondary"
@@ -158,9 +175,31 @@ export function ProgramPage() {
               Print
             </ButtonLink>
           )}
-          <Button disabled={!competitionId} onClick={() => setEditing("new")}>
-            Add break
-          </Button>
+          {!finished && competitionId && rows.length > 0 && (
+            <Button
+              variant="secondary"
+              disabled={setPosted.isPending}
+              onClick={() => {
+                const posted = !program.data?.posted;
+                setPosted.mutate(posted, {
+                  ...fail,
+                  onSuccess: () => toast.success(posted ? "Program posted" : "Program unposted"),
+                });
+              }}
+            >
+              {program.data?.posted === false ? "Post" : "Unpost"}
+            </Button>
+          )}
+          {!finished && competitionId && rows.length > 0 && (
+            <Button variant="secondary" onClick={() => setRemovingAll(true)}>
+              Remove program
+            </Button>
+          )}
+          {!finished && (
+            <Button disabled={!competitionId} onClick={() => setEditing("new")}>
+              Add break
+            </Button>
+          )}
         </ToolbarActions>
       </Toolbar>
 
@@ -170,8 +209,8 @@ export function ProgramPage() {
         rowKey={(r) => r.slotId}
         minWidthClass="min-w-0"
         paginationLabel="Program pagination"
-        onReorder={(row, target) => moveTo(row, target.sequence)}
-        canReorder={() => !move.isPending}
+        onReorder={finished ? undefined : (row, target) => moveTo(row, target.sequence)}
+        canReorder={() => !move.isPending && !finished}
         reorderLabel={(r) =>
           `Drag ${programLineName(r)} to move it. Arrow keys move it one place.`
         }
@@ -300,7 +339,7 @@ export function ProgramPage() {
             cell: (r) => <ProgramStatusBadge status={r.status} />,
             hideBelow: "md",
           },
-          {
+          ...(finished ? [] : [{
             key: "actions",
             header: "",
             align: "right" as const,
@@ -334,7 +373,7 @@ export function ProgramPage() {
                 />
               </div>
             ),
-          },
+          }]),
         ]}
       />
 
@@ -370,6 +409,38 @@ export function ProgramPage() {
         total={rows.length}
         onMove={(to) => placing && moveTo(placing, to)}
         onClose={() => setPlacing(null)}
+      />
+
+      <Dialog
+        open={removingAll}
+        onClose={() => setRemovingAll(false)}
+        title="Remove the whole program?"
+        description={`${rows.some((r) => r.status !== ProgramStatus.Upcoming) ? "Some rounds have already started. " : ""}All ${rows.length} lines go, including breaks and the awarding, and the public no longer sees a program. Events, entries and results stay.`}
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setRemovingAll(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={removeAll.isPending}
+              onClick={() =>
+                removeAll.mutate(undefined, {
+                  onSuccess: () => {
+                    setRemovingAll(false);
+                    toast.success("Program removed");
+                  },
+                  onError: (e) => {
+                    setRemovingAll(false);
+                    toast.error(e.message);
+                  },
+                })
+              }
+            >
+              {removeAll.isPending ? "Removing…" : "Remove program"}
+            </Button>
+          </>
+        }
       />
 
       <Dialog

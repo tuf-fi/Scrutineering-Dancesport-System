@@ -516,6 +516,8 @@ export interface Program {
   // "HH:MM"; null until set
   start: string | null
   rows: ProgramRow[]
+  // false while the program is kept from the public
+  posted: boolean
 }
 
 // The adjudicators chosen for one round; rounds without a row are judged by the whole panel
@@ -1336,4 +1338,18 @@ export interface EventReport {
   ranking: Array<EventReportPlaced & { rounds: Array<{ roundType: RoundType; isFinal: boolean; value: number }> }>
   // The final first, then each earlier round from the latest back
   rounds: EventReportRound[]
+}
+
+// One medal-winning entry of a competition: a top-three place in a final
+export interface MedalAward {
+  eventId: Id
+  eventNumber: number
+  ageGroup: Event['ageGroup']
+  class: Event['class']
+  discipline: Event['discipline']
+  dances: Event['dances']
+  place: number
+  competitorId: Id
+  names: string[]
+  teamName: string
 }

@@ -66,3 +66,6 @@ export const useStaffUsers = () =>
   useQuery({ queryKey: ['staff-users'], queryFn: api.getStaffUsers })
 
 export const useAuditLog = (actorId?: string) => useQuery({ queryKey: ['audit-log', actorId ?? null], queryFn: () => api.getAuditLog(actorId) })
+
+export const useMedalAwards = (competitionId: string) =>
+  useQuery({ queryKey: ['medals', competitionId], queryFn: () => api.getMedalAwards(competitionId), enabled: competitionId !== '' })

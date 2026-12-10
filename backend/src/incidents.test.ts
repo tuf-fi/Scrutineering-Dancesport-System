@@ -155,7 +155,10 @@ describe('removing a couple who did not dance', () => {
 
     const heats = (await app.ok<RoundHeats[]>('getRoundHeats', [COMP])).filter((h) => h.eventId === eventId)
     expect(heats.flatMap((h) => h.heats.flat())).not.toContain(ghost.backNumber)
+    // A finished competition's program is read only
+    app.sqlite.exec("UPDATE competitions SET date = date('now', '+8 hours')")
     await app.ok('generateProgram', [COMP], scrutineer)
+    await app.ok('setProgramPosted', [COMP, true], scrutineer)
     const program = await app.ok<Program>('getProgram', [COMP])
     const lines = program.rows.filter((r) => r.eventId === eventId && r.roundType === 'quarter_final')
     expect(lines).toHaveLength(1)

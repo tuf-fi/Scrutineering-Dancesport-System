@@ -1,0 +1,1 @@
+ALTER TABLE `competitions` ADD `program_hidden` integer DEFAULT false NOT NULL;

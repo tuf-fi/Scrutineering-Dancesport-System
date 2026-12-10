@@ -3,6 +3,7 @@ import {
   ProgramKind,
   ProgramStatus,
   RoundStatus,
+  Role,
   RoundType,
   clockTime,
   planForEntries,
@@ -42,6 +43,16 @@ const competitionRow = (ctx: Ctx, id: string) =>
 
 const startOf = (ctx: Ctx, competitionId: string): string | null =>
   ctx.db.select().from(t.programStarts).where(eq(t.programStarts.competitionId, competitionId)).get()?.start ?? null
+
+// Philippine date, whatever the server's own time zone
+const todayHere = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
+
+// Once the competition's day has passed its program is a record: it stays public and nobody changes it
+function openCompetition(ctx: Ctx, id: string) {
+  const competition = competitionRow(ctx, id)
+  if (competition.date < todayHere()) return fail('This competition is finished, so its program can no longer be changed.')
+  return competition
+}
 
 const slotRow = (ctx: Ctx, id: string) =>
   found(ctx.db.select().from(t.programSlots).where(eq(t.programSlots.id, id)).get(), 'Program line')
@@ -187,8 +198,7 @@ function build(ctx: Ctx, competitionId: string): Program {
   })
 
   // A competition whose day has passed and that has results is over, including its trailing breaks and the awarding, even if a round was left on the floor
-  const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
-  const over = competition.date < today && states.includes(ProgramStatus.Completed)
+  const over = competition.date < todayHere() && states.includes(ProgramStatus.Completed)
   const status = over ? states.map(() => ProgramStatus.Completed) : programStatuses(states)
 
   let elapsed = 0
@@ -223,7 +233,7 @@ function build(ctx: Ctx, competitionId: string): Program {
     elapsed += slot.minutes
     return row
   })
-  return { start, rows }
+  return { start, rows, posted: !competition.programHidden || competition.date < todayHere() }
 }
 
 function checkMinutes(minutes: unknown): number {
@@ -277,8 +287,17 @@ function barkerBoard(ctx: Ctx): BarkerBoard {
   }
 }
 
+// A program being started is a draft: the public sees it once someone posts it
+const startDraft = (ctx: Ctx, competitionId: string) =>
+  ctx.db.update(t.competitions).set({ programHidden: true }).where(eq(t.competitions.id, competitionId)).run()
+
 export const program = {
-  getProgram: (ctx: Ctx, competitionId: string): Program => build(ctx, competitionId),
+  // Team accounts and visitors get nothing while the program is unposted
+  getProgram(ctx: Ctx, competitionId: string): Program {
+    const full = build(ctx, competitionId)
+    const outsider = !ctx.user || ctx.user.role === Role.Athlete || ctx.user.role === Role.Coach
+    return !full.posted && outsider ? { start: null, rows: [], posted: false } : full
+  },
 
   getBarkerBoard: (ctx: Ctx): BarkerBoard => barkerBoard(ctx),
 
@@ -300,7 +319,7 @@ export const program = {
   },
 
   setProgramStart(ctx: Ctx, competitionId: string, start: string | null): Program {
-    const competition = competitionRow(ctx, competitionId)
+    const competition = openCompetition(ctx, competitionId)
     if (start !== null && !PROGRAM_START.test(start)) return fail('The start time is hours and minutes, like 08:30.')
     const before = startOf(ctx, competitionId)
     if (start === null) ctx.db.delete(t.programStarts).where(eq(t.programStarts.competitionId, competitionId)).run()
@@ -312,7 +331,7 @@ export const program = {
 
   // Adds a line for every round that has none yet, after the ones already there. Safe to run again.
   generateProgram(ctx: Ctx, competitionId: string): Program {
-    const competition = competitionRow(ctx, competitionId)
+    const competition = openCompetition(ctx, competitionId)
     const existing = slotsOf(ctx, competitionId)
     const has = new Set(existing.filter((s) => s.kind === ProgramKind.Round).map((s) => `${s.eventId}:${s.roundType}`))
 
@@ -328,6 +347,7 @@ export const program = {
       .filter(({ event, type }) => !has.has(`${event.id}:${type}`))
       .sort((a, b) => ROUND_ORDER.indexOf(a.type) - ROUND_ORDER.indexOf(b.type) || a.event.position - b.event.position)
 
+    if (existing.length === 0 && missing.length > 0) startDraft(ctx, competitionId)
     missing.forEach(({ event, type }, i) => {
       ctx.db
         .insert(t.programSlots)
@@ -354,7 +374,7 @@ export const program = {
     competitionId: string,
     input: { kind: ProgramKind; label: string; minutes: number; afterSequence?: number },
   ): Program {
-    competitionRow(ctx, competitionId)
+    openCompetition(ctx, competitionId)
     if (input?.kind !== ProgramKind.Break && input?.kind !== ProgramKind.Awarding) return fail('Choose a break or the awarding.')
     const label = typeof input.label === 'string' ? input.label.trim() : ''
     if (!label) return fail('Give it a name, like Lunch.')
@@ -362,6 +382,7 @@ export const program = {
     const slots = slotsOf(ctx, competitionId)
     const at = Number.isInteger(input.afterSequence) ? Math.min(Math.max(input.afterSequence!, 0), slots.length) : slots.length
     const added: Slot = { id: newId(), competitionId, sequence: at + 1, kind: input.kind, eventId: null, roundType: null, label, minutes }
+    if (slots.length === 0) startDraft(ctx, competitionId)
     ctx.db.insert(t.programSlots).values(added).run()
     renumber(ctx, [...slots.slice(0, at), added, ...slots.slice(at)])
     record(ctx.db, actor(ctx).id, 'Added to program', label, { after: { kind: input.kind, minutes } })
@@ -371,6 +392,7 @@ export const program = {
 
   updateProgramSlot(ctx: Ctx, slotId: string, input: ProgramSlotInput): Program {
     const slot = slotRow(ctx, slotId)
+    openCompetition(ctx, slot.competitionId)
     const patch: Partial<Slot> = {}
     if (input?.minutes !== undefined) patch.minutes = checkMinutes(input.minutes)
     if (input?.label !== undefined) {
@@ -389,6 +411,7 @@ export const program = {
 
   moveProgramSlot(ctx: Ctx, slotId: string, direction: 'up' | 'down'): Program {
     const slot = slotRow(ctx, slotId)
+    openCompetition(ctx, slot.competitionId)
     const order = slotsOf(ctx, slot.competitionId)
     const from = order.findIndex((s) => s.id === slotId)
     const to = direction === 'up' ? from - 1 : from + 1
@@ -403,6 +426,7 @@ export const program = {
   // Drops a line at a place in the running order (1 is first), as dragging does
   moveProgramSlotTo(ctx: Ctx, slotId: string, to: number): Program {
     const slot = slotRow(ctx, slotId)
+    openCompetition(ctx, slot.competitionId)
     const order = slotsOf(ctx, slot.competitionId)
     const from = order.findIndex((s) => s.id === slotId)
     if (!Number.isInteger(to) || to < 1 || to > order.length) return fail('That place is not in the program.')
@@ -416,8 +440,29 @@ export const program = {
     return build(ctx, slot.competitionId)
   },
 
+  setProgramPosted(ctx: Ctx, competitionId: string, posted: boolean): Program {
+    const competition = openCompetition(ctx, competitionId)
+    if (typeof posted !== 'boolean') return fail('Choose whether the program is posted.')
+    ctx.db.update(t.competitions).set({ programHidden: !posted }).where(eq(t.competitions.id, competitionId)).run()
+    record(ctx.db, actor(ctx).id, posted ? 'Posted program' : 'Unposted program', competition.name)
+    changed(ctx)
+    return build(ctx, competitionId)
+  },
+
+  // Takes every line off, so the public sees no program. The start time and the adjudicator sets stay.
+  removeProgram(ctx: Ctx, competitionId: string): Program {
+    const competition = openCompetition(ctx, competitionId)
+    const lines = slotsOf(ctx, competitionId).length
+    if (lines === 0) return fail('There is no program to remove.')
+    ctx.db.delete(t.programSlots).where(eq(t.programSlots.competitionId, competitionId)).run()
+    record(ctx.db, actor(ctx).id, 'Removed program', competition.name, { before: { lines } })
+    changed(ctx)
+    return build(ctx, competitionId)
+  },
+
   removeProgramSlot(ctx: Ctx, slotId: string): Program {
     const slot = slotRow(ctx, slotId)
+    openCompetition(ctx, slot.competitionId)
     ctx.db.delete(t.programSlots).where(eq(t.programSlots.id, slotId)).run()
     renumber(ctx, slotsOf(ctx, slot.competitionId))
     record(ctx.db, actor(ctx).id, 'Removed program line', slot.label ?? `Line ${slot.sequence}`)

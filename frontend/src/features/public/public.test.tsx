@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { generateProgram, getCompetitors, getEntriesByBackNumber, getProgram, setProgramStart } from '../../mocks/api.ts'
+import { generateProgram, getCompetitors, getEntriesByBackNumber, getProgram, setProgramPosted, setProgramStart } from '../../mocks/api.ts'
 import { renderApp } from '../../test-utils.tsx'
 
 // The table shows skeleton rows first, so wait until real rows (with a competitor link) arrive
@@ -231,6 +231,7 @@ describe('public site', () => {
 describe('program page', () => {
   beforeAll(async () => {
     await generateProgram('test', 'comp-sorsogon-2026')
+    await setProgramPosted('test', 'comp-sorsogon-2026', true)
     await setProgramStart('test', 'comp-sorsogon-2026', '07:00')
   })
 

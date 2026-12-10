@@ -1,5 +1,5 @@
-import { Role, listedInBicolAthletes, type AdjudicatorAssignment, type CompetitorHistoryLine, type PaymentStatus, type RankingFilter } from '@bis/shared'
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { Role, RoundType, listedInBicolAthletes, type AdjudicatorAssignment, type CompetitorHistoryLine, type MedalAward, type PaymentStatus, type RankingFilter } from '@bis/shared'
+import { and, asc, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm'
 import { found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
 import {
@@ -21,7 +21,7 @@ import {
   toRankingPoint,
   toResult,
   toRound,
-  toStaff, registrationsOf
+  toStaff, registrationsOf, teamNamesIn
 } from './shared.ts'
 
 export const reads = {
@@ -149,6 +149,31 @@ export const reads = {
     hiddenEventIds(ctx).has(eventId)
       ? []
       : ctx.db.select().from(t.results).where(eq(t.results.eventId, eventId)).orderBy(asc(t.results.place)).all().map(toResult),
+
+  // Top three of every approved final, for the medal tally. A shared place gives each its medal
+  getMedalAwards(ctx: Ctx, competitionId: string): MedalAward[] {
+    const teamName = teamNamesIn(ctx, competitionId)
+    return ctx.db
+      .select()
+      .from(t.results)
+      .innerJoin(t.events, eq(t.events.id, t.results.eventId))
+      .innerJoin(t.competitors, eq(t.competitors.id, t.results.competitorId))
+      .where(and(eq(t.events.competitionId, competitionId), eq(t.results.stage, RoundType.Final), lte(t.results.place, 3)))
+      .orderBy(asc(t.events.number), asc(t.results.place))
+      .all()
+      .map(({ results, events, competitors }) => ({
+        eventId: events.id,
+        eventNumber: events.number,
+        ageGroup: events.ageGroup,
+        class: events.class,
+        discipline: events.discipline,
+        dances: events.dances,
+        place: results.place,
+        competitorId: competitors.id,
+        names: competitors.names,
+        teamName: teamName(competitors),
+      }))
+  },
 
   getPayments: (ctx: Ctx, status?: PaymentStatus) =>
     ctx.db

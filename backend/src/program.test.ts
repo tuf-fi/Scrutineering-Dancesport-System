@@ -1,4 +1,4 @@
-import type { Program, ProgramRow } from '@bis/shared'
+import type { MedalAward, Program, ProgramRow } from '@bis/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startTestApp, type TestApp } from './testing.ts'
 
@@ -26,7 +26,7 @@ beforeAll(async () => {
   // Start from a competition nobody has run
   app.sqlite.exec(`
     DELETE FROM tie_decisions; DELETE FROM marks; DELETE FROM submissions; DELETE FROM heat_competitors; DELETE FROM heats;
-    DELETE FROM results; DELETE FROM ranking_points; DELETE FROM rounds; UPDATE rounds SET on_floor_at = NULL; UPDATE competitions SET date = date('now');
+    DELETE FROM results; DELETE FROM ranking_points; DELETE FROM rounds; UPDATE rounds SET on_floor_at = NULL; UPDATE competitions SET date = date('now', '+8 hours');
     DELETE FROM program_slots;
   `)
 })
@@ -35,7 +35,7 @@ afterAll(() => app.close())
 describe('the program', () => {
   it('is empty until it is generated, and anyone can read it', async () => {
     const guest = await read()
-    expect(guest).toEqual({ start: null, rows: [] })
+    expect(guest).toEqual({ start: null, rows: [], posted: true })
   })
 
   it('lays out rounds that are not planned yet, first rounds before finals', async () => {
@@ -47,6 +47,10 @@ describe('the program', () => {
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
     expect(generated.rows.map((r) => r.sequence)).toEqual(generated.rows.map((_, i) => i + 1))
     expect(slots.every((s) => s.entryCount > 0 || s.roundType !== 'round_1')).toBe(true)
+    // It stays a draft until someone posts it
+    expect(generated.posted).toBe(false)
+    expect((await read()).rows).toEqual([])
+    await app.ok<Program>('setProgramPosted', [COMP, true], secretariat)
   })
 
   it('does not add anything when run again', async () => {
@@ -80,6 +84,30 @@ describe('the program', () => {
     const removed = await app.ok<Program>('removeProgramSlot', [moved.rows[3]!.slotId], secretariat)
     expect(removed.rows).toHaveLength(before.rows.length)
     expect(removed.rows.map((r) => r.sequence)).toEqual(removed.rows.map((_, i) => i + 1))
+  })
+
+  it('removes the whole program, and Generate brings the rounds back', async () => {
+    const before = await read()
+    expect((await app.call('removeProgram', [COMP])).status).toBe(401)
+    const empty = await app.ok<Program>('removeProgram', [COMP], scrutineer)
+    expect(empty.rows).toEqual([])
+    expect(empty.start).toBe(before.start)
+    expect((await app.call('removeProgram', [COMP], secretariat)).status).toBe(400)
+    const again = await app.ok<Program>('generateProgram', [COMP], secretariat)
+    expect(roundSlots(again)).toHaveLength(roundSlots(before).length)
+    expect(again.posted).toBe(false)
+    await app.ok<Program>('setProgramPosted', [COMP, true], secretariat)
+  })
+
+  it('can be unposted without losing any line, and posted again', async () => {
+    const before = await read()
+    expect((await app.call('setProgramPosted', [COMP, false])).status).toBe(401)
+    await app.ok<Program>('setProgramPosted', [COMP, false], secretariat)
+    expect(await read()).toEqual({ start: null, rows: [], posted: false })
+    const staff = await app.ok<Program>('getProgram', [COMP], secretariat)
+    expect(staff.rows).toHaveLength(before.rows.length)
+    await app.ok<Program>('setProgramPosted', [COMP, true], secretariat)
+    expect((await read()).rows).toHaveLength(before.rows.length)
   })
 
   it('drops a line at a place, as dragging does', async () => {
@@ -194,7 +222,7 @@ describe('the status of each line', () => {
     app.sqlite.prepare("UPDATE competitions SET date = '2020-01-01' WHERE id = ?").run(COMP)
     const past = await read()
     expect(statuses(past).filter((s) => s !== 'completed' && s !== null)).toEqual([])
-    app.sqlite.prepare("UPDATE competitions SET date = date('now') WHERE id = ?").run(COMP)
+    app.sqlite.prepare("UPDATE competitions SET date = date('now', '+8 hours') WHERE id = ?").run(COMP)
   })
 
   it('makes the next line the break when a break follows the current round', async () => {
@@ -209,5 +237,22 @@ describe('the status of each line', () => {
     const rows = roundSlots(await read())
     expect(rows.some((r) => r.panel.length > 0)).toBe(true)
     expect(rows.flatMap((r) => r.panel).every((l) => /^[A-J]$/.test(l))).toBe(true)
+  })
+})
+
+describe('the medal tally', () => {
+  it('lists the top three of approved finals, for staff only', async () => {
+    const event = app.sqlite.prepare('SELECT id FROM events WHERE competition_id = ? ORDER BY number LIMIT 1').get(COMP) as { id: string }
+    const entered = app.sqlite.prepare('SELECT competitor_id AS id FROM entries WHERE event_id = ? LIMIT 4').all(event.id) as Array<{ id: string }>
+    app.sqlite.prepare('DELETE FROM results WHERE event_id = ?').run(event.id)
+    entered.forEach(({ id }, i) =>
+      app.sqlite
+        .prepare("INSERT INTO results (id, event_id, competitor_id, place, place_from, place_to, stage, approved_by, approved_at) VALUES (?, ?, ?, ?, ?, ?, 'final', 'x', 'x')")
+        .run(`medal-${i}`, event.id, id, i + 1, i + 1, i + 1),
+    )
+    expect((await app.call('getMedalAwards', [COMP])).status).toBe(401)
+    const awards = await app.ok<MedalAward[]>('getMedalAwards', [COMP], secretariat)
+    expect(awards.map((a) => a.place)).toEqual([1, 2, 3])
+    expect(awards.every((a) => a.names.length > 0 && a.eventId === event.id)).toBe(true)
   })
 })

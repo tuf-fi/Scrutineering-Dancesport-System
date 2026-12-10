@@ -31,6 +31,8 @@ export const competitions = sqliteTable('competitions', {
   // Finals are approved and published as usual but stay private until the results are revealed at the awarding
   holdResults: integer('hold_results', { mode: 'boolean' }).notNull().default(false),
   resultsRevealedAt: text('results_revealed_at'),
+  // An unposted program keeps its lines but the public does not see them
+  programHidden: integer('program_hidden', { mode: 'boolean' }).notNull().default(false),
 })
 
 // A team the secretariat enters dancers for; teams have no sign-in

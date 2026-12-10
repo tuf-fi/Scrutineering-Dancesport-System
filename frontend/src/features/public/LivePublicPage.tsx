@@ -96,7 +96,7 @@ export function LivePublicPage() {
   if (!competition.data) return <Skeleton className="h-24 w-full max-w-xl" />
 
   const past = competition.data.date < todayIso()
-  const all = (program.data?.rows ?? []).map((r) => (past && r.kind === ProgramKind.Round ? { ...r, status: ProgramStatus.Completed } : r))
+  const all = (program.data?.posted ? program.data.rows : []).map((r) => (past && r.kind === ProgramKind.Round ? { ...r, status: ProgramStatus.Completed } : r))
   const mineSet = number === null ? null : new Set(mine.data ?? [])
   const coming = all.filter((r) => r.status !== ProgramStatus.Completed)
   const rows = (mineSet ? coming.filter((r) => r.eventId !== null && mineSet.has(r.eventId)) : coming).slice(0, SHOWN)

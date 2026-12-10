@@ -68,6 +68,7 @@ import { ProgramPage as ProgramPublicPage } from '../features/public/ProgramPage
 import { LivePublicPage } from '../features/public/LivePublicPage.tsx'
 import { LiveNowPage } from '../features/public/LiveNowPage.tsx'
 import { ProgramPage } from '../features/secretariat/ProgramPage.tsx'
+import { MedalsPage } from '../features/secretariat/MedalsPage.tsx'
 import { SchedulePage } from '../features/secretariat/SchedulePage.tsx'
 import { AdjudicatorLayout } from './layouts/AdjudicatorLayout.tsx'
 import { CompereLayout } from './layouts/CompereLayout.tsx'
@@ -239,6 +240,7 @@ export const routes: RouteObject[] = [
                   { path: 'schedule', element: <SchedulePage /> },
                   { path: 'heats', element: <HeatsPage /> },
                   { path: 'program', element: <ProgramPage /> },
+                  { path: 'medals', element: <MedalsPage /> },
                   { path: 'panels', element: <PanelsPage /> },
                   { path: 'security', element: <SecurityPage /> },
                 ],
@@ -270,6 +272,7 @@ export const routes: RouteObject[] = [
               { path: 'live', element: <LivePage /> },
               { path: 'recall', element: <RecallPage /> },
               { path: 'results', element: <ResultsPage /> },
+              { path: 'medals', element: <MedalsPage /> },
               { path: 'incidents', element: <IncidentsPage /> },
               { path: 'security', element: <SecurityPage /> },
             ],

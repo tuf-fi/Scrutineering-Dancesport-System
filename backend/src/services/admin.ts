@@ -84,7 +84,7 @@ export const admin = {
         ...(image === undefined ? {} : { image }),
         ...(input.paymentRequired === undefined ? {} : { paymentRequired: input.paymentRequired }),
         ...(input.holdResults === undefined ? {} : { holdResults: input.holdResults }),
-        ...(input.holdResults === true && !before.holdResults ? { resultsRevealedAt: null } : {}),
+        ...(input.holdResults === true && !before.holdResults ? { resultsRevealedAt: null, programHidden: false } : {}),
       }
       ctx.db.update(t.competitions).set(changes).where(eq(t.competitions.id, id)).run()
       record(ctx.db, user.id, 'Edited competition', values.name, { before: toCompetition(before), after: { ...changes, ...(image ? { image: 'new photo' } : {}) } })
@@ -95,7 +95,7 @@ export const admin = {
     if (ctx.db.select().from(t.competitions).all().some((c) => c.name.toLowerCase() === values.name.toLowerCase() && c.date === values.date)) {
       return fail('A competition with this name and date already exists.', 409)
     }
-    const created = { id: newId(), offlineHeldAt: null, ...values, image, paymentRequired: input?.paymentRequired ?? true, holdResults: input?.holdResults ?? false, resultsRevealedAt: null }
+    const created = { id: newId(), offlineHeldAt: null, ...values, image, paymentRequired: input?.paymentRequired ?? true, holdResults: input?.holdResults ?? false, resultsRevealedAt: null, programHidden: false }
     ctx.db.insert(t.competitions).values(created).run()
     record(ctx.db, user.id, 'Created competition', values.name, { after: values })
     return toCompetition(created)

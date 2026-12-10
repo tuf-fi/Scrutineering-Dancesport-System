@@ -1,7 +1,7 @@
 import { Role } from '@bis/shared'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { competitorName } from '../../lib/format.ts'
 import { currentCompetitionId } from '../../mocks/data/competitions.ts'
 import { ageGroupOf, competitors } from '../../mocks/data/competitors.ts'
@@ -395,6 +395,19 @@ describe('schedule', () => {
 })
 
 describe('program', () => {
+  // On the sample competition's own day: once it has passed, the program is read only
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-10T09:00:00+08:00'), shouldAdvanceTime: true }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('is read only once the competition day has passed', async () => {
+    vi.setSystemTime(new Date('2026-12-10T09:00:00+08:00'))
+    renderApp('/secretariat/program', Role.Secretariat)
+    expect(await screen.findByText(/This competition is finished/)).toBeInTheDocument()
+    for (const name of ['Generate', 'Add missing rounds', 'Add break', 'Post', 'Unpost', 'Remove program']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
   it('starts empty, generates from the events, sets the start time and adds a break', async () => {
     renderApp('/secretariat/program', Role.Secretariat)
     expect(await screen.findByText('No program yet')).toBeInTheDocument()

@@ -34,6 +34,8 @@ export interface Column<T> {
   truncate?: boolean
   // Hides the column on screens narrower than this breakpoint
   hideBelow?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  // A bottom row under every page, such as a total
+  footer?: ReactNode
   // Fixed width class for narrow columns such as a rank
   widthClass?: string
   // In the row detail modal: leave out a column that repeats the title
@@ -365,6 +367,28 @@ export function Table<T>({
                   </tr>
                 ))}
           </tbody>
+          {!loading && visible.some((c) => c.footer !== undefined) && (
+            <tfoot className="border-t-2 border-neutral-900">
+              <tr>
+                {onReorder && <td />}
+                {bulk && <td />}
+                {visible.map((c) => (
+                  <td
+                    key={c.key}
+                    className={cn(
+                      plain ? 'px-3 py-4' : dense ? 'px-2.5 py-3 first:pl-4 last:pr-4' : 'px-4 py-4 first:pl-6 last:pr-6',
+                      'font-bold text-neutral-900',
+                      align[c.align ?? 'left'],
+                      c.mono && 'font-mono tabular-nums',
+                      c.hideBelow && hide[c.hideBelow],
+                    )}
+                  >
+                    {c.footer}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
       {!loading && !plain && <Showing page={page} pageSize={pageSize} total={total} />}

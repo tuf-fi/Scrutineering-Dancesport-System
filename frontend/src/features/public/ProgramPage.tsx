@@ -40,7 +40,7 @@ export function ProgramPage() {
 
   // A competition held on an earlier day is finished: every line reads Completed, whatever the round states say
   const past = competition.data ? competition.data.date < todayIso() : false
-  const all = (program.data?.rows ?? []).map((r) => (past && r.kind === ProgramKind.Round ? { ...r, status: ProgramStatus.Completed } : r))
+  const all = (program.data?.posted ? program.data.rows : []).map((r) => (past && r.kind === ProgramKind.Round ? { ...r, status: ProgramStatus.Completed } : r))
   const setName = adjudicatorSets(all)
   const rows = filterProgram(all, query, round, number === null ? null : new Set(mine.data ?? []), ageGroupLabel)
   const { page, setPage, pageSize, total, pageItems } = usePagination(rows, `${query}|${round}|${back}`)

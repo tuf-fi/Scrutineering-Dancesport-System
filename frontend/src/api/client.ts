@@ -84,6 +84,7 @@ import type {
   ImportResult,
   LateEntryRow,
   Mark,
+  MedalAward,
   MarkingTask,
   MarkSubmission,
   Panel,
@@ -142,6 +143,7 @@ export const getRound = (id: string) => call<Round>('getRound', id)
 export const getHeats = (roundId: string) => call<Heat[]>('getHeats', roundId)
 export const getMarks = (roundId: string) => call<Mark[]>('getMarks', roundId)
 export const getResults = (eventId: string) => call<Result[]>('getResults', eventId)
+export const getMedalAwards = (competitionId: string) => call<MedalAward[]>('getMedalAwards', competitionId)
 export const getPayments = (status?: PaymentStatus) => call<Payment[]>('getPayments', status)
 export const getPaymentDetails = () => call<PaymentDetail[]>('getPaymentDetails')
 export const getPointsTable = () => call<PointsRow[]>('getPointsTable')
@@ -253,6 +255,8 @@ export const updateProgramSlot = (_actorId: string, slotId: string, input: Progr
 export const moveProgramSlot = (_actorId: string, slotId: string, direction: 'up' | 'down') =>
   call<Program>('moveProgramSlot', slotId, direction)
 export const moveProgramSlotTo = (_actorId: string, slotId: string, to: number) => call<Program>('moveProgramSlotTo', slotId, to)
+export const setProgramPosted = (_actorId: string, competitionId: string, posted: boolean) => call<Program>('setProgramPosted', competitionId, posted)
+export const removeProgram = (_actorId: string, competitionId: string) => call<Program>('removeProgram', competitionId)
 export const removeProgramSlot = (_actorId: string, slotId: string) => call<Program>('removeProgramSlot', slotId)
 export const updateCompetitor = (_actorId: string, id: string, input: { names: string[]; teamId: string; details?: CompetitorDetails }) =>
   call<CompetitorRow>('updateCompetitor', id, input)

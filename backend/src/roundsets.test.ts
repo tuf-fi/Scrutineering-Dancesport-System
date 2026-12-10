@@ -58,6 +58,7 @@ beforeAll(async () => {
   await app.ok('assignBackNumbers', [competitionId], secretariat)
   await app.ok('planRounds', [competitionId], scrutineer)
   await app.ok('generateProgram', [competitionId], secretariat)
+  await app.ok('setProgramPosted', [competitionId, true], secretariat)
   for (const id of adjudicators) phones.push(await app.signIn.adjudicator(issued.find((p) => p.adjudicatorId === id)!.pin))
 })
 afterAll(() => app.close())
