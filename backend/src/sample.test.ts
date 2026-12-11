@@ -199,6 +199,8 @@ describe('secretariat', () => {
     if (moved.status === 200) expect(moved.data).toMatchObject({ eventId: other.id, paymentStatus: 'unpaid' })
     const lates = await app.ok<LateEntryRow[]>('getLateEntries', [COMP], secretariat)
     expect(lates.some((l) => l.entryId === unpaid.entryId)).toBe(true)
+    // Entries of a finished competition cannot be removed
+    app.sqlite.prepare("UPDATE competitions SET date = date('now', '+30 days') WHERE id = ?").run(COMP)
     await app.ok('deleteLateEntry', [unpaid.entryId], secretariat)
     expect((await app.ok<LateEntryRow[]>('getLateEntries', [COMP], secretariat)).some((l) => l.entryId === unpaid.entryId)).toBe(false)
     // A normal entry is not a late entry

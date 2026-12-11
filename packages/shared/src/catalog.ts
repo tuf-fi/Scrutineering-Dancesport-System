@@ -28,6 +28,8 @@ export interface EventKindDef {
   closedToProvince: boolean
   // What every dancer entering must have on the entry form
   requires: KindField[]
+  // Deleted while in use: old events keep it, new ones cannot choose it
+  retired?: boolean
 }
 
 // An age group: the dancers born from bornFrom up to bornTo (both years included). A group with no bornFrom reaches back
@@ -48,6 +50,7 @@ export interface AgeGroupDef {
 // A class, from E1 up. Its name is what events and result sheets show, and the list keeps the order.
 export interface ClassDef {
   name: string
+  retired?: boolean
 }
 export type ClassInput = ClassDef
 

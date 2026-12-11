@@ -470,6 +470,13 @@
       "when": 1796911048683,
       "tag": "0066_program_posted",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1796971112000,
+      "tag": "0067_catalog_retired",
+      "breakpoints": true
     }
   ]
 }

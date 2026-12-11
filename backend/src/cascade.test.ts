@@ -17,6 +17,8 @@ beforeAll(async () => {
   admin = await app.signIn.staff('admin')
   secretariat = await app.signIn.staff('secretariat')
   competitionId = (await app.ok<Competition[]>('getCompetitions', [], admin))[0]!.id
+  // Still to come: a past competition's events cannot be deleted
+  app.sqlite.prepare("UPDATE competitions SET date = date('now', '+30 days') WHERE id = ?").run(competitionId)
 })
 afterAll(() => app.close())
 
@@ -63,6 +65,19 @@ describe('deleting with related data', () => {
     const event = await app.ok<Event>('saveEvent', [competitionId, { ...eventInput, number: 951 }], secretariat)
     expect((await app.ok<DeleteImpact>('getDeleteImpact', ['event', event.id], secretariat)).items).toEqual([])
     await app.ok('deleteEvent', [event.id], secretariat)
+  })
+
+  it('keeps an event that has been danced, and a competition whose day has passed', async () => {
+    const event = await app.ok<Event>('saveEvent', [competitionId, { ...eventInput, number: 953 }], secretariat)
+    const competitor = app.db.select().from(t.competitors).get()!
+    app.db.insert(t.entries).values({ id: 'past-entry', eventId: event.id, competitorId: competitor.id }).run()
+    app.sqlite.prepare("UPDATE competitions SET date = date('now', '-2 days') WHERE id = ?").run(competitionId)
+    for (const [name, id, token] of [['deleteEvent', event.id, secretariat], ['deleteCompetition', competitionId, admin]] as const) {
+      const refused = await app.call(name, [id, true], token)
+      expect(refused.status).toBe(409)
+      expect(refused.error).toMatch(/passed/)
+    }
+    expect(app.db.select().from(t.events).where(eq(t.events.id, event.id)).get()).toBeDefined()
   })
 
   it('only lets the admin preview an admin-only delete', async () => {

@@ -45,6 +45,19 @@ function eventIdsOf(ctx: Ctx, kind: DeleteKind, id: string): string[] {
   return []
 }
 
+const CATALOG = {
+  ageGroup: ['age_groups', 'id', 'Age group'],
+  eventKind: ['event_kinds', 'id', 'Kind'],
+  class: ['event_classes', 'name', 'Class'],
+} as const
+
+function catalogInUse(ctx: Ctx, kind: keyof typeof CATALOG, id: string): boolean {
+  if (eventIdsOf(ctx, kind, id).length > 0) return true
+  if (kind === 'eventKind') return false
+  if (kind === 'class') return count(ctx, 'ranking_points WHERE class = ?', id) > 0
+  return count(ctx, 'ranking_points WHERE age_group = ?', id) > 0 || count(ctx, 'competitors WHERE age_group = ?', id) > 0
+}
+
 // "E12  Waltz, Juvenile 1, class E1, solo" for each event, and a short "E12" to point at it
 function eventNames(ctx: Ctx, ids: string[]) {
   const groups = new Map(rows(ctx, 'SELECT id, name FROM age_groups').map((g) => [String(g.id), String(g.name)]))
@@ -152,8 +165,22 @@ const coachedBy = (ctx: Ctx, coachId: string): Array<{ id: string; names: string
 
 // ---- History: anything on record means the row is retired, not deleted
 
-const STARTED_EVENTS = "SELECT event_id FROM rounds WHERE status <> 'pending'"
+// An event counts as past once a round has started or its competition's day (Philippine time) is over
+const STARTED_EVENTS =
+  "SELECT event_id FROM rounds WHERE status <> 'pending' UNION SELECT e.id FROM events e JOIN competitions c ON c.id = e.competition_id WHERE c.date < date('now', '+8 hours')"
 const STARTED_COMPETITIONS = `SELECT competition_id FROM events WHERE id IN (${STARTED_EVENTS})`
+
+// Whether any of these events holds a record of what happened: it can then no longer be deleted
+function hasPastRecords(ctx: Ctx, events: string[]): boolean {
+  if (events.length === 0) return false
+  const q = inList(events)
+  return (
+    count(ctx, `results WHERE event_id IN (${q})`, ...events) > 0 ||
+    count(ctx, `ranking_points WHERE event_id IN (${q})`, ...events) > 0 ||
+    count(ctx, `entries WHERE event_id IN (${q}) AND event_id IN (${STARTED_EVENTS})`, ...events) > 0 ||
+    count(ctx, `rounds WHERE event_id IN (${q}) AND status <> 'pending'`, ...events) > 0
+  )
+}
 
 function competitorHasHistory(ctx: Ctx, id: string): boolean {
   return (
@@ -234,11 +261,13 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
   if (kind === 'event') {
     const row = one('SELECT number FROM events WHERE id = ?')
     if (!row) return fail('Event not found.', 404)
+    if (hasPastRecords(ctx, [id])) return { ...base, name: `E${row.number}`, items: [], blocked: `E${row.number} has already been danced or its day has passed, so it is kept with its entries and results.` }
     return { ...base, name: `E${row.number}`, items: underEvents(ctx, [id]) }
   }
   if (kind === 'competition') {
     const row = one('SELECT name FROM competitions WHERE id = ?')
     if (!row) return fail('Competition not found.', 404)
+    if (hasPastRecords(ctx, eventIdsOf(ctx, kind, id))) return { ...base, name: String(row.name), items: [], blocked: `${String(row.name)} is kept as a record: it has already been danced or its day has passed.` }
     return {
       ...base,
       name: String(row.name),
@@ -250,26 +279,16 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
       ],
     }
   }
-  if (kind === 'class') {
-    if (!one('SELECT name FROM event_classes WHERE name = ?')) return fail('Class not found.', 404)
-    return { ...base, name: id, items: underEvents(ctx, eventIdsOf(ctx, kind, id), true) }
-  }
-  if (kind === 'ageGroup' || kind === 'eventKind') {
-    const table = kind === 'ageGroup' ? 'age_groups' : 'event_kinds'
-    const row = one(`SELECT name FROM ${table} WHERE id = ?`)
-    if (!row) return fail(`${kind === 'ageGroup' ? 'Age group' : 'Kind'} not found.`, 404)
+  // Deleting a kind, class or age group never takes records with it: one in use is only taken out of the choices
+  if (kind === 'ageGroup' || kind === 'eventKind' || kind === 'class') {
+    const [table, key, label] = CATALOG[kind]
+    const row = one(`SELECT name FROM ${table} WHERE ${key} = ?`)
+    if (!row) return fail(`${label} not found.`, 404)
     return {
       ...base,
       name: String(row.name),
-      items: [
-        ...underEvents(ctx, eventIdsOf(ctx, kind, id), true),
-        ...(kind === 'ageGroup'
-          ? [
-              ...counted('Ranking points', count(ctx, 'ranking_points WHERE age_group = ?', id)),
-              ...listed('Competitors left without this age group (they stay)', rows(ctx, 'SELECT names FROM competitors WHERE age_group = ?', id).map((r) => namesOf(r.names)), 'change'),
-            ]
-          : []),
-      ],
+      items: [],
+      ...(catalogInUse(ctx, kind, id) ? { note: 'Events and results that use it stay as they are. It is only removed from the choices for new events.' } : {}),
     }
   }
   if (kind === 'team') {
@@ -318,6 +337,10 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
   if (kind === 'staff') {
     const row = one('SELECT name, role, disabled FROM staff_users WHERE id = ?')
     if (!row) return fail('Staff account not found.', 404)
+    if (count(ctx, 'results WHERE approved_by = ?', id) > 0) {
+      const name = String((one('SELECT name FROM staff_users WHERE id = ?') as Row).name)
+      return { ...base, name, items: [], blocked: `${name} approved results, and their name is printed on those sheets. Disable the account instead.` }
+    }
     const admins = count(ctx, "staff_users WHERE role = 'admin' AND disabled = 0")
     const blocked = id === user.id ? "You can't delete your own account." : row.role === Role.Admin && admins === 1 ? 'There must be at least one admin.' : null
     return { ...base, name: String(row.name), blocked, items: [] }
@@ -443,19 +466,10 @@ function removeAthlete(ctx: Ctx, id: string) {
 export function removeCascade(ctx: Ctx, kind: DeleteKind, id: string) {
   if (kind === 'event') return removeEvents(ctx, [id])
   if (kind === 'competition') return void ctx.sqlite.prepare('DELETE FROM competitions WHERE id = ?').run(id)
-  if (kind === 'ageGroup') {
-    removeEvents(ctx, eventIdsOf(ctx, kind, id))
-    ctx.sqlite.prepare('DELETE FROM ranking_points WHERE age_group = ?').run(id)
-    ctx.sqlite.prepare('UPDATE competitors SET age_group = NULL WHERE age_group = ?').run(id)
-    return void ctx.sqlite.prepare('DELETE FROM age_groups WHERE id = ?').run(id)
-  }
-  if (kind === 'eventKind') {
-    removeEvents(ctx, eventIdsOf(ctx, kind, id))
-    return void ctx.sqlite.prepare('DELETE FROM event_kinds WHERE id = ?').run(id)
-  }
-  if (kind === 'class') {
-    removeEvents(ctx, eventIdsOf(ctx, kind, id))
-    return void ctx.sqlite.prepare('DELETE FROM event_classes WHERE name = ?').run(id)
+  if (kind === 'ageGroup' || kind === 'eventKind' || kind === 'class') {
+    const [table, key] = CATALOG[kind]
+    const sql = catalogInUse(ctx, kind, id) ? `UPDATE ${table} SET retired = 1 WHERE ${key} = ?` : `DELETE FROM ${table} WHERE ${key} = ?`
+    return void ctx.sqlite.prepare(sql).run(id)
   }
   if (kind === 'team') return removeTeam(ctx, id)
   if (kind === 'coach') return removeCoach(ctx, id)

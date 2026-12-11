@@ -47,13 +47,12 @@ describe('event kinds', () => {
     await waitFor(() => expect(screen.queryByText('Inter-school cup')).not.toBeInTheDocument())
   })
 
-  it('lists the events that go with a kind before deleting it', async () => {
+  it('says that events keep a kind that is deleted', async () => {
     renderApp('/admin/categories', Role.Admin)
     await userEvent.click(await screen.findByRole('button', { name: 'Delete Standard' }))
     const dialog = await dialogFor('Delete Standard?')
-    expect(await within(dialog).findByText('Will be deleted')).toBeInTheDocument()
-    expect(within(dialog).getByText('Events')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Delete everything' })).toBeInTheDocument()
+    expect(await within(dialog).findByText(/stay as they are/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Delete everything' })).not.toBeInTheDocument()
   })
 })
 

@@ -618,8 +618,8 @@ export const deleteEventKind = (actorId: string, id: string, cascade?: boolean) 
   settle<{ id: string }>(() => {
     const kind = found(eventKinds.find((k) => k.id === id), 'Kind')
     confirmCascade('eventKind', id, cascade)
-    dropEvents(eventsOf('eventKind', id))
-    eventKinds.splice(eventKinds.indexOf(kind), 1)
+    if (eventsOf('eventKind', id).length > 0) kind.retired = true
+    else eventKinds.splice(eventKinds.indexOf(kind), 1)
     record(actorId, 'Deleted event kind', kind.name)
     return { id }
   })
@@ -648,8 +648,8 @@ export const deleteClass = (actorId: string, id: string, cascade?: boolean) =>
   settle<{ id: string }>(() => {
     const row = found(classes.find((c) => c.name === id), 'Class')
     confirmCascade('class', id, cascade)
-    dropEvents(eventsOf('class', id))
-    classes.splice(classes.indexOf(row), 1)
+    if (eventsOf('class', id).length > 0) row.retired = true
+    else classes.splice(classes.indexOf(row), 1)
     record(actorId, 'Deleted class', id)
     return { id }
   })
@@ -674,8 +674,8 @@ export const deleteAgeGroup = (actorId: string, id: string, cascade?: boolean) =
   settle<{ id: string }>(() => {
     const group = found(ageGroups.find((g) => g.id === id), 'Age group')
     confirmCascade('ageGroup', id, cascade)
-    dropEvents(eventsOf('ageGroup', id))
-    ageGroups.splice(ageGroups.indexOf(group), 1)
+    if (eventsOf('ageGroup', id).length > 0) group.retired = true
+    else ageGroups.splice(ageGroups.indexOf(group), 1)
     record(actorId, 'Deleted age group', group.name)
     return { id }
   })
@@ -2862,7 +2862,9 @@ function deleteImpactOf(kind: DeleteKind, id: string): DeleteImpact {
           : kind === 'class'
             ? found(classes.find((c) => c.name === id), 'Class').name
             : found(eventKinds.find((k) => k.id === id), 'Kind').name
-    return { ...base, name, items: underEvents(eventsOf(kind, id), true) }
+    if (kind === 'competition') return { ...base, name, items: underEvents(eventsOf(kind, id), true) }
+    const note = eventsOf(kind, id).length > 0 ? 'Events and results that use it stay as they are. It is only removed from the choices for new events.' : undefined
+    return { ...base, name, items: [], ...(note ? { note } : {}) }
   }
   if (kind === 'team') {
     const team = found(teams.find((c) => c.id === id), 'Team')

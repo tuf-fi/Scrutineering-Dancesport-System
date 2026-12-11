@@ -34,7 +34,7 @@ export function RankingsPage() {
   const competitors = useCompetitors()
   const teams = useTeams()
 
-  const classes = useMemo(() => availableClasses(points.data ?? [], classDefs.map((c) => c.name)), [points.data, classDefs])
+  const classes = useMemo(() => availableClasses(points.data ?? [], (catalog.classes ?? classDefs).map((c) => c.name)), [points.data, catalog.classes, classDefs])
   // Only the age groups that have standings are offered; a retired version counts as its family
   const ageGroups = useMemo(() => {
     // Until the points arrive every group is listed, so the filter does not jump when they do

@@ -20,7 +20,11 @@ function EventForm({
   onDone: () => void
 }) {
   const save = useSaveEvent()
-  const { kinds, classes, ageGroups } = useCatalog()
+  const { catalog } = useCatalog()
+  // What can be chosen, and what this event already has even if it was deleted since
+  const kinds = catalog.kinds.filter((k) => !k.retired || k.id === event?.kind)
+  const classes = (catalog.classes ?? []).filter((c) => !c.retired || c.name === event?.class)
+  const ageGroups = catalog.ageGroups.filter((g) => !g.retired || g.id === event?.ageGroup)
   const [number, setNumber] = useState(String(event?.number ?? nextNumber))
   const [ageGroup, setAgeGroup] = useState(event?.ageGroup ?? ageGroups[0]?.id ?? '')
   const [cls, setCls] = useState(event?.class ?? classes[0]?.name ?? '')

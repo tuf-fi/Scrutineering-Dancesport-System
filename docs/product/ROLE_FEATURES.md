@@ -225,3 +225,10 @@ Recall slides appear when a round is approved and final slides when the admin pu
 - **Account page** for staff at `/account`: change your name and password and set up two-step sign-in. The scrutineer and the chairperson also have a signature, required on their first sign-in and printed automatically on the final results and the certificates.
 - **Phone and tablet layout:** the same pages with a black header and a right-hand menu; the athlete, coach and team links become a strip under the navbar.
 - **The server decides.** Every action is checked on the server against the role, so a hidden screen is not the only thing stopping someone: a role that is not on a function's list gets "Your account cannot do this."
+
+## Deleting never changes past competitions
+
+- A kind, class or age group that is in use is only removed from the choices for new events.
+- An event or competition that has been danced, or whose day has passed, cannot be deleted. Neither can a finished competition's fees.
+- Dancers, athletes, teams, coaches and adjudicators with past records are kept in those records.
+- A staff account that approved results cannot be deleted; disable it instead.

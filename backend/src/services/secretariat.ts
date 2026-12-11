@@ -187,10 +187,12 @@ function checkEvent(ctx: Ctx, competitionId: string, input: EventInput, id?: str
   if (input.feeId && !feesOf(ctx, competitionId).some((f) => f.id === input.feeId)) return fail('Choose a fee of this competition.')
   const catalog = catalogOf(ctx)
   const kind = kindOf(catalog.kinds, input.kind)
-  if (!kind) return fail('Choose a kind.')
+  // An event keeps a deleted kind, class or age group it already has; no other can choose it
+  const had = id ? ctx.db.select().from(t.events).where(eq(t.events.id, id)).get() : undefined
+  if (!kind || (kind.retired && had?.kind !== kind.id)) return fail('Choose a kind.')
   if (!kind.disciplines.includes(input.discipline)) return fail(`${kind.name} events are not danced in ${input.discipline}.`)
-  if (!catalog.ageGroups.some((g) => g.id === input.ageGroup && !g.retired)) return fail('Choose an age group.')
-  if (!catalog.classes.some((c) => c.name === input.class)) return fail('Choose a class.')
+  if (!catalog.ageGroups.some((g) => g.id === input.ageGroup && (!g.retired || had?.ageGroup === g.id))) return fail('Choose an age group.')
+  if (!catalog.classes.some((c) => c.name === input.class && (!c.retired || had?.class === c.name))) return fail('Choose a class.')
   if (kind.closedToProvince && !clean(input.province)) return fail('Enter the province this event is closed to.')
   if (input.usesPoints !== undefined && typeof input.usesPoints !== 'boolean') return fail('Choose whether the event is a ranking event.')
 }
@@ -525,6 +527,7 @@ export const secretariat = {
     const entry = found(ctx.db.select().from(t.entries).where(eq(t.entries.id, entryId)).get(), 'Entry')
     const event = getEventRow(ctx, entry.eventId)
     checkNotStarted(ctx, event.id)
+    checkNotFinished(ctx, event.competitionId)
     const names = entryRow(ctx, entry).names.join(' & ')
     ctx.db.delete(t.entries).where(eq(t.entries.id, entryId)).run()
     // A payment nobody has paid and no entry uses any more goes with it; a paid one stays for the secretariat to settle
@@ -539,6 +542,7 @@ export const secretariat = {
     const entry = lateEntry(ctx, entryId)
     const event = getEventRow(ctx, entry.eventId)
     checkNotStarted(ctx, event.id)
+    checkNotFinished(ctx, event.competitionId)
     const names = entryRow(ctx, entry).names.join(' & ')
     ctx.db.delete(t.entries).where(eq(t.entries.id, entryId)).run()
     if (entry.paymentId) ctx.db.delete(t.payments).where(eq(t.payments.id, entry.paymentId)).run()
@@ -627,6 +631,12 @@ export const secretariat = {
     removeCascade(ctx, 'event', id)
     record(ctx.db, actor(ctx).id, 'Deleted event', `Event ${event.number}`, { before: { removed: impactSummary(impact) } })
   },
+}
+
+// A finished competition's entries are a record
+function checkNotFinished(ctx: Ctx, competitionId: string) {
+  const date = ctx.db.select({ date: t.competitions.date }).from(t.competitions).where(eq(t.competitions.id, competitionId)).get()?.date
+  if (date && date < new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)) fail('This competition is finished, so its entries are kept.', 409)
 }
 
 function lateEntry(ctx: Ctx, entryId: string) {

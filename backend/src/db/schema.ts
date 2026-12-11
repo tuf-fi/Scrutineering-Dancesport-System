@@ -512,12 +512,15 @@ export const eventKinds = sqliteTable('event_kinds', {
   disciplines: text('disciplines', { mode: 'json' }).$type<Discipline[]>().notNull().default(['latin', 'standard']),
   requires: text('requires', { mode: 'json' }).$type<KindField[]>().notNull().default([]),
   sortOrder: integer('sort_order').notNull(),
+  // Deleted while in use: kept for the events that have it, no longer offered
+  retired: integer('retired', { mode: 'boolean' }).notNull().default(false),
 })
 
 // The classes, lowest first. Events and ranking points name a class by its name, so a rename updates them.
 export const eventClasses = sqliteTable('event_classes', {
   name: text('name').primaryKey(),
   sortOrder: integer('sort_order').notNull(),
+  retired: integer('retired', { mode: 'boolean' }).notNull().default(false),
 })
 
 export const ageGroups = sqliteTable('age_groups', {

@@ -62,6 +62,7 @@ export const accountFunctions = {
   deleteCompetitionFee(ctx: Ctx, id: string): { id: string } {
     const row = found(ctx.db.select().from(t.competitionFees).where(eq(t.competitionFees.id, id)).get(), 'Fee')
     const competition = getCompetition(ctx, row.competitionId)
+    if (competition.date < new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)) return fail('This competition is finished, so its fees are kept as they were.', 409)
     ctx.db.delete(t.competitionFees).where(eq(t.competitionFees.id, id)).run()
     record(ctx.db, actor(ctx).id, 'Deleted fee', `${row.name}, ${competition.name}`, { before: row })
     return { id }

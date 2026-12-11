@@ -33,17 +33,17 @@ describe('classes', () => {
     expect((await app.ok<Catalog>('getCatalog', [])).classes.at(-1)).toEqual({ name: 'Open' })
   })
 
-  it('refuses an event in a class that does not exist, renames the class on its events, and deletes with its events only when told to', async () => {
+  it('refuses an event in a class that does not exist, renames the class on its events, and deleting it keeps them', async () => {
     expect((await app.call('saveEvent', [competitionId, { ...eventInput, class: 'Z' }], secretariat)).error).toMatch(/Choose a class/)
     const event = await app.ok<Event>('saveEvent', [competitionId, { ...eventInput, number: 902, class: 'Open' }], secretariat)
     await app.ok('saveClass', [{ name: 'Masters open' }, 'Open'], admin)
     expect((await app.ok<Event[]>('getEvents', [competitionId])).find((e) => e.id === event.id)?.class).toBe('Masters open')
 
-    const refusal = await app.call('deleteClass', ['Masters open'], admin)
-    expect(refusal.status).toBe(409)
-    await app.ok('deleteClass', ['Masters open', true], admin)
-    expect((await app.ok<Event[]>('getEvents', [competitionId])).some((e) => e.id === event.id)).toBe(false)
-    expect((await app.ok<Catalog>('getCatalog', [])).classes.map((c) => c.name)).toEqual(['E1', 'D', 'C', 'B', 'A'])
+    await app.ok('deleteClass', ['Masters open'], admin)
+    expect((await app.ok<Event[]>('getEvents', [competitionId])).find((e) => e.id === event.id)?.class).toBe('Masters open')
+    expect((await app.ok<Catalog>('getCatalog', [])).classes.filter((c) => !c.retired).map((c) => c.name)).toEqual(['E1', 'D', 'C', 'B', 'A'])
+    expect((await app.call('saveEvent', [competitionId, { ...eventInput, number: 903, class: 'Masters open' }], secretariat)).error).toMatch(/Choose a class/)
+    await app.ok('deleteEvent', [event.id], secretariat)
   })
 })
 
@@ -71,20 +71,23 @@ describe('event kinds', () => {
     expect((await app.ok<Catalog>('getCatalog', [])).kinds.some((k) => k.id === made.id)).toBe(false)
   })
 
-  it('lets an event use a new kind, and deletes a kind with its events only when told to', async () => {
+  it('lets an event use a new kind, and deleting a kind keeps its events', async () => {
     const made = await app.ok<EventKindDef>('saveEventKind', [{ ...kindInput, name: 'Cup' }], admin)
     expect((await app.call('saveEvent', [competitionId, { ...eventInput, kind: 'nonsense' }], secretariat)).error).toMatch(/Choose a kind/)
     expect((await app.call('saveEvent', [competitionId, { ...eventInput, kind: made.id, ageGroup: 'nonsense' }], secretariat)).error).toMatch(/age group/)
     const event = await app.ok<Event>('saveEvent', [competitionId, { ...eventInput, kind: made.id }], secretariat)
     expect(event.kind).toBe(made.id)
 
-    const refusal = await app.call('deleteEventKind', [made.id], admin)
-    expect(refusal.status).toBe(409)
-    expect(refusal.error).toMatch(/Cup has related data/)
-    const impact = await app.ok<{ items: Array<{ label: string; count: number }> }>('getDeleteImpact', ['eventKind', made.id], admin)
-    expect(impact.items).toEqual([expect.objectContaining({ label: 'Events', count: 1 })])
-    await app.ok('deleteEventKind', [made.id, true], admin)
-    expect((await app.ok<Event[]>('getEvents', [competitionId])).some((e) => e.id === event.id)).toBe(false)
+    const impact = await app.ok<{ items: unknown[]; note?: string }>('getDeleteImpact', ['eventKind', made.id], admin)
+    expect(impact.items).toEqual([])
+    expect(impact.note).toMatch(/stay as they are/)
+    await app.ok('deleteEventKind', [made.id], admin)
+    expect((await app.ok<Event[]>('getEvents', [competitionId])).find((e) => e.id === event.id)?.kind).toBe(made.id)
+    expect((await app.ok<Catalog>('getCatalog', [])).kinds.find((k) => k.id === made.id)?.retired).toBe(true)
+    // Its own event can still be saved with it; a new one cannot choose it
+    await app.ok('saveEvent', [competitionId, { ...eventInput, kind: made.id }, event.id], secretariat)
+    expect((await app.call('saveEvent', [competitionId, { ...eventInput, number: 903, kind: made.id }], secretariat)).error).toMatch(/Choose a kind/)
+    await app.ok('deleteEvent', [event.id], secretariat)
   })
 
   it('requires a province for any kind closed to one', async () => {
@@ -136,14 +139,13 @@ describe('age groups', () => {
     await app.ok('deleteAgeGroup', [made.id], admin)
   })
 
-  it('deletes an age group with its events only when told to', async () => {
+  it('keeps the events of a deleted age group', async () => {
     const made = await app.ok<AgeGroupDef>('saveAgeGroup', [groupInput], admin)
     const event = await app.ok<Event>('saveEvent', [competitionId, { ...eventInput, ageGroup: made.id }], secretariat)
-    const refusal = await app.call('deleteAgeGroup', [made.id], admin)
-    expect(refusal.status).toBe(409)
-    expect(refusal.error).toMatch(/Masters has related data/)
-    await app.ok('deleteAgeGroup', [made.id, true], admin)
-    expect((await app.ok<Event[]>('getEvents', [competitionId])).some((e) => e.id === event.id)).toBe(false)
+    await app.ok('deleteAgeGroup', [made.id], admin)
+    expect((await app.ok<Event[]>('getEvents', [competitionId])).find((e) => e.id === event.id)?.ageGroup).toBe(made.id)
+    expect((await app.ok<Catalog>('getCatalog', [])).ageGroups.find((g) => g.id === made.id)?.retired).toBe(true)
+    await app.ok('deleteEvent', [event.id], secretariat)
   })
 
   it('keeps what a group meant for events that have started, and moves the rest to the new version', async () => {

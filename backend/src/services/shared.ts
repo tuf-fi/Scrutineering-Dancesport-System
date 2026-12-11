@@ -616,6 +616,7 @@ const toKind = (r: typeof t.eventKinds.$inferSelect): EventKindDef => ({
   closedToProvince: r.closedToProvince,
   disciplines: r.disciplines,
   requires: r.requires,
+  ...(r.retired ? { retired: true } : {}),
 })
 
 const toAgeGroup = (r: typeof t.ageGroups.$inferSelect): AgeGroupDef => ({
@@ -631,7 +632,7 @@ const toAgeGroup = (r: typeof t.ageGroups.$inferSelect): AgeGroupDef => ({
 // The kinds in the order the admin keeps them, and the age groups from the youngest to the oldest
 export const catalogOf = (ctx: Ctx): Catalog => ({
   kinds: ctx.db.select().from(t.eventKinds).orderBy(asc(t.eventKinds.sortOrder)).all().map(toKind),
-  classes: ctx.db.select().from(t.eventClasses).orderBy(asc(t.eventClasses.sortOrder)).all().map((c) => ({ name: c.name })),
+  classes: ctx.db.select().from(t.eventClasses).orderBy(asc(t.eventClasses.sortOrder)).all().map((c) => ({ name: c.name, ...(c.retired ? { retired: true } : {}) })),
   ageGroups: ctx.db
     .select()
     .from(t.ageGroups)

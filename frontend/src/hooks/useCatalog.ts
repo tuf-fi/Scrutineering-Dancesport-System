@@ -9,14 +9,14 @@ import { eventGrade } from '../lib/format.ts'
 export function useCatalog() {
   const query = useQuery({ queryKey: ['catalog'], queryFn: api.getCatalog, staleTime: 5 * 60_000 })
   const catalog: Catalog = query.data ?? DEFAULT_CATALOG
-  const { kinds } = catalog
+  const kinds = useMemo(() => catalog.kinds.filter((k) => !k.retired), [catalog.kinds])
   // An older server sends no classes yet
-  const classes = catalog.classes ?? DEFAULT_CLASSES
+  const classes = useMemo(() => (catalog.classes ?? DEFAULT_CLASSES).filter((c) => !c.retired), [catalog.classes])
   // Pickers and tabs list the current groups; labels also know the retired versions that past events kept
   const ageGroups = useMemo(() => catalog.ageGroups.filter((g) => !g.retired), [catalog.ageGroups])
   const ageGroupLabel = useCallback((id: string) => ageGroupName(catalog.ageGroups, id), [catalog.ageGroups])
   const ageGroupPrinted = useCallback((id: string) => ageGroupShort(catalog.ageGroups, id), [catalog.ageGroups])
-  const kindLabel = useCallback((id: string) => eventKindName(kinds, id), [kinds])
+  const kindLabel = useCallback((id: string) => eventKindName(catalog.kinds, id), [catalog.kinds])
   const grade = useCallback((event: Pick<Event, 'ageGroup' | 'class' | 'discipline'>) => eventGrade(event, ageGroupLabel), [ageGroupLabel])
   return useMemo(
     () => ({ catalog, kinds, classes, ageGroups, ageGroupLabel, ageGroupShort: ageGroupPrinted, kindLabel, eventGrade: grade, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch }),

@@ -103,7 +103,7 @@ export const admin = {
 
   saveEventKind(ctx: Ctx, input: EventKindInput, id?: string): EventKindDef {
     const kinds = catalogOf(ctx).kinds
-    const checked = checkEventKind(input, kinds.filter((k) => k.id !== id))
+    const checked = checkEventKind(input, kinds.filter((k) => k.id !== id && !k.retired))
     if ('error' in checked) return fail(checked.error, checked.status)
     const user = actor(ctx)
     if (id) {
@@ -131,13 +131,14 @@ export const admin = {
   // A class is named by its name, so renaming one updates the events and ranking points that use it
   saveClass(ctx: Ctx, input: ClassInput, id?: string): ClassDef {
     const classes = catalogOf(ctx).classes
-    const checked = checkClass(input, classes.filter((c) => c.name !== id))
+    const checked = checkClass(input, classes.filter((c) => c.name !== id && !c.retired))
     if ('error' in checked) return fail(checked.error, checked.status)
     const { name } = checked.values
     const user = actor(ctx)
     if (id) {
       found(classes.find((c) => c.name === id), 'Class')
       if (id === name) return { name }
+      if (classes.some((c) => c.name === name)) return fail('A deleted class had this name, and old events still use it. Choose another.', 409)
       ctx.db.transaction((tx) => {
         tx.update(t.eventClasses).set({ name }).where(eq(t.eventClasses.name, id)).run()
         tx.update(t.events).set({ class: name }).where(eq(t.events.class, id)).run()
@@ -146,7 +147,8 @@ export const admin = {
       record(ctx.db, user.id, 'Renamed class', name, { before: { name: id }, after: { name } })
       return { name }
     }
-    ctx.db.insert(t.eventClasses).values({ name, sortOrder: classes.length }).run()
+    // Adding a deleted class again brings it back
+    ctx.db.insert(t.eventClasses).values({ name, sortOrder: classes.length }).onConflictDoUpdate({ target: t.eventClasses.name, set: { retired: false } }).run()
     record(ctx.db, user.id, 'Created class', name, { after: { name } })
     return { name }
   },
