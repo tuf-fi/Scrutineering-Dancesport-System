@@ -394,6 +394,21 @@ describe('schedule', () => {
   })
 })
 
+describe('medal tally', () => {
+  it('counts the medals to order from the entries, with a total', async () => {
+    renderApp('/secretariat/medals', Role.Secretariat)
+    const order = await screen.findByRole('region', { name: 'Medals to order' })
+    await waitFor(() => expect(within(order).getByText('Total')).toBeInTheDocument())
+    const counts = within(order)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => Number(within(row).getAllByRole('cell')[1]!.textContent))
+    expect(counts).toHaveLength(4)
+    expect(counts[3]).toBe(counts[0]! + counts[1]! + counts[2]!)
+    expect(counts[0]).toBeGreaterThan(0)
+  })
+})
+
 describe('program', () => {
   // On the sample competition's own day: once it has passed, the program is read only
   beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-10T09:00:00+08:00'), shouldAdvanceTime: true }))
