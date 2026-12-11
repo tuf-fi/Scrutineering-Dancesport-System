@@ -28,7 +28,14 @@ export function useEventList(competitionId: string) {
       if (!event || !person || entry.scratched) continue
       out.push({ key: entry.id, event, backNumber: person.backNumber, names: competitorName(person.names), teamName: person.teamName })
     }
-    return out.sort((a, b) => a.event.number - b.event.number || (a.backNumber ?? Infinity) - (b.backNumber ?? Infinity))
+    // Always the same order: by event, then back number, then name. Dancers without a number never swap places between prints.
+    return out.sort(
+      (a, b) =>
+        a.event.number - b.event.number ||
+        (a.backNumber ?? Infinity) - (b.backNumber ?? Infinity) ||
+        a.names.localeCompare(b.names) ||
+        a.key.localeCompare(b.key),
+    )
   }, [events.data, entries.data, people.data])
 
   return {
