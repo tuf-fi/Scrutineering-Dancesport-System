@@ -34,6 +34,23 @@ export function subscribeAlerts(listener: (note: AlertNote) => void): () => void
   return () => void alertListeners.delete(listener)
 }
 
+const pickListeners = new Set<() => void>()
+
+// Called when an adjudicator's phone has picked more numbers; only the scrutineer and the chairperson are told
+export function subscribePicks(listener: () => void): () => void {
+  pickListeners.add(listener)
+  return () => void pickListeners.delete(listener)
+}
+
+let live: Socket | null = null
+let lastPicks: { roundId: string; picks: Record<string, string[]> } | null = null
+
+// The adjudicator's phone tells the server what it has picked so far, so the chairperson can see it; sent again when the socket reconnects
+export function sendPicks(roundId: string, picks: Record<string, string[]>) {
+  lastPicks = { roundId, picks }
+  live?.emit('picks', lastPicks)
+}
+
 const listeners = new Map<string, Set<(snapshot: AdjudicatorSubmission[]) => void>>()
 const latest = new Map<string, AdjudicatorSubmission[]>()
 
@@ -45,10 +62,12 @@ function deliver(roundId: string, snapshot: AdjudicatorSubmission[]) {
 // Opens the socket with whatever session cookie the browser holds; returns a function that closes it
 export function connectRealtime(options: RealtimeOptions): () => void {
   const socket: Socket = io({ transports: ['websocket', 'polling'], reconnectionDelayMax: 3000 })
+  live = socket
   let beat: ReturnType<typeof setInterval> | undefined
 
   socket.on('connect', () => {
     options.onConnect()
+    if (options.heartbeat && lastPicks) socket.emit('picks', lastPicks)
     if (options.heartbeat) {
       const beatOnce = () => socket.emit('heartbeat', { holding: options.holding?.() ?? null })
       beatOnce()
@@ -60,6 +79,7 @@ export function connectRealtime(options: RealtimeOptions): () => void {
     beat = undefined
     options.onDisconnect()
   })
+  socket.on('picks', () => pickListeners.forEach((listener) => listener()))
   socket.on('notification', () => notificationListeners.forEach((listener) => listener()))
   socket.on('alert', (note: AlertNote) => alertListeners.forEach((listener) => listener(note)))
   for (const event of ['changed', 'floor', 'published', 'rankings', 'program']) socket.on(event, options.onChange)
@@ -68,6 +88,7 @@ export function connectRealtime(options: RealtimeOptions): () => void {
   )
 
   return () => {
+    if (live === socket) live = null
     if (beat) clearInterval(beat)
     socket.removeAllListeners()
     socket.disconnect()

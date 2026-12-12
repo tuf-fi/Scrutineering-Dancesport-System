@@ -23,6 +23,7 @@ import { QUIET_MS } from '../realtime/hub.ts'
 import { syncEventSlots } from './program.ts'
 import {
   activeEntryRows,
+  excusedFrom,
   backNumbers,
   competitionIdOf,
   fieldOf,
@@ -114,7 +115,8 @@ export const rounds = {
     )
     const removed = removedByEvent(ctx, events.map((e) => e.id))
     const rows = events.flatMap((event) => {
-      const entryCount = activeEntryRows(ctx, event.id).filter((e) => !removed.get(event.id)?.has(e.competitorId)).length
+      const excused = excusedFrom(ctx, event.id)
+      const entryCount = activeEntryRows(ctx, event.id).filter((e) => !removed.get(event.id)?.has(e.competitorId) && !excused.has(e.competitorId)).length
       return roundsOfEvent(ctx, event.id).map<RoundRow>((round) => ({
         roundId: round.id,
         eventId: event.id,

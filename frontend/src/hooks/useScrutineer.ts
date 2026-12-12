@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AdvancementRule, HeatAssignment, MarkSubmission, TieDecision } from '@bis/shared'
 import * as api from '../api/index.ts'
@@ -88,6 +89,33 @@ export const useConfirmFinalTie = () => useWrite((roundId: string) => api.confir
 
 export const useApproveRound = () =>
   useWrite((roundId: string) => api.approveRound(actor(), roundId), ['competition-rounds', 'round', 'rounds', 'skating', 'recall', 'current-round'])
+
+// What each adjudicator has picked so far; refreshed whenever a phone sends more picks
+export function useLivePicks(roundId: string, enabled: boolean) {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!enabled) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = api.subscribePicks(() => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['live-picks', roundId] }), 250)
+    })
+    return () => {
+      clearTimeout(timer)
+      stop()
+    }
+  }, [roundId, enabled, queryClient])
+  return useQuery({ queryKey: ['live-picks', roundId], queryFn: () => api.getLivePicks(roundId), enabled: enabled && roundId !== '' })
+}
+
+export const useExcuses = (eventId: string) => useQuery({ queryKey: ['excuses', eventId], queryFn: () => api.getExcuses(eventId), enabled: eventId !== '' })
+
+const EXCUSE_REFRESH = ['excuses', 'heat-assignments', 'heats', 'recall', 'skating', 'rounds', 'competition-rounds', 'marking-task']
+
+export const useExcuseCompetitor = () =>
+  useWrite((v: { eventId: string; competitorId: string; reason: string }) => api.excuseCompetitor(actor(), v.eventId, v.competitorId, v.reason), EXCUSE_REFRESH)
+
+export const useRevokeExcuse = () => useWrite((v: { eventId: string; competitorId: string }) => api.revokeExcuse(actor(), v.eventId, v.competitorId), EXCUSE_REFRESH)
 
 export const useRequestRoundApproval = () =>
   useWrite((roundId: string) => api.requestRoundApproval(actor(), roundId), ['competition-rounds', 'round', 'rounds'])

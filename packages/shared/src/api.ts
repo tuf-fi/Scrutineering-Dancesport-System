@@ -3,6 +3,10 @@
 export const API_FUNCTIONS = [
   'approveRound',
   'requestRoundApproval',
+  'getExcuses',
+  'getLivePicks',
+  'excuseCompetitor',
+  'revokeExcuse',
   'setRecallOverride',
   'assignBackNumbers',
   'clearFloor',

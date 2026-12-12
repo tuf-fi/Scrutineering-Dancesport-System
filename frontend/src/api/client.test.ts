@@ -58,6 +58,8 @@ const OTHER = new Set([
   'subscribeSubmissions',
   'subscribeNotifications',
   'subscribeAlerts',
+  'subscribePicks',
+  'sendPicks',
   'getSubmissionSnapshot',
   'getDemoRounds',
   'startDemoRoundOnFloor',

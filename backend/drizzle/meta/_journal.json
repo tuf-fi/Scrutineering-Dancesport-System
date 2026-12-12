@@ -484,6 +484,13 @@
       "when": 1797043374217,
       "tag": "0068_recall_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1797045380974,
+      "tag": "0069_excuses",
+      "breakpoints": true
     }
   ]
 }

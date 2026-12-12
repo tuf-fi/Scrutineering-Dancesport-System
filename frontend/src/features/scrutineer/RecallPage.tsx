@@ -6,6 +6,7 @@ import { Badge, Button, ErrorState, DarkPanel, PageHeader, Skeleton, Table, glas
 import { useConfirmTie, useProposeTie, useRecallTable, useSetRecallOverride } from '../../hooks/index.ts'
 import { competitorName } from '../../lib/format.ts'
 import { GoToFloor } from './GoToFloor.tsx'
+import { ExcusePanel } from './ExcusePanel.tsx'
 import { NoRounds } from './NoRounds.tsx'
 import { RecallChangeDialog } from './RecallChangeDialog.tsx'
 import { RoundSelect } from './RoundSelect.tsx'
@@ -241,6 +242,7 @@ export function RecallPage() {
               Only {table.recalled} couples go through, and at least {table.recallNumber} are needed. Add {table.recallNumber - table.recalled} more before the round is approved.
             </p>
           )}
+          <ExcusePanel eventId={row?.eventId ?? ''} roundId={roundId} canExcuse={isChairperson && row !== undefined && row.status !== RoundStatus.Approved && row.status !== RoundStatus.Published} />
           {table.tie && <TiePanel roundId={roundId} table={table} readOnly={readOnly} isChairperson={isChairperson} status={tieStatus} />}
 
           <Table<RecallRow>

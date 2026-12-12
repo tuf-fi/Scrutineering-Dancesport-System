@@ -130,6 +130,30 @@ describe('results', () => {
     await waitFor(() => expect(screen.queryByText(/Two votes only/)).not.toBeInTheDocument())
   })
 
+  it('lets only the chairperson excuse a number, with a reason, and revoke it', async () => {
+    renderApp('/scrutineer/recall', Role.Scrutineer, scrutineer)
+    await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: 'Excuse a number' })).not.toBeInTheDocument()
+    cleanup()
+
+    renderApp('/scrutineer/recall', Role.Chairperson, chairperson)
+    await userEvent.click(await screen.findByRole('button', { name: 'Excuse a number' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Excuse a number?' })
+    const choose = within(dialog).getByLabelText('Number')
+    await waitFor(() => expect(within(choose).getAllByRole('option').length).toBeGreaterThan(1))
+    await userEvent.selectOptions(choose, within(choose).getAllByRole('option')[1]!)
+    expect(within(dialog).getByRole('button', { name: 'Excuse' })).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Could not come')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Excuse' }))
+    expect(await screen.findByText('Number excused')).toBeInTheDocument()
+    const panel = await screen.findByRole('region', { name: 'Excused numbers' })
+    expect(within(panel).getByText(/Could not come/)).toBeInTheDocument()
+
+    await userEvent.click(within(panel).getByRole('button', { name: /^Revoke the excuse/ }))
+    expect(await screen.findByText('Excuse revoked, the number is back')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/Could not come/)).not.toBeInTheDocument())
+  })
+
   it('lets the chairperson approve the round after confirming, with no way to publish', async () => {
     renderApp('/scrutineer/results', Role.Chairperson, chairperson)
     expect(await screen.findByText('The scrutineer has sent this round for your approval.')).toBeInTheDocument()

@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router'
 import { ProgramKind } from '@bis/shared'
 import { ErrorState, SkeletonList } from '../../components/ui/index.ts'
 import { useProgram } from '../../hooks/index.ts'
+import { sendPicks } from '../../api/realtime.ts'
 import { loadDraft, saveDraft } from '../../lib/phoneDb.ts'
 import { useOutbox } from '../../stores/outbox.ts'
 import { MarkSheet, type Answers } from './MarkSheet.tsx'
@@ -49,7 +50,10 @@ function MarkingBoard({ task, adjudicatorId, redance }: { task: MarkingTask; adj
       counts={redance?.counts}
       heat={redance?.heat}
       initial={draft ?? {}}
-      onChange={(answers) => void saveDraft({ adjudicatorId, roundId, answers, savedAt: new Date().toISOString(), ...(redance ? { redance: redance.seq } : {}) })}
+      onChange={(answers) => {
+        void saveDraft({ adjudicatorId, roundId, answers, savedAt: new Date().toISOString(), ...(redance ? { redance: redance.seq } : {}) })
+        sendPicks(roundId, answers)
+      }}
       sign
       onSubmit={(submissions, signature) => void send(submissions, signature)}
     />

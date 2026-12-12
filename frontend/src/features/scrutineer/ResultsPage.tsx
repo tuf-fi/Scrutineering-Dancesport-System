@@ -5,6 +5,7 @@ import { SkatingTables } from '../../components/SkatingTables.tsx'
 import { RoundStatusBadge } from '../../components/RoundStatusBadge.tsx'
 import { Button, ButtonLink, Dialog, ErrorState, PageHeader, SkeletonList, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
 import { useApproveRound, useFinalTie, usePublishRound, useRequestRoundApproval, useSkatingTable } from '../../hooks/index.ts'
+import { ExcusePanel } from './ExcusePanel.tsx'
 import { FinalTieSection } from './FinalTieSection.tsx'
 import { ResultsRelease } from './ResultsRelease.tsx'
 import { NoRounds } from './NoRounds.tsx'
@@ -110,6 +111,8 @@ export function ResultsPage() {
         </p>
       )}
       {status === RoundStatus.Approved && !isAdmin && <p className="text-small text-neutral-600">Approved. Only the admin can publish it.</p>}
+
+      {isFinal && <ExcusePanel eventId={row?.eventId ?? ''} roundId={roundId} canExcuse={isChairperson && undecided} />}
 
       {finalTie.data && finalTie.data.groups.length > 0 && undecided && (
         <FinalTieSection key={JSON.stringify(finalTie.data.decision)} tie={finalTie.data} readOnly={readOnly} isChairperson={isChairperson} />

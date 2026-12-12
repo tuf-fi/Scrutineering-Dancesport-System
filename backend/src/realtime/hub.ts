@@ -26,6 +26,9 @@ export interface Hub {
   holding(adjudicatorId: string): string | null
   // When a phone was last heard from, as milliseconds since 1970
   lastSeen(adjudicatorId: string): number | null
+  // The numbers a phone has picked so far in a round, not sent yet: only the scrutineer and the chairperson are told
+  setPicks(adjudicatorId: string, roundId: string, picks: Record<string, string[]>): void
+  picksOf(adjudicatorId: string): { roundId: string; picks: Record<string, string[]> } | null
   close(): Promise<void>
 }
 
@@ -43,6 +46,16 @@ export class Presence {
 
   holding(adjudicatorId: string): string | null {
     return this.seenAt.get(adjudicatorId)?.holding ?? null
+  }
+
+  private readonly picked = new Map<string, { roundId: string; picks: Record<string, string[]> }>()
+
+  setPicks(adjudicatorId: string, roundId: string, picks: Record<string, string[]>) {
+    this.picked.set(adjudicatorId, { roundId, picks })
+  }
+
+  picksOf(adjudicatorId: string) {
+    return this.picked.get(adjudicatorId) ?? null
   }
 }
 
@@ -62,6 +75,8 @@ export function silentHub(presence = new Presence()): Hub & { sent: Array<{ even
     seen: (id, holding) => presence.seen(id, holding ?? null),
     lastSeen: (id) => presence.lastSeen(id),
     holding: (id) => presence.holding(id),
+    setPicks: (id, roundId, picks) => presence.setPicks(id, roundId, picks),
+    picksOf: (id) => presence.picksOf(id),
     close: async () => {},
   }
 }

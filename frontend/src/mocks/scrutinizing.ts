@@ -5,6 +5,7 @@ import {
   type EventReport,
   type HeatAssignment,
   type Mark,
+  type Excuse,
   type RecallRow,
   type RecallTable,
   type Round,
@@ -139,6 +140,7 @@ export function recallTable(roundId: string): RecallTable {
 
   let delta = 0
   const rows: RecallRow[] = [...result.rows]
+    .filter((r) => !isExcused(roundId, r.competitorId))
     .sort((a, b) => b.xCount - a.xCount || (backNumber.get(a.competitorId) ?? 0) - (backNumber.get(b.competitorId) ?? 0))
     .map((r, i) => {
       let outcome = r.outcome
@@ -181,6 +183,7 @@ export function recallTable(roundId: string): RecallTable {
 // What the chairperson changed in a recall, and the rounds the scrutineer has sent over
 const recallOverrides = new Map<string, Map<string, { action: 'add' | 'remove'; reason: string }>>()
 const approvalRequested = new Set<string>()
+const excusedNumbers = new Map<string, Map<string, { reason: string; at: string }>>()
 
 function actorWithRole(actorId: string, role: string, what: string) {
   const user = staffUsers.find((s) => s.id === actorId)
@@ -296,6 +299,36 @@ export function approveRoundResults(actorId: string, roundId: string): void {
     if (table.recalled < round.recallNumber) throw new Error(`At least ${round.recallNumber} couples must go through. Add ${round.recallNumber - table.recalled} more first.`)
   }
   round.status = RoundStatus.Approved
+}
+
+export function excusesOf(eventId: string): Excuse[] {
+  return [...(excusedNumbers.get(eventId) ?? [])].map(([competitorId, e]) => ({
+    eventId,
+    competitorId,
+    backNumber: person(competitorId) ? (rounds.flatMap((r) => (r.eventId === eventId ? roundField(r.id) : [])).find((c) => c.id === competitorId)?.backNumber ?? null) : null,
+    names: person(competitorId)?.names ?? [],
+    reason: e.reason,
+    byName: 'Chairperson',
+    at: e.at,
+  }))
+}
+
+export function excuse(actorId: string, eventId: string, competitorId: string, reason: string): void {
+  actorWithRole(actorId, Role.Chairperson, 'chairperson')
+  if (reason.trim().length < 3) throw new Error('Give the reason in a few words.')
+  const list = excusedNumbers.get(eventId) ?? new Map()
+  if (list.has(competitorId)) throw new Error('That number is already excused.')
+  list.set(competitorId, { reason: reason.trim(), at: new Date().toISOString() })
+  excusedNumbers.set(eventId, list)
+}
+
+export function revoke(actorId: string, eventId: string, competitorId: string): void {
+  actorWithRole(actorId, Role.Chairperson, 'chairperson')
+  if (!excusedNumbers.get(eventId)?.delete(competitorId)) throw new Error('That number is not excused.')
+}
+
+export function isExcused(roundId: string, competitorId: string): boolean {
+  return excusedNumbers.get(roundOf(roundId).eventId)?.has(competitorId) ?? false
 }
 
 export function requestApproval(actorId: string, roundId: string): void {

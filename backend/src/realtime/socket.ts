@@ -32,6 +32,16 @@ export function createSocketHub(server: HttpServer | HttpsServer, verify: (token
       socket.join(`me:${user.id}`)
       socket.join(`role:${user.role}`)
       if (user.role === 'adjudicator') presence.seen(user.id)
+      socket.on('picks', (message?: { roundId?: unknown; picks?: unknown }) => {
+        if (user.role !== 'adjudicator' || typeof message?.roundId !== 'string' || typeof message.picks !== 'object' || message.picks === null) return
+        const picks: Record<string, string[]> = {}
+        for (const [dance, ids] of Object.entries(message.picks).slice(0, 12)) {
+          if (Array.isArray(ids)) picks[dance] = ids.filter((id): id is string => typeof id === 'string').slice(0, 60)
+        }
+        presence.setPicks(user.id, message.roundId, picks)
+        // Only the people who watch the marking hear of it; everyone else's screens stay quiet
+        io.to('role:scrutineer').to('role:chairperson').emit('picks', { roundId: message.roundId })
+      })
       socket.on('heartbeat', (message?: { holding?: string | null }) => {
         if (user.role === 'adjudicator') presence.seen(user.id, typeof message?.holding === 'string' ? message.holding : null)
       })
@@ -53,6 +63,8 @@ export function createSocketHub(server: HttpServer | HttpsServer, verify: (token
     program: () => void io.to('public').emit('program', {}),
     seen: (id, holding) => presence.seen(id, holding ?? null),
     lastSeen: (id) => presence.lastSeen(id),
+    setPicks: (id, roundId, picks) => presence.setPicks(id, roundId, picks),
+    picksOf: (id) => presence.picksOf(id),
     holding: (id) => presence.holding(id),
     close: () =>
       new Promise<void>((resolve) => {

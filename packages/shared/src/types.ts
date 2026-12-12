@@ -1058,6 +1058,25 @@ export interface RecallRow {
   override?: { action: 'add' | 'remove'; reason: string; byName: string | null }
 }
 
+// What one adjudicator has picked in a round: sent, or still on the phone. Only the scrutineer and the chairperson see it.
+export interface LivePick {
+  adjudicatorId: Id
+  // submitted: the marks are in; marking: what the phone has picked so far; none: nothing picked yet
+  state: 'submitted' | 'marking' | 'none'
+  dances: Array<{ dance: Dance; numbers: Array<number | null> }>
+}
+
+// A number the chairperson excused from an event, for example one that cannot come
+export interface Excuse {
+  eventId: Id
+  competitorId: Id
+  backNumber: number | null
+  names: string[]
+  reason: string
+  byName: string | null
+  at: string
+}
+
 export interface TieDecision {
   // Recall everyone on the tie, or only those above it
   choice: 'more' | 'fewer'

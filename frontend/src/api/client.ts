@@ -6,6 +6,8 @@ import type {
   CompetitorMember,
   MemberCheck,
   MyMemberCard,
+  Excuse,
+  LivePick,
   Incident,
   IncidentReason,
   RemovalPreview,
@@ -123,7 +125,7 @@ import type {
 import { auth, call, getSessionFromServer, upload } from './http.ts'
 
 export type { AgeGroupInput, ClassInput, CompetitionInput, EventInput, EventKindInput, RankingFilter } from '@bis/shared'
-export { subscribeSubmissions, getSubmissionSnapshot, subscribeNotifications, subscribeAlerts } from './realtime.ts'
+export { subscribeSubmissions, getSubmissionSnapshot, subscribeNotifications, subscribeAlerts, subscribePicks, sendPicks } from './realtime.ts'
 
 // ---- Reading ----
 
@@ -317,6 +319,10 @@ export const confirmFinalTie = (_actorId: string, roundId: string) => call<void>
 export const getSkatingTable = (roundId: string) => call<SkatingTable>('getSkatingTable', roundId)
 export const getEventReport = (eventId: string) => call<EventReport>('getEventReport', eventId)
 export const approveRound = (_actorId: string, roundId: string) => call<void>('approveRound', roundId)
+export const getLivePicks = (roundId: string) => call<LivePick[]>('getLivePicks', roundId)
+export const getExcuses = (eventId: string) => call<Excuse[]>('getExcuses', eventId)
+export const excuseCompetitor = (_actorId: string, eventId: string, competitorId: string, reason: string) => call<void>('excuseCompetitor', eventId, competitorId, reason)
+export const revokeExcuse = (_actorId: string, eventId: string, competitorId: string) => call<void>('revokeExcuse', eventId, competitorId)
 export const requestRoundApproval = (_actorId: string, roundId: string) => call<void>('requestRoundApproval', roundId)
 export const setRecallOverride = (_actorId: string, roundId: string, competitorId: string, action: 'add' | 'remove' | 'clear', reason: string) =>
   call<void>('setRecallOverride', roundId, competitorId, action, reason)

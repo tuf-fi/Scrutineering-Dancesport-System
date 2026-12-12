@@ -15,6 +15,7 @@ import { pastImport } from './services/pastImport.ts'
 import { reads } from './services/reads.ts'
 import { rounds } from './services/rounds.ts'
 import { scrutiny } from './services/scrutiny.ts'
+import { excuses } from './services/excuses.ts'
 import { registration } from './services/registration.ts'
 import { secretariat } from './services/secretariat.ts'
 import { security } from './services/security.ts'
@@ -85,6 +86,7 @@ const handlers: Record<string, Handler> = {
   ...advancement,
   ...rounds,
   ...scrutiny,
+  ...excuses,
   ...accountFunctions,
   ...athletes,
   ...memberCards,
@@ -278,6 +280,11 @@ const access: Record<string, Access> = {
   requestRoundApproval: SCRUTINEER,
   approveRound: [Role.Chairperson],
   setRecallOverride: [Role.Chairperson],
+  // Only the chairperson excuses a number from an event, and takes the excuse back
+  getExcuses: OFFICIALS,
+  getLivePicks: SCRUTINEER,
+  excuseCompetitor: [Role.Chairperson],
+  revokeExcuse: [Role.Chairperson],
   // Only the admin makes results public
   publishRound: ADMIN,
   getResultsRelease: [Role.Admin, Role.Scrutineer, Role.Chairperson],

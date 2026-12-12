@@ -464,6 +464,21 @@ export const tieDecisions = sqliteTable('tie_decisions', {
   confirmedAt: text('confirmed_at'),
 })
 
+// A number the chairperson excused from an event, for example one that cannot come. Revoking deletes the row; the audit log keeps the history.
+export const excuses = sqliteTable(
+  'excuses',
+  {
+    eventId: text('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    competitorId: text('competitor_id').notNull(),
+    reason: text('reason').notNull(),
+    excusedBy: text('excused_by').notNull(),
+    excusedAt: text('excused_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.competitorId] })],
+)
+
 // A couple the chairperson took out of a recall, or put into it, before approving the round. The marks are never changed.
 export const recallOverrides = sqliteTable(
   'recall_overrides',

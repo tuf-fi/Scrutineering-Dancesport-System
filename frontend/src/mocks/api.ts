@@ -131,6 +131,7 @@ import {
   type SessionUser,
   type StaffUser,
   type MedalAward,
+  type LivePick,
 } from '@bis/shared'
 import { adjudicatorPins, adjudicators, panels } from './data/adjudicators.ts'
 import { teams } from './data/teams.ts'
@@ -147,6 +148,10 @@ import {
   approveRoundResults,
   requestApproval,
   setOverride,
+  excusesOf,
+  excuse,
+  revoke,
+  isExcused,
   confirmTie,
   currentRoundId,
   heatAssignments,
@@ -1627,7 +1632,7 @@ export const loadDayFile = (file: Blob, dryRun: boolean) =>
 
 export const getCurrentRoundId = () => reply(currentRoundId())
 export const getCompetitionRounds = (competitionId: string) => reply(roundRows(competitionId))
-export const getHeatAssignments = (roundId: string) => reply(heatAssignments(roundId))
+export const getHeatAssignments = (roundId: string) => reply(heatAssignments(roundId).filter((a) => !isExcused(roundId, a.competitorId)))
 
 export const saveHeats = (actorId: string, roundId: string, assignments: HeatAssignment[]) =>
   settle<void>(() => {
@@ -1696,6 +1701,20 @@ export const approveRound = (actorId: string, roundId: string) =>
   settle<void>(() => {
     approveRoundResults(actorId, roundId)
     record(actorId, 'Approved round', roundId)
+  })
+
+export const getExcuses = (eventId: string) => reply(excusesOf(eventId))
+
+export const excuseCompetitor = (actorId: string, eventId: string, competitorId: string, reason: string) =>
+  settle<void>(() => {
+    excuse(actorId, eventId, competitorId, reason)
+    record(actorId, 'Excused a number', eventId)
+  })
+
+export const revokeExcuse = (actorId: string, eventId: string, competitorId: string) =>
+  settle<void>(() => {
+    revoke(actorId, eventId, competitorId)
+    record(actorId, 'Revoked an excuse', eventId)
   })
 
 export const requestRoundApproval = (actorId: string, roundId: string) =>
@@ -1792,6 +1811,11 @@ export const subscribeNotifications = (listener: () => void) => {
   notificationListeners.add(listener)
   return () => void notificationListeners.delete(listener)
 }
+
+// The sample has no phones to pick numbers, so nothing is ever sent
+export const subscribePicks = (_listener: () => void) => () => {}
+export const sendPicks = (_roundId: string, _picks: Record<string, string[]>) => {}
+export const getLivePicks = (_roundId: string) => reply<LivePick[]>([])
 
 const alertListeners = new Set<(note: AlertNote & { roles: Role[] }) => void>()
 export const subscribeAlerts = (listener: (note: AlertNote & { roles: Role[] }) => void) => {

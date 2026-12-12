@@ -48,6 +48,8 @@ import {
   teamLogosIn,
   teamNamesIn,
   removedByEvent,
+  excusedFrom,
+  fullFieldOf,
   removedFrom,
   roundAdjudicatorIds,
   roundAdvanced,
@@ -99,17 +101,27 @@ function tieDecisionOf(ctx: Ctx, roundId: string): TieDecision | null {
 export function callbackFor(ctx: Ctx, round: typeof t.rounds.$inferSelect, recall: number) {
   const roundMarks = marksOf(ctx, round.id).filter((m) => m.kind === 'x')
   const field = fieldOf(ctx, round)
+  // Marks are counted against the whole field, so a sheet marked before a number was excused stays whole; the excused are dropped from the result
+  const full = fullFieldOf(ctx, round)
   const dances = dancesIn(roundMarks)
   const whole = (id: string) => dances.every((dance) => roundMarks.filter((m) => m.adjudicatorId === id && m.dance === dance).length === recall)
   const counted = roundAdjudicatorIds(ctx, round).filter((id) => roundMarks.some((m) => m.adjudicatorId === id) && whole(id))
-  const result = tallyCallback({
-    competitorIds: field,
+  const tallied = tallyCallback({
+    competitorIds: full,
     adjudicatorIds: counted,
     dances,
     recallNumber: recall,
     marks: roundMarks.filter((m) => counted.includes(m.adjudicatorId)).map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance })),
   })
-  return { result, field, counted }
+  return { result: withoutExcused(tallied, new Set(full.filter((id) => !field.includes(id))), recall), field, counted }
+}
+
+// The recall worked out again over the couples still dancing: everyone level with the last recalled couple goes through
+function withoutExcused(result: ReturnType<typeof tallyCallback>, excused: Set<string>, recall: number): ReturnType<typeof tallyCallback> {
+  if (excused.size === 0) return result
+  const kept = result.rows.filter((r) => !excused.has(r.competitorId))
+  const cutoff = kept[Math.min(recall, kept.length) - 1]?.xCount ?? 0
+  return { ...result, rows: kept.map((r) => ({ ...r, outcome: r.xCount >= cutoff ? 'recalled' : 'out', rank: 1 + kept.filter((k) => k.xCount > r.xCount).length })) }
 }
 
 function recallTable(ctx: Ctx, roundId: string): RecallTable {
@@ -617,6 +629,8 @@ function assertFinalTieSettled(ctx: Ctx, round: typeof t.rounds.$inferSelect) {
 // no mark is changed, so who was recalled stays as it was
 export function computePlaces(ctx: Ctx, round: typeof t.rounds.$inferSelect, excluded: Set<string> = new Set()) {
   const final = finalOf(ctx, round)
+  // Excused numbers are placed as if they were never in the event, the same as a couple who did not dance
+  excluded = new Set([...excluded, ...excusedFrom(ctx, round.eventId)])
 
   const sequence = roundsOfEvent(ctx, round.eventId)
   const kept = (ids: string[]) => ids.filter((id) => !excluded.has(id))

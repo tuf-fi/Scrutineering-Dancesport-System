@@ -494,15 +494,27 @@ export function saveHeats(ctx: Ctx, roundId: string, groups: string[][]) {
 export const roundAdvanced = (status: RoundStatus) =>
   status === RoundStatus.Approved || status === RoundStatus.Published
 
+// Numbers the chairperson has excused from an event
+export const excusedFrom = (ctx: Ctx, eventId: string): Set<string> =>
+  new Set(ctx.db.select({ id: t.excuses.competitorId }).from(t.excuses).where(eq(t.excuses.eventId, eventId)).all().map((r) => r.id))
+
 // The competitors in a round: everyone entered while the first round has not started (heats saved earlier may be out
 // of date); else its saved heats; else whoever the previous round recalled, once that round is decided
-export function fieldOf(ctx: Ctx, round: typeof t.rounds.$inferSelect): string[] {
+export function fullFieldOf(ctx: Ctx, round: typeof t.rounds.$inferSelect): string[] {
   const previous = roundsOfEvent(ctx, round.eventId).find((r) => r.position === round.position - 1)
   if (!previous && round.status === 'pending') return activeEntryRows(ctx, round.eventId).map((e) => e.competitorId)
   const saved = heatsOfRound(ctx, round.id).flatMap((h) => h.competitorIds)
   if (saved.length > 0) return saved
   if (!previous) return activeEntryRows(ctx, round.eventId).map((e) => e.competitorId)
   return []
+}
+
+// Who dances the round now: its field without the excused, until the round is decided
+export function fieldOf(ctx: Ctx, round: typeof t.rounds.$inferSelect): string[] {
+  const all = fullFieldOf(ctx, round)
+  if (roundAdvanced(round.status)) return all
+  const excused = excusedFrom(ctx, round.eventId)
+  return excused.size === 0 ? all : all.filter((id) => !excused.has(id))
 }
 
 // Saved heats brought up to date with the field: anyone who left (scratched) is dropped, and anyone entered since goes

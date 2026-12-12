@@ -1,12 +1,13 @@
-import { ProgramStatus, RoundStatus, SubmissionStatus, type AdjudicatorSubmission, type RoundRow } from '@bis/shared'
+import { ProgramStatus, Role, RoundStatus, SubmissionStatus, type AdjudicatorSubmission, type RoundRow } from '@bis/shared'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { StatusDot } from '../../components/StatusDot.tsx'
 import { ROUND_STATUS_LABEL } from '../../components/RoundStatusBadge.tsx'
 import { ErrorState, DarkPanel, PageHeader, Skeleton, glass } from '../../components/ui/index.ts'
-import { useAdjudicators, useLiveSubmissions, useRedances, useCatalog } from '../../hooks/index.ts'
-import { ROUND_TYPE_LABEL, eventCode, eventDances } from '../../lib/format.ts'
+import { useAdjudicators, useLivePicks, useLiveSubmissions, useRedances, useCatalog } from '../../hooks/index.ts'
+import { useAuth } from '../../stores/auth.ts'
+import { DANCE_LABEL, ROUND_TYPE_LABEL, eventCode, eventDances } from '../../lib/format.ts'
 import { UpNext } from './FloorOverview.tsx'
 import { GoToFloor } from './GoToFloor.tsx'
 import { NoRounds } from './NoRounds.tsx'
@@ -56,6 +57,10 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
   const redance = useRedances(roundId).data?.find((r) => !r.doneAt)
   const adjudicators = useAdjudicators()
   const quietFor = useSince(submissions)
+  // Only the scrutineer and the chairperson see the numbers, while the round is being marked or reviewed
+  const role = useAuth((s) => s.user?.role)
+  const watching = (role === Role.Scrutineer || role === Role.Chairperson) && (row.status === RoundStatus.Marking || row.status === RoundStatus.Review)
+  const picks = new Map((useLivePicks(roundId, watching).data ?? []).map((p) => [p.adjudicatorId, p]))
   const people = new Map((adjudicators.data ?? []).map((a) => [a.id, a]))
   const submitted = submissions.filter((s) => s.status === SubmissionStatus.Submitted).length
   const done = submissions.length > 0 && submitted === submissions.length
@@ -129,7 +134,7 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
             const person = people.get(s.adjudicatorId)
             const time = s.submittedAt ? new Date(s.submittedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null
             return (
-              <li key={s.adjudicatorId} className="flex items-center gap-3 border-b border-white/10 py-3.5 last:border-b-0 sm:gap-4">
+              <li key={s.adjudicatorId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/10 py-3.5 last:border-b-0 sm:gap-x-4">
                 <span className="w-4 shrink-0 font-mono text-xs tabular-nums text-white/40">{person?.letter ?? '?'}</span>
                 <span className={`min-w-0 flex-1 truncate text-body ${state.name}`}>{person?.name ?? s.adjudicatorId}</span>
                 <span className={`inline-flex shrink-0 items-center gap-1.5 text-small ${state.note}`}>
@@ -137,6 +142,19 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
                   {state.label}
                   {time && <span className="ml-1 font-mono text-xs tabular-nums max-sm:hidden">{time}</span>}
                 </span>
+                {picks.get(s.adjudicatorId)?.state && picks.get(s.adjudicatorId)!.state !== 'none' && (
+                  <dl aria-label={`Marks of ${person?.name ?? 'the adjudicator'}`} className="flex basis-full flex-col gap-1 pl-7 sm:pl-8">
+                    {picks.get(s.adjudicatorId)!.dances.map((d) => (
+                      <div key={d.dance} className="flex flex-wrap items-baseline gap-x-3">
+                        <dt className="w-24 shrink-0 text-xs text-brown-100">{DANCE_LABEL[d.dance]}</dt>
+                        <dd className={`font-mono text-small tabular-nums ${picks.get(s.adjudicatorId)!.state === 'submitted' ? 'text-white' : 'text-gold-400'}`}>
+                          {d.numbers.length === 0 ? '–' : d.numbers.map((n) => (n === null ? '–' : String(n).padStart(3, '0'))).join('  ')}
+                        </dd>
+                      </div>
+                    ))}
+                    {picks.get(s.adjudicatorId)!.state === 'marking' && <p className="text-xs text-brown-100">Still choosing, not sent yet.</p>}
+                  </dl>
+                )}
               </li>
             )
           })}
