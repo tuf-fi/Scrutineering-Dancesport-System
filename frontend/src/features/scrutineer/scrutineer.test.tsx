@@ -98,12 +98,41 @@ describe('results', () => {
     expect(await screen.findByRole('button', { name: 'Print summary' })).toBeDisabled()
   })
 
-  it('shows each adjudicator’s marks, then approves after confirming, with no way to publish', async () => {
+  it('shows each adjudicator’s marks; the scrutineer sends the round over and cannot approve it', async () => {
     renderApp('/scrutineer/results', Role.Scrutineer, scrutineer)
     expect(await screen.findByRole('columnheader', { name: 'A' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'G' })).toBeInTheDocument()
     await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: 'Approve results' })).not.toBeInTheDocument()
 
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to chairperson' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Send to the chairperson?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('Sent to the chairperson')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Sent to chairperson' })).toBeDisabled()
+  })
+
+  it('lets only the chairperson take a couple out of the recall, with a reason', async () => {
+    renderApp('/scrutineer/recall', Role.Scrutineer, scrutineer)
+    await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: 'Take out' })).not.toBeInTheDocument()
+    cleanup()
+
+    renderApp('/scrutineer/recall', Role.Chairperson, chairperson)
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Take out' }))[0]!)
+    const dialog = await screen.findByRole('dialog', { name: 'Take out of the recall?' })
+    expect(within(dialog).getByRole('button', { name: 'Take out' })).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Two votes only')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Take out' }))
+    expect(await screen.findByText('Taken out of the recall')).toBeInTheDocument()
+    expect(await screen.findByText(/Taken out by .*: Two votes only/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(screen.queryByText(/Two votes only/)).not.toBeInTheDocument())
+  })
+
+  it('lets the chairperson approve the round after confirming, with no way to publish', async () => {
+    renderApp('/scrutineer/results', Role.Chairperson, chairperson)
+    expect(await screen.findByText('The scrutineer has sent this round for your approval.')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Approve results' }))
     const dialog = await screen.findByRole('dialog', { name: 'Approve these results?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))

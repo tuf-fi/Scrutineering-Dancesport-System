@@ -68,13 +68,13 @@ describe('a tie in a final', () => {
     expect(tie.groups[0]!.competitors.map((c) => c.competitorId).sort()).toEqual([...top].sort())
     expect(tie.decision).toBeNull()
 
-    const blocked = await app.call('approveRound', [round.roundId], scrutineer)
+    const blocked = await app.call('approveRound', [round.roundId], chairperson)
     expect(blocked.status).toBe(409)
     expect(blocked.error).toMatch(/has a tie/)
 
     // Proposed but not confirmed is still not enough
     await app.ok('proposeFinalTie', [round.roundId, 'order', [top[1], top[0]]], scrutineer)
-    expect((await app.call('approveRound', [round.roundId], scrutineer)).status).toBe(409)
+    expect((await app.call('approveRound', [round.roundId], chairperson)).status).toBe(409)
   })
 
   it('needs the right people and a sensible order', async () => {
@@ -89,7 +89,7 @@ describe('a tie in a final', () => {
     await app.ok('confirmFinalTie', [round.roundId], chairperson)
     // The scrutineer reads who confirmed from the tie itself, not from the admin-only staff list
     expect((await app.ok<FinalTie>('getFinalTie', [round.roundId], scrutineer)).decision?.confirmedByName).toBe('Gregorio Almazan')
-    await app.ok('approveRound', [round.roundId], scrutineer)
+    await app.ok('approveRound', [round.roundId], chairperson)
     const placed = results()
     const winner = app.sqlite.prepare('SELECT back_number AS b FROM competition_competitors WHERE competitor_id = ?').get(top[1]) as { b: number }
     expect(placed.filter((r) => r.place === 1)).toEqual([{ place: 1, pf: 1, pt: 1, b: winner.b }])
@@ -102,7 +102,7 @@ describe('a tie in a final', () => {
     app.sqlite.exec('DELETE FROM results; DELETE FROM ranking_points; DELETE FROM final_tie_decisions; UPDATE rounds SET status = \'review\'')
     await app.ok('proposeFinalTie', [round.roundId, 'keep'], scrutineer)
     await app.ok('confirmFinalTie', [round.roundId], chairperson)
-    await app.ok('approveRound', [round.roundId], scrutineer)
+    await app.ok('approveRound', [round.roundId], chairperson)
     const placed = results()
     expect(placed.filter((r) => r.place === 1)).toHaveLength(2)
     expect(placed.filter((r) => r.place === 1).every((r) => r.pf === 1 && r.pt === 2)).toBe(true)
@@ -111,7 +111,7 @@ describe('a tie in a final', () => {
   it('is refused if the marks changed after the decision', async () => {
     app.sqlite.exec('DELETE FROM results; DELETE FROM ranking_points; UPDATE rounds SET status = \'review\'')
     app.sqlite.prepare("UPDATE final_tie_decisions SET mode = 'order', \"order\" = ? WHERE round_id = ?").run(JSON.stringify([top[0]]), round.roundId)
-    const reply = await app.call('approveRound', [round.roundId], scrutineer)
+    const reply = await app.call('approveRound', [round.roundId], chairperson)
     expect(reply.status).toBe(409)
     expect(reply.error).toMatch(/marks changed/)
   })

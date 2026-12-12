@@ -75,7 +75,7 @@ beforeAll(async () => {
       const marks: MarkSubmission[] = state.task.dances.map((dance) => ({ dance: dance as MarkSubmission['dance'], competitorIds: chosen }))
       await app.ok('submitAdjudicatorMarks', [round.roundId, marks], phone)
     }
-    await app.ok('approveRound', [round.roundId], scrutineer)
+    await app.ok('approveRound', [round.roundId], chairperson)
     await app.ok('publishRound', [round.roundId], admin)
   }
   original = results()

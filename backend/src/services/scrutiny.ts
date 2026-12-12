@@ -75,6 +75,19 @@ function staffName(ctx: Ctx, id: string | null): string | null {
   return ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(eq(t.staffUsers.id, id)).get()?.name ?? null
 }
 
+// Couples the chairperson took out of a recall or put into it
+function overridesOf(ctx: Ctx, roundId: string) {
+  return new Map(ctx.db.select().from(t.recallOverrides).where(eq(t.recallOverrides.roundId, roundId)).all().map((o) => [o.competitorId, o]))
+}
+
+// Who goes through: what the marks and the tie decision say, then the chairperson's changes
+function recalledWithOverrides(ctx: Ctx, round: typeof t.rounds.$inferSelect, result: ReturnType<typeof callbackFor>['result'], choice: TieDecision['choice'] | undefined): string[] {
+  const base = recalledIds(result, result.tie ? choice : undefined)
+  const changes = overridesOf(ctx, round.id)
+  const added = [...changes.values()].filter((o) => o.action === 'add' && !base.includes(o.competitorId)).map((o) => o.competitorId)
+  return [...base.filter((id) => changes.get(id)?.action !== 'remove'), ...added]
+}
+
 function tieDecisionOf(ctx: Ctx, roundId: string): TieDecision | null {
   const row = ctx.db.select().from(t.tieDecisions).where(eq(t.tieDecisions.roundId, roundId)).get()
   return row ? { choice: row.choice, proposedBy: row.proposedBy, confirmedBy: row.confirmedBy } : null
@@ -116,13 +129,22 @@ function recallTable(ctx: Ctx, roundId: string): RecallTable {
   const through = roundAdvanced(round.status) && next ? new Set(heatsOfRound(ctx, next.id).flatMap((h) => h.competitorIds)) : null
   const settled = through !== null && through.size > 0
 
+  const changes = overridesOf(ctx, roundId)
+  let delta = 0
   const rows: RecallRow[] = [...result.rows]
     .sort((a, b) => b.xCount - a.xCount || (numbers.get(a.competitorId) ?? 0) - (numbers.get(b.competitorId) ?? 0))
     .map((r, i) => {
       let outcome = r.outcome
       if (settled) outcome = through.has(r.competitorId) ? 'recalled' : 'out'
       else if (r.outcome === 'tied' && decision) outcome = decision.choice === 'more' ? 'recalled' : 'out'
+      const change = changes.get(r.competitorId)
+      if (change && !settled) {
+        if (change.action === 'add' && outcome !== 'recalled') delta++
+        if (change.action === 'remove' && outcome === 'recalled') delta--
+        outcome = change.action === 'add' ? 'recalled' : 'out'
+      }
       return {
+        ...(change && { override: { action: change.action, reason: change.reason, byName: staffName(ctx, change.decidedBy) } }),
         competitorId: r.competitorId,
         backNumber: numbers.get(r.competitorId) ?? null,
         names: people.get(r.competitorId)?.names ?? [],
@@ -152,9 +174,7 @@ function recallTable(ctx: Ctx, roundId: string): RecallTable {
       ? through.size - hiddenRecalled
       : !tie
         ? rows.filter((r) => r.outcome === 'recalled').length
-        : decision
-          ? decision.choice === 'more' ? tie.moreCount : tie.fewerCount
-          : recall,
+        : (decision ? (decision.choice === 'more' ? tie.moreCount : tie.fewerCount) : recall) + delta,
     tie: tie && !settled ? { xCount: tie.xCount, count: tie.competitorIds.length, decision } : null,
   }
 }
@@ -340,6 +360,52 @@ export const scrutiny = {
     record(ctx.db, user.id, 'Confirmed final tie decision', roundId, { after: { mode: decision.mode, order: decision.order } })
   },
 
+  // The scrutineer hands the round to the chairperson; only the chairperson can approve it
+  requestRoundApproval(ctx: Ctx, roundId: string): void {
+    const user = actor(ctx)
+    const round = getRoundRow(ctx, roundId)
+    const event = getEventRow(ctx, round.eventId)
+    if (round.status !== 'review') return fail('Every adjudicator must submit before the round can go to the chairperson.', 409)
+    if (round.recallNumber !== null) {
+      const { result } = callbackFor(ctx, round, round.recallNumber)
+      if (result.tie && !tieDecisionOf(ctx, roundId)?.confirmedBy) return fail('Resolve the tie and get the chairperson to confirm it first.', 409)
+    } else {
+      assertFinalTieSettled(ctx, round)
+    }
+    ctx.db.update(t.rounds).set({ approvalRequestedAt: now(), approvalRequestedBy: user.id }).where(eq(t.rounds.id, roundId)).run()
+    record(ctx.db, user.id, 'Sent round to the chairperson', `Event ${event.number}, ${round.type}`)
+    ctx.defer(() => ctx.hub.floor(null))
+  },
+
+  // The chairperson takes a couple out of the recall, or puts one in, before approving. The marks are not changed.
+  setRecallOverride(ctx: Ctx, roundId: string, competitorId: string, action: 'add' | 'remove' | 'clear', reason = ''): void {
+    const user = actor(ctx)
+    const round = getRoundRow(ctx, roundId)
+    const event = getEventRow(ctx, round.eventId)
+    if (round.recallNumber === null) return fail('A final has no recall to change.', 409)
+    if (round.status !== 'review') return fail('Every adjudicator must submit before the recall can be changed.', 409)
+    if (action !== 'add' && action !== 'remove' && action !== 'clear') return fail('Choose to add, remove or clear.')
+    if (!fieldOf(ctx, round).includes(competitorId)) return fail('That couple is not in this round.', 404)
+    const had = overridesOf(ctx, roundId).get(competitorId)
+    if (action === 'clear') {
+      if (!had) return
+      ctx.db.delete(t.recallOverrides).where(and(eq(t.recallOverrides.roundId, roundId), eq(t.recallOverrides.competitorId, competitorId))).run()
+      record(ctx.db, user.id, 'Cleared a recall change', `Event ${event.number}, ${round.type}`, { before: { action: had.action, reason: had.reason } })
+      return
+    }
+    const why = String(reason ?? '').replace(/\s+/g, ' ').trim()
+    if (why.length < 3 || why.length > 200) return fail('Give the reason in a few words.')
+    const { result } = callbackFor(ctx, round, round.recallNumber)
+    const choice = tieDecisionOf(ctx, roundId)?.choice
+    if (result.tie && !choice) return fail('Resolve the tie first.', 409)
+    const base = recalledIds(result, result.tie ? choice : undefined)
+    if (action === 'remove' && !base.includes(competitorId)) return fail('That couple is not recalled.', 409)
+    if (action === 'add' && base.includes(competitorId)) return fail('That couple is already recalled.', 409)
+    ctx.db.delete(t.recallOverrides).where(and(eq(t.recallOverrides.roundId, roundId), eq(t.recallOverrides.competitorId, competitorId))).run()
+    ctx.db.insert(t.recallOverrides).values({ roundId, competitorId, action, reason: why, decidedBy: user.id, decidedAt: now() }).run()
+    record(ctx.db, user.id, action === 'add' ? 'Added a couple to the recall' : 'Removed a couple from the recall', `Event ${event.number}, ${round.type}`, { before: had ? { action: had.action } : null, after: { competitorId, action, reason: why } })
+  },
+
   approveRound(ctx: Ctx, roundId: string): void {
     const user = actor(ctx)
     const round = getRoundRow(ctx, roundId)
@@ -350,7 +416,8 @@ export const scrutiny = {
       const { result } = callbackFor(ctx, round, round.recallNumber)
       const decision = tieDecisionOf(ctx, roundId)
       if (result.tie && !decision?.confirmedBy) return fail('Resolve the tie and get the chairperson to confirm it first.', 409)
-      const recalled = recalledIds(result, result.tie ? decision?.choice : undefined)
+      const recalled = recalledWithOverrides(ctx, round, result, decision?.choice)
+      if (recalled.length < round.recallNumber) return fail(`At least ${round.recallNumber} couples must go through. Add ${round.recallNumber - recalled.length} more first.`, 409)
       const next = found(roundsOfEvent(ctx, round.eventId).find((r) => r.position === round.position + 1), 'Next round')
       saveHeats(ctx, next.id, groupsFor(ctx, next, recalled))
     } else {
@@ -469,7 +536,8 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
 
   return {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
-    scrutineer: staffName(ctx, results[0]?.approvedBy ?? null) ?? '',
+    // The scrutineer who sent the final to the chairperson; whoever approved it when no one did
+    scrutineer: staffName(ctx, rounds.find((r) => r.recallNumber === null)?.approvalRequestedBy ?? results[0]?.approvedBy ?? null) ?? '',
     // Everyone who marked any round of the event
     adjudicators: eventAdjudicators(ctx, eventId, rounds, identities),
     listing: finalOut ? built.listing : [],

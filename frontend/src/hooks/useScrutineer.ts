@@ -89,6 +89,15 @@ export const useConfirmFinalTie = () => useWrite((roundId: string) => api.confir
 export const useApproveRound = () =>
   useWrite((roundId: string) => api.approveRound(actor(), roundId), ['competition-rounds', 'round', 'rounds', 'skating', 'recall', 'current-round'])
 
+export const useRequestRoundApproval = () =>
+  useWrite((roundId: string) => api.requestRoundApproval(actor(), roundId), ['competition-rounds', 'round', 'rounds'])
+
+export const useSetRecallOverride = () =>
+  useWrite(
+    (v: { roundId: string; competitorId: string; action: 'add' | 'remove' | 'clear'; reason: string }) => api.setRecallOverride(actor(), v.roundId, v.competitorId, v.action, v.reason),
+    ['recall', 'skating', 'rounds', 'competition-rounds'],
+  )
+
 export const usePublishRound = () =>
   useWrite((roundId: string) => api.publishRound(actor(), roundId), ['competition-rounds', 'round', 'rounds', 'skating', 'recall'])
 

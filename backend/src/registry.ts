@@ -273,7 +273,10 @@ const access: Record<string, Access> = {
   enterAdjudicatorMarks: SCRUTINEER,
   proposeTieDecision: SCRUTINEER,
   proposeFinalTie: SCRUTINEER,
-  approveRound: SCRUTINEER,
+  // The scrutineer sends a round over; only the chairperson approves it and can change who is recalled
+  requestRoundApproval: SCRUTINEER,
+  approveRound: [Role.Chairperson],
+  setRecallOverride: [Role.Chairperson],
   // Only the admin makes results public
   publishRound: ADMIN,
   getResultsRelease: [Role.Admin, Role.Scrutineer, Role.Chairperson],

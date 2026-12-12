@@ -315,6 +315,9 @@ export const confirmFinalTie = (_actorId: string, roundId: string) => call<void>
 export const getSkatingTable = (roundId: string) => call<SkatingTable>('getSkatingTable', roundId)
 export const getEventReport = (eventId: string) => call<EventReport>('getEventReport', eventId)
 export const approveRound = (_actorId: string, roundId: string) => call<void>('approveRound', roundId)
+export const requestRoundApproval = (_actorId: string, roundId: string) => call<void>('requestRoundApproval', roundId)
+export const setRecallOverride = (_actorId: string, roundId: string, competitorId: string, action: 'add' | 'remove' | 'clear', reason: string) =>
+  call<void>('setRecallOverride', roundId, competitorId, action, reason)
 export const publishRound = (_actorId: string, roundId: string) => call<void>('publishRound', roundId)
 export const getResultsRelease = (competitionId: string) => call<ResultsRelease>('getResultsRelease', competitionId)
 export const revealResults = (_actorId: string, competitionId: string) => call<void>('revealResults', competitionId)

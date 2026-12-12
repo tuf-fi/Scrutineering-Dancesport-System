@@ -1022,6 +1022,8 @@ export interface RoundRow {
   entryCount: number
   // The round's line number in the program, null when it has no line yet
   sequence: number | null
+  // The scrutineer has sent the round to the chairperson, who approves it
+  approvalRequested?: boolean
 }
 
 export interface HeatAssignment {
@@ -1040,6 +1042,8 @@ export interface RecallRow {
   outcome: 'recalled' | 'tied' | 'out'
   // Staff only: removed from everything public by a confirmed incident
   didNotDance?: boolean
+  // The chairperson took this couple out of the recall, or put them in, whatever the marks say
+  override?: { action: 'add' | 'remove'; reason: string; byName: string | null }
 }
 
 export interface TieDecision {

@@ -61,6 +61,7 @@ export function roundRows(competitionId: string): RoundRow[] {
         heatCount: heats.filter((h) => h.roundId === round.id).length,
         entryCount: entries.filter((e) => e.eventId === event.id && !e.scratched).length,
         sequence: null,
+        approvalRequested: approvalRequested.has(round.id),
       },
     ]
   })
@@ -136,13 +137,21 @@ export function recallTable(roundId: string): RecallTable {
     : null
   const settled = through !== null && through.size > 0
 
+  let delta = 0
   const rows: RecallRow[] = [...result.rows]
     .sort((a, b) => b.xCount - a.xCount || (backNumber.get(a.competitorId) ?? 0) - (backNumber.get(b.competitorId) ?? 0))
     .map((r, i) => {
       let outcome = r.outcome
       if (settled) outcome = through.has(r.competitorId) ? 'recalled' : 'out'
       else if (r.outcome === 'tied' && decision) outcome = decision.choice === 'more' ? 'recalled' : 'out'
+      const change = recallOverrides.get(roundId)?.get(r.competitorId)
+      if (change && !settled) {
+        if (change.action === 'add' && outcome !== 'recalled') delta++
+        if (change.action === 'remove' && outcome === 'recalled') delta--
+        outcome = change.action === 'add' ? 'recalled' : 'out'
+      }
       return {
+        ...(change && { override: { ...change, byName: 'Chairperson' } }),
         competitorId: r.competitorId,
         backNumber: backNumber.get(r.competitorId) ?? null,
         names: person(r.competitorId)?.names ?? [],
@@ -164,12 +173,14 @@ export function recallTable(roundId: string): RecallTable {
       ? through.size
       : !tie
         ? rows.filter((r) => r.outcome === 'recalled').length
-        : decision
-          ? decision.choice === 'more' ? tie.moreCount : tie.fewerCount
-          : recall,
+        : (decision ? (decision.choice === 'more' ? tie.moreCount : tie.fewerCount) : recall) + delta,
     tie: tie && !settled ? { xCount: tie.xCount, count: tie.competitorIds.length, decision } : null,
   }
 }
+
+// What the chairperson changed in a recall, and the rounds the scrutineer has sent over
+const recallOverrides = new Map<string, Map<string, { action: 'add' | 'remove'; reason: string }>>()
+const approvalRequested = new Set<string>()
 
 function actorWithRole(actorId: string, role: string, what: string) {
   const user = staffUsers.find((s) => s.id === actorId)
@@ -276,14 +287,33 @@ export function skatingTable(roundId: string): SkatingTable {
 }
 
 export function approveRoundResults(actorId: string, roundId: string): void {
-  actorWithRole(actorId, Role.Scrutineer, 'scrutineer')
+  actorWithRole(actorId, Role.Chairperson, 'chairperson')
   const round = roundOf(roundId)
   if (statusOf(round) !== RoundStatus.Review) throw new Error('Every adjudicator must submit before approving.')
   if (round.recallNumber !== null) {
-    const tie = recallTable(roundId).tie
-    if (tie && !tie.decision?.confirmedBy) throw new Error('Resolve the tie and get the chairperson to confirm it first.')
+    const table = recallTable(roundId)
+    if (table.tie && !table.tie.decision?.confirmedBy) throw new Error('Resolve the tie and get the chairperson to confirm it first.')
+    if (table.recalled < round.recallNumber) throw new Error(`At least ${round.recallNumber} couples must go through. Add ${round.recallNumber - table.recalled} more first.`)
   }
   round.status = RoundStatus.Approved
+}
+
+export function requestApproval(actorId: string, roundId: string): void {
+  actorWithRole(actorId, Role.Scrutineer, 'scrutineer')
+  if (statusOf(roundOf(roundId)) !== RoundStatus.Review) throw new Error('Every adjudicator must submit before the round can go to the chairperson.')
+  approvalRequested.add(roundId)
+}
+
+export function setOverride(actorId: string, roundId: string, competitorId: string, action: 'add' | 'remove' | 'clear', reason: string): void {
+  actorWithRole(actorId, Role.Chairperson, 'chairperson')
+  if (statusOf(roundOf(roundId)) !== RoundStatus.Review) throw new Error('Every adjudicator must submit before the recall can be changed.')
+  const list = recallOverrides.get(roundId) ?? new Map()
+  if (action === 'clear') list.delete(competitorId)
+  else {
+    if (reason.trim().length < 3) throw new Error('Give the reason in a few words.')
+    list.set(competitorId, { action, reason: reason.trim() })
+  }
+  recallOverrides.set(roundId, list)
 }
 
 export function publishRoundResults(actorId: string, roundId: string): void {

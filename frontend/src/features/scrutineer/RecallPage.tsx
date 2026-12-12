@@ -1,12 +1,13 @@
-import type { RecallRow, RecallTable, TieDecision } from '@bis/shared'
+import { RoundStatus, type RecallRow, type RecallTable, type TieDecision } from '@bis/shared'
 import { ArrowUpRight, Check, Clock } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Badge, Button, ErrorState, DarkPanel, PageHeader, Skeleton, Table, glass, toast } from '../../components/ui/index.ts'
-import { useConfirmTie, useProposeTie, useRecallTable } from '../../hooks/index.ts'
+import { useConfirmTie, useProposeTie, useRecallTable, useSetRecallOverride } from '../../hooks/index.ts'
 import { competitorName } from '../../lib/format.ts'
 import { GoToFloor } from './GoToFloor.tsx'
 import { NoRounds } from './NoRounds.tsx'
+import { RecallChangeDialog } from './RecallChangeDialog.tsx'
 import { RoundSelect } from './RoundSelect.tsx'
 import { useRoundChoice } from './useRoundChoice.ts'
 
@@ -159,6 +160,10 @@ export function RecallPage() {
   const isFinal = row?.recallNumber === null
   const recall = useRecallTable(roundId, Boolean(row) && !isFinal)
   const tieStatus = useTieStatus(recall.data, isChairperson)
+  const [changing, setChanging] = useState<RecallRow | null>(null)
+  const undo = useSetRecallOverride()
+  // Only the chairperson, and only once every adjudicator has submitted and before the round is approved
+  const canChange = isChairperson && row?.status === RoundStatus.Review
 
   if (rounds.isError || recall.isError) return <ErrorState onRetry={() => void Promise.all([rounds.refetch(), recall.refetch()])} />
   if (noRounds) return <NoRounds title="Recall" description="X marks per competitor, with the cutoff for the next round." canPlan={!readOnly} />
@@ -230,6 +235,12 @@ export function RecallPage() {
 
       {isFinal || !table ? null : (
         <>
+          {table.recalled < table.recallNumber && (
+            <p role="alert" className="flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-small text-neutral-900">
+              <Clock aria-hidden size={16} strokeWidth={2.5} className="shrink-0 text-warning" />
+              Only {table.recalled} couples go through, and at least {table.recallNumber} are needed. Add {table.recallNumber - table.recalled} more before the round is approved.
+            </p>
+          )}
           {table.tie && <TiePanel roundId={roundId} table={table} readOnly={readOnly} isChairperson={isChairperson} status={tieStatus} />}
 
           <Table<RecallRow>
@@ -252,10 +263,46 @@ export function RecallPage() {
                 key: 'outcome',
                 header: 'Outcome',
                 cell: (r) =>
-                  r.didNotDance ? <Badge>Did not dance</Badge> : <Badge tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Badge>,
+                  r.didNotDance ? (
+                    <Badge>Did not dance</Badge>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <Badge tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Badge>
+                      {r.override && (
+                        <span className="text-xs text-neutral-600">
+                          {r.override.action === 'add' ? 'Added' : 'Taken out'} by {r.override.byName ?? 'the chairperson'}: {r.override.reason}
+                        </span>
+                      )}
+                    </span>
+                  ),
               },
+              ...(canChange
+                ? [
+                    {
+                      key: 'change',
+                      header: 'Change',
+                      detail: false as const,
+                      cell: (r: RecallRow) =>
+                        r.didNotDance ? null : (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={undo.isPending}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (r.override) undo.mutate({ roundId, competitorId: r.competitorId, action: 'clear', reason: '' }, { onError: (err) => toast.error(err.message) })
+                              else setChanging(r)
+                            }}
+                          >
+                            {r.override ? 'Undo' : r.outcome === 'recalled' ? 'Take out' : 'Add'}
+                          </Button>
+                        ),
+                    },
+                  ]
+                : []),
             ]}
           />
+          <RecallChangeDialog key={changing?.competitorId ?? 'none'} roundId={roundId} row={changing} onClose={() => setChanging(null)} />
         </>
       )}
     </div>

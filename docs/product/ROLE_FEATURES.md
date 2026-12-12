@@ -13,7 +13,8 @@ Every role in BIS, the screens it has, and everything it can do on them. Written
 | Sends an entry online | no | own name | no | own dancers | no | no | no | no | no | no |
 | Enters dancers into events | no | no | no | no | no | no | no | no | yes | yes (same screens) |
 | Marks | no | no | no | no | yes | no | no | no | no | no |
-| Runs and approves rounds | no | no | no | no | no | no | yes | no | no | no |
+| Runs rounds | no | no | no | no | no | no | yes | yes | no | no |
+| Approves rounds and the recall list | no | no | no | no | no | no | sends it over | yes | no | no |
 | Confirms ties | no | no | no | no | no | no | proposes | confirms | no | no |
 | Gets pop-up notifications | no | yes | yes | yes | no | no | yes | yes | yes | yes |
 
@@ -143,7 +144,7 @@ Recall slides appear when a round is approved and final slides when the admin pu
 | Heats | `/scrutineer/heats` | **Split evenly** into heats, move any competitor to another heat, **save** the heats. **Redance a heat** (any round, the final included, while it is being marked): give a reason and pick the heat. The final is one heat: those who had placed it place every finalist again. The marks of that heat are cleared for adjudicators who had already sent theirs, kept in the audit log, and each marks that heat again on their phone with the same number of X per dance as before; heats cannot change until they have. The compere hears it as "Redance, heat N" |
 | Live board | `/scrutineer/live` | Watch each adjudicator's phone go from waiting to marking to submitted. A phone silent for 20 seconds, or "marks on the phone, not sent", is flagged. A waiting redance shows as a line with how many have marked the heat again. **Review the recall** (or **results**) when all are in |
 | Recall | `/scrutineer/recall` | See the X marks per competitor and the cut-off for the next round. For a tie at the cut-off: choose how to settle it and **Propose decision** |
-| Results | `/scrutineer/results` | See each adjudicator's marks and the skating table. For a tie in a final: propose keeping the shared place or a tie-break order. **Approve results** (saves the result, adds ranking points for a ranking event, takes a backup), The admin then publishes it. Competitors cut before the final are ranked by X count, and those with the same count share a range such as 7th-8th. **Print summary**, and **Print certificates** (one per placed finalist) once the final is approved |
+| Results | `/scrutineer/results` | See each adjudicator's marks and the skating table. For a tie in a final: propose keeping the shared place or a tie-break order. The scrutineer sends the round to the chairperson with **Send to chairperson**; only the chairperson can **Approve results** (saves the result, adds ranking points for a ranking event, takes a backup). The admin then publishes it. Competitors cut before the final are ranked by X count, and those with the same count share a range such as 7th-8th. **Print summary**, and **Print certificates** (one per placed finalist) once the final is approved |
 | Paper marks | `/scrutineer/paper-marks` | When an adjudicator's phone could not send their marks, choose the round and the adjudicator who handed in a sheet (only those who have not submitted are listed), type in exactly what is on it (X marks, or placings in a final) and press **Enter marks**. They count the same as marks sent from the phone and the adjudicator shows as submitted on the Live board. For an adjudicator who owes a redance, only that heat is typed in. Only while a round is being marked or reviewed; not after it is approved |
 | Printouts | `/print` | Heat list, qualified list, scores sheet, final results and blank mark sheets for any event or round |
 | Security | `/scrutineer/security` | Turn on two-step sign-in, change your password |
@@ -160,7 +161,7 @@ Recall slides appear when a round is approved and final slides when the admin pu
 
 | Screen | Path | What you can do |
 | --- | --- | --- |
-| Schedule, Program, Live board, Paper marks, Recall, Results | `/scrutineer/...` | Everything the scrutineer can do, including starting and approving rounds, entering paper marks and calling a redance. **Rounds** and **Heats** are not in the chairperson's menu |
+| Schedule, Program, Live board, Paper marks, Recall, Results | `/scrutineer/...` | Everything the scrutineer can do, including starting rounds, entering paper marks and calling a redance. Only the chairperson approves a round: once every adjudicator has submitted, on **Recall** they can **Take out** a recalled couple (for example one with two votes only) or **Add** a couple who was not recalled (for example the next highest, when fewer than the recall number go through), each with a reason shown beside the couple and kept in the audit log; the marks never change. At least the recall number must go through before **Approve results** works. **Rounds** and **Heats** are not in the chairperson's menu |
 | Recall | `/scrutineer/recall` | **Confirm tie decision** on a tie at the recall cut-off |
 | Results | `/scrutineer/results` | **Confirm tie decision** on a tie in a final; look at the places and skating tables before the admin publishes them |
 | Athletes | `/secretariat/athletes` | See the athletes list |

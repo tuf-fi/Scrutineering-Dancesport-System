@@ -2,6 +2,8 @@
 // so a function can never be added on one side only.
 export const API_FUNCTIONS = [
   'approveRound',
+  'requestRoundApproval',
+  'setRecallOverride',
   'assignBackNumbers',
   'clearFloor',
   'confirmTieDecision',

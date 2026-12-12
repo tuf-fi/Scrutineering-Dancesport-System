@@ -16,6 +16,7 @@ const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
 let admin: string
 let secretariat: string
 let scrutineer: string
+let chairperson: string
 let competitionId = ''
 let eventId = ''
 let adjudicatorIds: string[] = []
@@ -46,7 +47,7 @@ beforeAll(async () => {
   admin = await app.signIn.staff('admin', 'pw-admin')
   secretariat = await app.signIn.staff('secretariat', 'pw-secretariat')
   scrutineer = await app.signIn.staff('scrutineer', 'pw-scrutineer')
-  await app.signIn.staff('chairperson', 'pw-chairperson')
+  chairperson = await app.signIn.staff('chairperson', 'pw-chairperson')
 })
 afterAll(() => app.close())
 
@@ -194,7 +195,7 @@ describe('the semi-final', () => {
     // The board shows three in, and the round is not ready to approve
     const board = await app.ok<Array<{ status: string }>>('getSubmissions', [semiId], scrutineer)
     expect(board.filter((b) => b.status === 'submitted')).toHaveLength(3)
-    expect((await app.call('approveRound', [semiId], scrutineer)).error).toMatch(/Every adjudicator must submit/)
+    expect((await app.call('approveRound', [semiId], chairperson)).error).toMatch(/Every adjudicator must submit/)
 
     await Promise.all(sets.slice(3).map((ids, i) => app.ok('submitAdjudicatorMarks', [semiId, x(...ids)], phones[i + 3])))
     const rounds = await app.ok<RoundRow[]>('getCompetitionRounds', [competitionId], scrutineer)
@@ -216,7 +217,8 @@ describe('the semi-final', () => {
   })
 
   it('approving recalls seven dancers, takes the round off the floor and makes the final\'s field', async () => {
-    await app.ok('approveRound', [semiId], scrutineer)
+    await app.ok('requestRoundApproval', [semiId], scrutineer)
+    await app.ok('approveRound', [semiId], chairperson)
     // Every approval copies the database to the backup folders
     expect(backupRuns).toHaveBeenCalledTimes(1)
     expect(await app.ok<string>('getCurrentRoundId', [], scrutineer)).toBe('')
@@ -225,7 +227,7 @@ describe('the semi-final', () => {
     // Approved is final: heats and ties cannot change
     expect((await app.call('saveHeats', [semiId, []], scrutineer)).status).toBe(409)
     expect((await app.call('proposeTieDecision', [semiId, 'more'], scrutineer)).status).toBe(409)
-    expect((await app.call('approveRound', [semiId], scrutineer)).status).toBe(409)
+    expect((await app.call('approveRound', [semiId], chairperson)).status).toBe(409)
     // The phones are back to waiting
     expect((await app.ok<{ status: string }>('getAdjudicatorState', [], phones[0])).status).toBe('waiting')
     // The compere hears who goes through as soon as the round is approved, before the admin publishes it
@@ -270,7 +272,8 @@ describe('the final', () => {
   })
 
   it('approving stores results and ranking points', async () => {
-    await app.ok('approveRound', [finalId], scrutineer)
+    await app.ok('requestRoundApproval', [finalId], scrutineer)
+    await app.ok('approveRound', [finalId], chairperson)
     expect(backupRuns).toHaveBeenCalledTimes(1)
     const results = await app.ok<Array<{ competitorId: string; place: number; placeFrom: number; placeTo: number }>>('getResults', [eventId], scrutineer)
     const place = Object.fromEntries(results.map((r) => [r.competitorId, [r.place, r.placeFrom, r.placeTo]]))
@@ -342,7 +345,7 @@ describe('the final', () => {
     const log = await app.ok<Array<{ actorId: string; action: string }>>('getAuditLog', [], admin)
     const by = (action: string) => log.filter((l) => l.action === action).map((l) => l.actorId)
     expect(by('Started round')).toEqual(['staff-scr', 'staff-scr'])
-    expect(by('Approved round')).toEqual(['staff-scr', 'staff-scr'])
+    expect(by('Approved round')).toEqual(['staff-chair', 'staff-chair'])
     expect(by('Registered entries')).toHaveLength(9)
     expect(by('Entered marks from paper')).toEqual(['staff-scr'])
     expect(log.filter((l) => l.action === 'Submitted marks')).toHaveLength(9)

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { SkatingTables } from '../../components/SkatingTables.tsx'
 import { RoundStatusBadge } from '../../components/RoundStatusBadge.tsx'
 import { Button, ButtonLink, Dialog, ErrorState, PageHeader, SkeletonList, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
-import { useApproveRound, useFinalTie, usePublishRound, useSkatingTable } from '../../hooks/index.ts'
+import { useApproveRound, useFinalTie, usePublishRound, useRequestRoundApproval, useSkatingTable } from '../../hooks/index.ts'
 import { FinalTieSection } from './FinalTieSection.tsx'
 import { ResultsRelease } from './ResultsRelease.tsx'
 import { NoRounds } from './NoRounds.tsx'
@@ -17,23 +17,26 @@ export function ResultsPage() {
   const undecided = row?.status === RoundStatus.Marking || row?.status === RoundStatus.Review
   const finalTie = useFinalTie(roundId, Boolean(row) && row?.recallNumber === null && undecided)
   const approve = useApproveRound()
+  const send = useRequestRoundApproval()
   const publish = usePublishRound()
-  const [confirming, setConfirming] = useState<'approve' | 'publish' | null>(null)
+  const [confirming, setConfirming] = useState<'approve' | 'send' | 'publish' | null>(null)
 
   if (rounds.isError || skating.isError) return <ErrorState onRetry={() => void Promise.all([rounds.refetch(), skating.refetch()])} />
   if (noRounds) return <NoRounds title="Results" description="Each adjudicator's marks and how the round works out." canPlan={!readOnly} />
 
   const status = row?.status
-  const action = status === RoundStatus.Review && !readOnly ? 'approve' : status === RoundStatus.Approved && isAdmin ? 'publish' : null
+  // The scrutineer sends the round over; only the chairperson approves it
+  const sent = row?.approvalRequested === true
+  const action = status === RoundStatus.Review && !readOnly ? (isChairperson ? 'approve' : 'send') : status === RoundStatus.Approved && isAdmin ? 'publish' : null
   const isFinal = row?.recallNumber === null
   const decided = status === RoundStatus.Approved || status === RoundStatus.Published
-  const busy = approve.isPending || publish.isPending
+  const busy = approve.isPending || send.isPending || publish.isPending
 
   function run() {
-    const mutation = confirming === 'approve' ? approve : publish
+    const mutation = confirming === 'approve' ? approve : confirming === 'send' ? send : publish
     mutation.mutate(roundId, {
       onSuccess: () => {
-        toast.success(confirming === 'approve' ? 'Results approved' : 'Results published')
+        toast.success(confirming === 'approve' ? 'Results approved' : confirming === 'send' ? 'Sent to the chairperson' : 'Results published')
         setConfirming(null)
       },
       onError: (e) => {
@@ -89,10 +92,23 @@ export function ResultsPage() {
             </ButtonLink>
           )}
           {action && (
-            <Button onClick={() => setConfirming(action)}>{action === 'approve' ? 'Approve results' : 'Publish results'}</Button>
+            <Button disabled={action === 'send' && sent} onClick={() => setConfirming(action)}>
+              {action === 'approve' ? 'Approve results' : action === 'send' ? (sent ? 'Sent to chairperson' : 'Send to chairperson') : 'Publish results'}
+            </Button>
           )}
         </ToolbarActions>
       </Toolbar>
+      {status === RoundStatus.Review && !readOnly && (
+        <p className="text-small text-neutral-600">
+          {isChairperson
+            ? sent
+              ? 'The scrutineer has sent this round for your approval.'
+              : 'Check the results, then approve them. The recall list can be changed on the Recall page.'
+            : sent
+              ? 'Sent. Waiting for the chairperson to approve it.'
+              : 'Only the chairperson approves a round. Send it over when it is ready.'}
+        </p>
+      )}
       {status === RoundStatus.Approved && !isAdmin && <p className="text-small text-neutral-600">Approved. Only the admin can publish it.</p>}
 
       {finalTie.data && finalTie.data.groups.length > 0 && undecided && (
@@ -113,11 +129,13 @@ export function ResultsPage() {
       <Dialog
         open={confirming !== null}
         onClose={() => setConfirming(null)}
-        title={confirming === 'approve' ? 'Approve these results?' : 'Publish these results?'}
+        title={confirming === 'approve' ? 'Approve these results?' : confirming === 'send' ? 'Send to the chairperson?' : 'Publish these results?'}
         description={
           confirming === 'approve'
             ? 'The marks are locked. The admin can then publish the round.'
-            : isFinal
+            : confirming === 'send'
+              ? 'The chairperson checks the results and approves them. Nothing is official until then.'
+              : isFinal
               ? 'The final results become public on the website and the compere screen, with everyone’s place. Marks from earlier rounds stay private unless you publish those rounds.'
               : 'Every adjudicator’s marks for this round become public on the website. To give a copy to only the person asking, use Print scores instead.'
         }
@@ -127,7 +145,7 @@ export function ResultsPage() {
               Cancel
             </Button>
             <Button disabled={busy} onClick={run}>
-              {busy ? 'Saving…' : confirming === 'approve' ? 'Approve' : 'Publish'}
+              {busy ? 'Saving…' : confirming === 'approve' ? 'Approve' : confirming === 'send' ? 'Send' : 'Publish'}
             </Button>
           </>
         }

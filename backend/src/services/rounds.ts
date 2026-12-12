@@ -130,6 +130,7 @@ export const rounds = {
         heatCount: round.type === 'final' ? 0 : heatsOfRound(ctx, round.id).length,
         entryCount,
         sequence: lines.get(`${event.id}:${round.type}`) ?? null,
+        approvalRequested: round.approvalRequestedAt !== null,
       }))
     })
     // Program order, the same as the secretariat sees; rounds without a line follow by event number
@@ -431,6 +432,9 @@ function storeMarks(
   ctx.db.insert(t.submissions).values({ roundId, adjudicatorId, submittedAt: at, enteredBy, signature }).run()
   // Any tie decision was made on fewer marks
   ctx.db.delete(t.tieDecisions).where(eq(t.tieDecisions.roundId, roundId)).run()
+  // So were any recall changes and the request to the chairperson
+  ctx.db.delete(t.recallOverrides).where(eq(t.recallOverrides.roundId, roundId)).run()
+  ctx.db.update(t.rounds).set({ approvalRequestedAt: null, approvalRequestedBy: null }).where(eq(t.rounds.id, roundId)).run()
 
   const panel = roundAdjudicatorIds(ctx, round)
   const submitted = ctx.db.select().from(t.submissions).where(eq(t.submissions.roundId, roundId)).all().length

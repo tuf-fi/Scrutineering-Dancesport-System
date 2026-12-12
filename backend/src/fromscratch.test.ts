@@ -16,6 +16,7 @@ const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
 let admin = ''
 let secretariat = ''
 let scrutineer = ''
+let chairperson = ''
 let competitionId = ''
 const eventOf = new Map<number, string>()
 const adjudicators: string[] = []
@@ -40,6 +41,7 @@ beforeAll(async () => {
   admin = await app.signIn.staff('admin', 'pw-admin')
   secretariat = await app.signIn.staff('secretariat', 'pw-secretariat')
   scrutineer = await app.signIn.staff('scrutineer', 'pw-scrutineer')
+  chairperson = await app.signIn.staff('chairperson', 'pw-chairperson')
 }, 60_000)
 afterAll(() => app.close())
 
@@ -158,7 +160,7 @@ describe('4. the day', () => {
           const chosen = state.task.recallNumber === null ? ordered : ordered.slice(0, state.task.recallNumber)
           await app.ok('submitAdjudicatorMarks', [round.roundId, state.task.dances.map((dance) => ({ dance: dance as MarkSubmission['dance'], competitorIds: chosen }))], phone)
         }
-        await app.ok('approveRound', [round.roundId], scrutineer)
+        await app.ok('approveRound', [round.roundId], chairperson)
         await app.ok('publishRound', [round.roundId], admin)
         moved++
       }

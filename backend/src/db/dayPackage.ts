@@ -53,6 +53,7 @@ const REPLACED: Array<{ table: string; where: string }> = [
   { table: 'redances', where: `round_id IN (${ROUNDS})` },
   { table: 'tie_decisions', where: `round_id IN (${ROUNDS})` },
   { table: 'final_tie_decisions', where: `round_id IN (${ROUNDS})` },
+  { table: 'recall_overrides', where: `round_id IN (${ROUNDS})` },
   { table: 'results', where: `event_id IN (${EVENTS})` },
   { table: 'ranking_points', where: 'competition_id = ?' },
   { table: 'incidents', where: `event_id IN (${EVENTS})` },

@@ -12,6 +12,7 @@ import { TEST_PHOTO, startTestApp, type TestApp } from './testing.ts'
 let app: TestApp
 const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
 let scrutineer = ''
+let chairperson = ''
 let finalId = ''
 let eventId = ''
 let byNumber: string[] = []
@@ -24,13 +25,14 @@ const order = (ids: string[]): MarkSubmission[] => [
 
 beforeAll(async () => {
   app = await startTestApp({ seed: false })
-  for (const [id, role] of [['staff-admin', 'admin'], ['staff-sec', 'secretariat'], ['staff-scr', 'scrutineer']] as const) {
+  for (const [id, role] of [['staff-admin', 'admin'], ['staff-sec', 'secretariat'], ['staff-scr', 'scrutineer'], ['staff-chair', 'chairperson']] as const) {
     app.db.insert(t.staffUsers).values({ id, name: `${role} one`, username: `${role}@sample.example`, role, passwordHash: hashPassword('pw-' + role), disabled: false }).run()
   }
   writePaymentSettings(app.sqlite, { memberships: DEFAULT_MEMBERSHIP_FEES, methods: [] })
   const admin = await app.signIn.staff('admin', 'pw-admin')
   const secretariat = await app.signIn.staff('secretariat', 'pw-secretariat')
   scrutineer = await app.signIn.staff('scrutineer', 'pw-scrutineer')
+  chairperson = await app.signIn.staff('chairperson', 'pw-chairperson')
   const competitionId = (await app.ok<{ id: string }>('saveCompetition', [{ name: 'Final Redance Open', date: today, venue: 'Gym', organizer: 'Org', image: 'data:image/png;base64,iVBORw0KGgo=' }], admin)).id
   eventId = (await app.ok<{ id: string }>('saveEvent', [competitionId, { number: 1, ageGroup: 'juvenile_1', class: 'E1', discipline: 'latin', dances: ['samba', 'rumba'], isSolo: true }], admin)).id
   priceSampleEvents(app.db)
@@ -92,7 +94,7 @@ describe('a redance of the final', () => {
     // The new order stands: placings run in the order given, and the round can be reviewed and approved
     expect(placing(adjudicatorIds[0]!).filter((m) => m.d === 'samba').map((m) => [m.p, m.c])).toEqual(again().map((c, i) => [i + 1, c]))
     expect(app.sqlite.prepare('select status from rounds where id = ?').get(finalId)).toEqual({ status: 'review' })
-    await app.ok('approveRound', [finalId], scrutineer)
+    await app.ok('approveRound', [finalId], chairperson)
     const results = await app.ok<Array<{ competitorId: string; place: number }>>('getResults', [eventId], scrutineer)
     expect(results.sort((a, b) => a.place - b.place).map((r) => r.competitorId)).toEqual(again())
   })

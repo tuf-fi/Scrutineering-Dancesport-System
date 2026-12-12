@@ -145,6 +145,8 @@ import './data/late.ts'
 import { announcements } from './announcing.ts'
 import {
   approveRoundResults,
+  requestApproval,
+  setOverride,
   confirmTie,
   currentRoundId,
   heatAssignments,
@@ -1693,6 +1695,18 @@ export const approveRound = (actorId: string, roundId: string) =>
   settle<void>(() => {
     approveRoundResults(actorId, roundId)
     record(actorId, 'Approved round', roundId)
+  })
+
+export const requestRoundApproval = (actorId: string, roundId: string) =>
+  settle<void>(() => {
+    requestApproval(actorId, roundId)
+    record(actorId, 'Sent round to the chairperson', roundId)
+  })
+
+export const setRecallOverride = (actorId: string, roundId: string, competitorId: string, action: 'add' | 'remove' | 'clear', reason: string) =>
+  settle<void>(() => {
+    setOverride(actorId, roundId, competitorId, action, reason)
+    record(actorId, `Recall change: ${action}`, roundId)
   })
 
 export const publishRound = (actorId: string, roundId: string) =>

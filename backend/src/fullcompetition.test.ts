@@ -9,6 +9,7 @@ import { startTestApp, type TestApp } from './testing.ts'
 const COMP = 'comp-sorsogon-2026'
 let app: TestApp
 let scrutineer = ''
+let chairperson = ''
 let admin = ''
 const phones = new Map<string, string>()
 let rounds: RoundRow[] = []
@@ -18,6 +19,7 @@ const num = (sql: string, ...args: unknown[]) => (app.sqlite.prepare(sql).get(..
 beforeAll(async () => {
   app = await startTestApp()
   scrutineer = await app.signIn.staff('scrutineer')
+  chairperson = await app.signIn.staff('chairperson')
   // Start from a competition nobody has run: the sample comes with some rounds already played
   app.sqlite.exec(`
     DELETE FROM tie_decisions; DELETE FROM marks; DELETE FROM submissions; DELETE FROM heat_competitors; DELETE FROM heats;
@@ -62,7 +64,7 @@ describe('a whole competition', () => {
           const chosen = state.task.recallNumber === null ? ordered : ordered.slice(0, state.task.recallNumber)
           await app.ok('submitAdjudicatorMarks', [round.roundId, state.task.dances.map((dance) => ({ dance: dance as MarkSubmission['dance'], competitorIds: chosen }))], phone)
         }
-        await app.ok('approveRound', [round.roundId], scrutineer)
+        await app.ok('approveRound', [round.roundId], chairperson)
         await app.ok('publishRound', [round.roundId], admin)
         moved++
       }

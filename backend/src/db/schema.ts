@@ -317,6 +317,9 @@ export const rounds = sqliteTable(
     publishedAt: text('published_at'),
     // When the scrutineer put it on the floor, null when it is not there; several rounds of a competition can be on the floor at once
     onFloorAt: text('on_floor_at'),
+    // When the scrutineer sent the round to the chairperson for approval, and who; null until then
+    approvalRequestedAt: text('approval_requested_at'),
+    approvalRequestedBy: text('approval_requested_by'),
   },
   (t) => [uniqueIndex('rounds_once_per_event').on(t.eventId, t.type)],
 )
@@ -460,6 +463,22 @@ export const tieDecisions = sqliteTable('tie_decisions', {
   confirmedBy: text('confirmed_by'),
   confirmedAt: text('confirmed_at'),
 })
+
+// A couple the chairperson took out of a recall, or put into it, before approving the round. The marks are never changed.
+export const recallOverrides = sqliteTable(
+  'recall_overrides',
+  {
+    roundId: text('round_id')
+      .notNull()
+      .references(() => rounds.id, { onDelete: 'cascade' }),
+    competitorId: text('competitor_id').notNull(),
+    action: text('action', { enum: ['add', 'remove'] }).notNull(),
+    reason: text('reason').notNull(),
+    decidedBy: text('decided_by').notNull(),
+    decidedAt: text('decided_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roundId, t.competitorId] })],
+)
 
 // A tie in a final that the Skating System leaves as a shared place. The chairperson decides: keep it shared, or settle
 // it with a tie-break (an extra dance) whose order the scrutineer types in.
