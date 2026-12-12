@@ -78,6 +78,7 @@ const dayNav: NavItem[] = [
   { to: '/secretariat/schedule', label: 'Schedule', icon: CalendarClock, group: 'The day' },
   { to: '/secretariat/heats', label: 'Heats', icon: LayoutGrid, group: 'The day' },
   { to: '/secretariat/program', label: 'Program', icon: ListOrdered, group: 'The day' },
+  { to: '/secretariat/event-list', label: 'Event list', icon: ClipboardList, group: 'The day' },
   { to: '/secretariat/medals', label: 'Medal tally', icon: Medal, group: 'The day' },
 ]
 
@@ -95,7 +96,6 @@ export const staffNav: Record<StaffRole, NavItem[]> = {
     { to: '/scrutineer/live', label: 'Live board', icon: Activity, group: 'The day' },
     { to: '/scrutineer/paper-marks', label: 'Paper marks', icon: FileText, group: 'The day' },
     { to: '/scrutineer/recall', label: 'Recall', icon: ListChecks, group: 'The day' },
-    { to: '/admin/event-list', label: 'Event list', icon: ClipboardList, group: 'The day' },
     { to: '/admin/results', label: 'Results', icon: Award, group: 'The day' },
     { to: '/admin/incidents', label: 'Incidents', icon: UserX, group: 'The day' },
     { to: '/admin/points', label: 'Points table', icon: ListOrdered, group: 'Scoring and fees' },
@@ -109,9 +109,9 @@ export const staffNav: Record<StaffRole, NavItem[]> = {
   ],
   secretariat: [...entriesNav, ...dayNav, { to: '/secretariat/panels', label: 'Panels', icon: ClipboardCheck, group: 'The day' }, { to: '/secretariat/security', label: 'Security', icon: ShieldCheck, group: 'System' }],
   scrutineer: scrutineerNav,
-  // The chairperson watches, marks on paper, decides ties, reads results, and sees the program and the athletes; setting up and running the rounds is the scrutineer's
+  // The chairperson watches, marks on paper, decides ties, reads results, and sees the program and the athletes; starts and takes rounds off the floor; setting up the rest is the scrutineer's
   chairperson: [
-    ...scrutineerNav.filter((item) => ['/scrutineer/schedule', '/scrutineer/program', '/scrutineer/live', '/scrutineer/paper-marks', '/scrutineer/recall', '/scrutineer/results', '/scrutineer/medals', '/scrutineer/incidents', '/scrutineer/security'].includes(item.to)),
+    ...scrutineerNav.filter((item) => ['/scrutineer', '/scrutineer/schedule', '/scrutineer/program', '/scrutineer/live', '/scrutineer/paper-marks', '/scrutineer/recall', '/scrutineer/results', '/scrutineer/medals', '/scrutineer/incidents', '/scrutineer/security'].includes(item.to)),
     { to: '/secretariat/athletes', label: 'Athletes', icon: IdCard, group: 'Entries' },
   ],
 }

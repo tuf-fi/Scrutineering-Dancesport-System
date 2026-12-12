@@ -34,11 +34,10 @@ describe('starting rounds', () => {
     expect((await screen.findAllByRole('button', { name: /^Change the rounds of E\d+/ })).length).toBeGreaterThan(0)
   })
 
-  it('keeps the rounds page from the chairperson', async () => {
+  it('gives the chairperson the rounds page to start and take rounds off the floor', async () => {
     cleanup()
     renderApp('/scrutineer', Role.Chairperson, chairperson)
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Rounds' })).not.toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: /^Start E\d+ / })).not.toBeInTheDocument()
+    expect((await screen.findAllByRole('button', { name: /^Start E\d+ / })).length).toBeGreaterThan(0)
   })
 })
 

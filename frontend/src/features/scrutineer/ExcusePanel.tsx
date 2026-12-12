@@ -11,6 +11,7 @@ export function ExcusePanel({ eventId, roundId, canExcuse }: { eventId: string; 
   const excuse = useExcuseCompetitor()
   const revoke = useRevokeExcuse()
   const [open, setOpen] = useState(false)
+  const [showing, setShowing] = useState(false)
   const [who, setWho] = useState('')
   const [reason, setReason] = useState('')
 
@@ -34,39 +35,62 @@ export function ExcusePanel({ eventId, roundId, canExcuse }: { eventId: string; 
           <h2 className="text-small font-semibold text-neutral-900">Excused numbers</h2>
           {list.length === 0 && <p className="text-small text-neutral-600">None excused from this event</p>}
         </div>
-        {canExcuse && (
-          <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-            Excuse a number
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {list.length > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => setShowing(true)}>
+              Show excused ({list.length})
+            </Button>
+          )}
+          {canExcuse && (
+            <Button size="sm" onClick={() => setOpen(true)}>
+              Excuse a number
+            </Button>
+          )}
+        </div>
       </div>
-      {list.length > 0 && (
-        <ul className="flex flex-col divide-y divide-neutral-100">
-          {list.map((e) => (
-            <li key={e.competitorId} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2">
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-                <span className="font-mono font-semibold tabular-nums">{e.backNumber ?? '–'}</span>
-                <span className="font-medium">{competitorName(e.names)}</span>
-                <span className="text-small text-neutral-600">
-                  {e.reason}
-                  {e.byName ? `, excused by ${e.byName}` : ''}
+      <Dialog
+        open={showing}
+        onClose={() => setShowing(false)}
+        title="Excused numbers"
+        description="These numbers are out of this event, are not called, and are not counted in the recall."
+        actions={
+          <Button variant="ghost" onClick={() => setShowing(false)}>
+            Close
+          </Button>
+        }
+      >
+        {list.length === 0 ? (
+          <p className="text-body text-neutral-600">None excused from this event.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-neutral-100">
+            {list.map((e) => (
+              <li key={e.competitorId} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2.5">
+                <span className="flex min-w-0 flex-col">
+                  <span className="flex items-baseline gap-3">
+                    <span className="font-mono font-semibold tabular-nums">{e.backNumber ?? '–'}</span>
+                    <span className="font-medium">{competitorName(e.names)}</span>
+                  </span>
+                  <span className="text-small text-neutral-600">
+                    {e.reason}
+                    {e.byName ? `, excused by ${e.byName}` : ''}
+                  </span>
                 </span>
-              </span>
-              {canExcuse && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={revoke.isPending}
-                  aria-label={`Revoke the excuse of ${e.backNumber ?? 'this number'}`}
-                  onClick={() => revoke.mutate({ eventId, competitorId: e.competitorId }, { onSuccess: () => toast.success('Excuse revoked, the number is back'), onError: (err) => toast.error(err.message) })}
-                >
-                  Revoke
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                {canExcuse && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={revoke.isPending}
+                    aria-label={`Revoke the excuse of ${e.backNumber ?? 'this number'}`}
+                    onClick={() => revoke.mutate({ eventId, competitorId: e.competitorId }, { onSuccess: () => toast.success('Excuse revoked, the number is back'), onError: (err) => toast.error(err.message) })}
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Dialog>
 
       <Dialog
         open={open}

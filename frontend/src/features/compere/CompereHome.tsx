@@ -15,7 +15,6 @@ import { NotificationBell } from '../../app/layouts/NotificationBell.tsx'
 import { useSignOut } from '../../app/useSignOut.ts'
 import { useAuth } from '../../stores/auth.ts'
 import { CompereLive } from './CompereLive.tsx'
-import { FloorControl } from './CompereFloor.tsx'
 import { HeatStrip, NextPanel } from './CompereNext.tsx'
 import { usePaging } from './Pager.tsx'
 import { CompereProgram } from './CompereProgram.tsx'
@@ -170,7 +169,6 @@ function Sheet({ item, items, program, onGo }: { item: Announcement; items: Anno
 
         <div className="flex flex-wrap items-center justify-between gap-x-[3vmin] gap-y-[1.4vmin] empty:hidden">
           <HeatStrip item={item} items={items} onGo={onGo} />
-          <FloorControl item={item} program={program} />
         </div>
 
         <ul aria-label="Back numbers" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size.cell}, 1fr))` }} className="grid gap-[max(1.2vmin,0.5rem)]">

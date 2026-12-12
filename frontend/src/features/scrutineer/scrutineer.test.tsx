@@ -147,9 +147,11 @@ describe('results', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Excuse' }))
     expect(await screen.findByText('Number excused')).toBeInTheDocument()
     const panel = await screen.findByRole('region', { name: 'Excused numbers' })
-    expect(within(panel).getByText(/Could not come/)).toBeInTheDocument()
+    await userEvent.click(await within(panel).findByRole('button', { name: /^Show excused/ }))
+    const list = await screen.findByRole('dialog', { name: 'Excused numbers' })
+    expect(within(list).getByText(/Could not come/)).toBeInTheDocument()
 
-    await userEvent.click(within(panel).getByRole('button', { name: /^Revoke the excuse/ }))
+    await userEvent.click(within(list).getByRole('button', { name: /^Revoke the excuse/ }))
     expect(await screen.findByText('Excuse revoked, the number is back')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText(/Could not come/)).not.toBeInTheDocument())
   })

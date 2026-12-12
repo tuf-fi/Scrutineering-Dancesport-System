@@ -240,6 +240,7 @@ export const routes: RouteObject[] = [
                   { path: 'schedule', element: <SchedulePage /> },
                   { path: 'heats', element: <HeatsPage /> },
                   { path: 'program', element: <ProgramPage /> },
+                  { path: 'event-list', element: <EventListPage /> },
                   { path: 'medals', element: <MedalsPage /> },
                   { path: 'panels', element: <PanelsPage /> },
                   { path: 'security', element: <SecurityPage /> },
@@ -256,10 +257,10 @@ export const routes: RouteObject[] = [
           {
             element: <StaffLayout />,
             children: [
+              { index: true, element: <RoundsPage /> },
               {
                 element: <RequireRole roles={[Role.Scrutineer, Role.Admin]} signInPath={STAFF_SIGN_IN} />,
                 children: [
-                  { index: true, element: <RoundsPage /> },
                   { path: 'heats', element: <HeatsPage /> },
                   { path: 'panels', element: <PanelsPage /> },
                   { path: 'advancement', element: <AdvancementPage /> },

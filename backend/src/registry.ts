@@ -50,7 +50,6 @@ const HEAT_EDITORS: Role[] = [Role.Admin, Role.Secretariat, Role.Scrutineer, Rol
 // The chairperson can do everything the scrutineer can; the admin can do everything both can
 const SCRUTINEER: Role[] = [Role.Admin, Role.Scrutineer, Role.Chairperson]
 const CHAIRPERSON: Role[] = [Role.Admin, Role.Chairperson]
-const FLOOR_CONTROL: Role[] = [Role.Admin, Role.Scrutineer, Role.Chairperson, Role.Compere]
 const SCORING: Role[] = [Role.Admin, Role.Scrutineer, Role.Chairperson]
 
 // 'public' needs no sign-in; 'signedIn' needs any account; a list needs one of those roles
@@ -272,8 +271,8 @@ const access: Record<string, Access> = {
   planRounds: SCRUTINEER,
   saveHeats: HEAT_EDITORS,
   // The compere can start a round too, so the show goes on if the scrutineer's screen has a problem
-  startRound: FLOOR_CONTROL,
-  clearFloor: FLOOR_CONTROL,
+  startRound: SCRUTINEER,
+  clearFloor: SCRUTINEER,
   enterAdjudicatorMarks: SCRUTINEER,
   proposeTieDecision: SCRUTINEER,
   proposeFinalTie: SCRUTINEER,

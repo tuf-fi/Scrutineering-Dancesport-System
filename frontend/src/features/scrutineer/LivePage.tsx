@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { StatusDot } from '../../components/StatusDot.tsx'
 import { ROUND_STATUS_LABEL } from '../../components/RoundStatusBadge.tsx'
 import { ErrorState, DarkPanel, PageHeader, Select, Skeleton, Toolbar, glass } from '../../components/ui/index.ts'
-import { useAdjudicators, useLiveSubmissions, useRedances, useCatalog } from '../../hooks/index.ts'
+import { useAdjudicators, useLiveSubmissions, useRedances, useCatalog, useRoundHeats } from '../../hooks/index.ts'
 import { ROUND_TYPE_LABEL, eventCode, eventDances } from '../../lib/format.ts'
 import { ExcusePanel } from './ExcusePanel.tsx'
 import { UpNext } from './FloorOverview.tsx'
@@ -53,7 +53,35 @@ function useSince(submissions: AdjudicatorSubmission[]) {
   return (id: string, quietSince?: string) => Math.max(0, now - (quietSince ? new Date(quietSince).getTime() : (since[id]?.at ?? now)))
 }
 
-function Board({ row, final, select }: { row: RoundRow; final: boolean; select: ReactNode }) {
+const pad = (n: number) => String(n).padStart(3, '0')
+
+// The back numbers on the floor in this round, by heat
+function BackNumbers({ competitionId, row }: { competitionId: string; row: RoundRow }) {
+  const heats = useRoundHeats(competitionId).data?.find((h) => h.eventId === row.eventId && h.roundType === row.type)?.heats ?? []
+  if (heats.flat().length === 0) return null
+  const many = heats.length > 1
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-small font-semibold text-brown-100">
+        Back numbers <span className="ml-1 font-mono text-xs tabular-nums text-white/60">{heats.flat().length}</span>
+      </p>
+      {heats.map((numbers, i) => (
+        <section key={i} aria-label={many ? `Heat ${i + 1}` : 'Back numbers'} className="flex flex-col gap-2">
+          {many && <h3 className="text-xs font-semibold uppercase tracking-wide text-white/60">Heat {i + 1}</h3>}
+          <ul className="flex flex-wrap gap-2">
+            {numbers.map((n) => (
+              <li key={n} className="rounded-md border border-white/15 bg-white/[0.06] px-3 py-1.5 font-mono text-body font-medium tabular-nums text-white">
+                {pad(n)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function Board({ row, final, select, competitionId }: { row: RoundRow; final: boolean; select: ReactNode; competitionId: string }) {
   const { ageGroupLabel } = useCatalog()
   const roundId = row.roundId
   const submissions = useLiveSubmissions(roundId)
@@ -118,6 +146,8 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
         )}
       </div>
 
+      <BackNumbers competitionId={competitionId} row={row} />
+
       {submissions.length === 0 ? (
         <p className="border-t border-white/10 pt-6 text-body text-brown-100">No adjudicators on this panel yet.</p>
       ) : (
@@ -151,7 +181,7 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
 }
 
 export function LivePage() {
-  const { rounds, list, roundId, floorId, row, setRoundId, noRounds, readOnly, isChairperson } = useRoundChoice()
+  const { competitionId, rounds, list, roundId, floorId, row, setRoundId, noRounds, readOnly, isChairperson } = useRoundChoice()
   const { ageGroupLabel } = useCatalog()
   const [view, setView] = useState('')
 
@@ -189,16 +219,19 @@ export function LivePage() {
               <StatusDot status={ProgramStatus.Current} className="size-2" />
               Ongoing
             </p>
-            <Board row={r} final={r.recallNumber === null} select={<p className="text-small font-semibold text-brown-100">{ROUND_TYPE_LABEL[r.type]}</p>} />
+            <Board competitionId={competitionId} row={r} final={r.recallNumber === null} select={<p className="text-small font-semibold text-brown-100">{ROUND_TYPE_LABEL[r.type]}</p>} />
           </div>
         ))
       ) : row ? (
-        <Board key={roundId} row={row} final={row.recallNumber === null} select={
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <RoundSelect inline rounds={list} value={roundId} onChange={setRoundId} />
-              <GoToFloor floorId={floorId} roundId={roundId} onGo={setRoundId} />
-            </div>
-          } />
+        <div className="flex flex-col gap-4">
+          <ExcusePanel eventId={row.eventId} roundId={row.roundId} canExcuse={row.status !== RoundStatus.Approved && row.status !== RoundStatus.Published} />
+          <Board key={roundId} competitionId={competitionId} row={row} final={row.recallNumber === null} select={
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <RoundSelect inline rounds={list} value={roundId} onChange={setRoundId} />
+                <GoToFloor floorId={floorId} roundId={roundId} onGo={setRoundId} />
+              </div>
+            } />
+        </div>
       ) : (
         <Skeleton className="h-96 w-full" />
       )}
