@@ -378,6 +378,7 @@ export const scrutiny = {
     const round = getRoundRow(ctx, roundId)
     const event = getEventRow(ctx, round.eventId)
     if (round.status !== 'review') return fail('Every adjudicator must submit before the round can go to the chairperson.', 409)
+    assertEarlierRoundsApproved(ctx, round)
     if (round.recallNumber !== null) {
       const { result } = callbackFor(ctx, round, round.recallNumber)
       if (result.tie && !tieDecisionOf(ctx, roundId)?.confirmedBy) return fail('Resolve the tie and get the chairperson to confirm it first.', 409)
@@ -423,6 +424,7 @@ export const scrutiny = {
     const round = getRoundRow(ctx, roundId)
     const event = getEventRow(ctx, round.eventId)
     if (round.status !== 'review') return fail('Every adjudicator must submit before approving.', 409)
+    assertEarlierRoundsApproved(ctx, round)
 
     if (round.recallNumber !== null) {
       const { result } = callbackFor(ctx, round, round.recallNumber)
@@ -615,6 +617,12 @@ function placesWithDecision(final: ReturnType<typeof finalOf>, decision: { mode:
 const sameSet = (a: string[], b: string[]) => new Set(a).size === a.length && a.length === b.length && a.every((id) => b.includes(id))
 
 // Stops an approval while a tie in the final has no confirmed decision, or the decision no longer fits the marks
+// Every earlier round of the event is approved first, from round 1 up to the final
+function assertEarlierRoundsApproved(ctx: Ctx, round: typeof t.rounds.$inferSelect) {
+  const open = roundsOfEvent(ctx, round.eventId).find((r) => r.position < round.position && r.status !== 'approved' && r.status !== 'published')
+  if (open) fail('Approve the earlier rounds first, starting from round 1.', 409)
+}
+
 function assertFinalTieSettled(ctx: Ctx, round: typeof t.rounds.$inferSelect) {
   const groups = tiedGroups(finalOf(ctx, round))
   if (groups.length === 0) return
