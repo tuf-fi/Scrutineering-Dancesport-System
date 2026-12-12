@@ -22,6 +22,7 @@
     "db:restore-back-numbers": "tsx --env-file-if-exists=.env src/db/restore-back-numbers-cli.ts",
     "db:demo-program": "tsx --env-file-if-exists=.env src/db/programdemo-cli.ts",
     "db:demo-floor":"tsx --env-file-if-exists=.env src/db/demofloor-cli.ts",
+    "db:demo-marking": "tsx --env-file-if-exists=.env src/db/demomarking-cli.ts",
     "db:demo-results": "tsx --env-file-if-exists=.env src/db/demoresults-cli.ts",
     "db:testdata": "tsx --env-file-if-exists=.env src/db/testdata-cli.ts",
     "db:testaccounts": "tsx --env-file-if-exists=.env src/db/testaccounts-cli.ts",

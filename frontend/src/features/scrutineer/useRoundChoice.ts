@@ -1,5 +1,5 @@
 import { Role, RoundStatus } from '@bis/shared'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { useCompetitionEntries, useCompetitionRounds, useCurrentRoundId, useEvents, usePlanRounds } from '../../hooks/index.ts'
 import { useCompetitionChoice } from '../../hooks/useCompetitionChoice.ts'
@@ -33,6 +33,17 @@ export function useRoundChoice(pin = false) {
     plan.mutate(competitionId)
   }, [mayPlan, competitionId, events.data, entries.data, rounds.data, plan])
 
+  // Events with no round yet: waiting for their first entry, or entered but not planned
+  const unplanned = useMemo(() => {
+    if (!competitionId || !events.data || !entries.data || !rounds.data) return []
+    const planned = new Set(rounds.data.map((r) => r.eventId))
+    const entered = new Set(entries.data.filter((e) => !e.scratched).map((e) => e.eventId))
+    return events.data
+      .filter((e) => e.competitionId === competitionId && !planned.has(e.id))
+      .sort((a, b) => a.number - b.number)
+      .map((event) => ({ event, entered: entered.has(event.id) }))
+  }, [competitionId, events.data, entries.data, rounds.data])
+
   const asked = params.get('round')
   const list = rounds.data ?? []
   const inList = (id: string | null | undefined) => (id && list.some((r) => r.roundId === id) ? id : null)
@@ -49,6 +60,7 @@ export function useRoundChoice(pin = false) {
   return {
     competitionId: competitionId ?? '',
     rounds,
+    unplanned,
     list,
     // The competition has no rounds at all: nothing to choose, so screens say so instead of waiting
     noRounds: rounds.isSuccess && list.length === 0,

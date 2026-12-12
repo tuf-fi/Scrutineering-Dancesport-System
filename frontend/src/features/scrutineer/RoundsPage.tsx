@@ -111,7 +111,7 @@ function OnTheFloor({ row, readOnly }: { row: RoundRow; readOnly: boolean }) {
 }
 
 export function RoundsPage() {
-  const { competitionId, rounds, list, row, readOnly, fallback } = useRoundChoice()
+  const { competitionId, rounds, unplanned, list, row, readOnly, fallback } = useRoundChoice()
   const start = useStartRound()
   const plan = usePlanRounds()
   const [query, setQuery] = useState('')
@@ -163,6 +163,25 @@ export function RoundsPage() {
       {floorRows.map((r) => (
         <OnTheFloor key={r.roundId} row={r} readOnly={readOnly} />
       ))}
+
+      {unplanned.length > 0 && (
+        <section aria-label="Events without rounds" role="status" className="flex flex-col gap-3 rounded-xl border border-neutral-200 p-4 sm:p-5">
+          <h2 className="text-small font-semibold text-neutral-900">
+            {unplanned.length === 1 ? '1 event has no rounds yet' : `${unplanned.length} events have no rounds yet`}
+          </h2>
+          <ul className="flex flex-col gap-1.5 text-small text-neutral-700">
+            {unplanned.map(({ event, entered }) => (
+              <li key={event.id} className="flex flex-wrap items-baseline gap-x-3">
+                <span className="font-mono tabular-nums font-medium text-neutral-900">{eventCode(event)}</span>
+                <span>{eventDances(event)}</span>
+                <span className="text-neutral-500">
+                  {entered ? (readOnly ? 'Has entries. The scrutineer plans its rounds.' : 'Has entries. Press Plan rounds.') : 'Waiting for its first entry.'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="flex flex-col gap-6">
         <Toolbar>
