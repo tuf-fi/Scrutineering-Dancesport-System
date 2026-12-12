@@ -16,9 +16,10 @@ import { useSheetSigners } from './useSheetSigners.ts'
 // hair shorter than the paper, so rounding never pushes a thin strip of it onto another page.
 export function printCss(layout: CertificateLayout) {
   const { width, height } = certificatePage(layout)
-  return `@page certificate { size: ${width}mm ${height}mm; margin: 0; }
-/* The whole document is on the certificate page, so the empty elements after the certificates cannot start a page of their own */
-body { page: certificate; }
+  return `@page { size: ${width}mm ${height}mm; margin: 0; }
+/* A plain page size, not a named page: a named page can make some browsers start with an empty page */
+.certificate-page { page: auto !important; }
+body { min-height: 0 !important; }
 @media print {
   .certificate-page { width: ${width}mm !important; height: ${height - 0.3}mm !important; max-width: none !important; border: 0 !important; box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }`
