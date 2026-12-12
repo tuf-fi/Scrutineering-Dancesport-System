@@ -19,7 +19,8 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
   const suggestion = item.suggested
   const [picked, setPicked] = useState<Picked>(() => toPicked(item.rounds.length > 0 ? item.rounds.map((r) => ({ type: r.type, recall: r.recall })) : suggestion))
   const [error, setError] = useState<string | null>(null)
-  const started = item.rounds.some((r) => r.status !== RoundStatus.Pending)
+  // Rounds that have started stay as they are; the ones after them can change
+  const locked = new Set(item.rounds.filter((r) => r.status !== RoundStatus.Pending).map((r) => r.type))
 
   const plan = (): RoundPlanInput[] =>
     TYPES.filter((type) => picked[type] !== undefined).map((type) => ({ type, recall: type === RoundType.Final ? null : Number(picked[type]) }))
@@ -57,7 +58,7 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
           {item.entryCount} {item.entryCount === 1 ? 'couple is' : 'couples are'} entered. For that many the advancement table gives{' '}
           <span className="font-medium text-neutral-900">{suggestion.map((p) => ROUND_TYPE_LABEL[p.type]).join(' › ')}</span>.
         </p>
-        <fieldset className="flex flex-col" disabled={started}>
+        <fieldset className="flex flex-col">
           <legend className="mb-1 text-small font-medium text-neutral-600">Rounds</legend>
           <ul className="border-y border-neutral-200">
             {TYPES.map((type) => {
@@ -66,7 +67,7 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
               return (
                 <li key={type} className="flex min-h-14 items-center justify-between gap-4 border-b border-neutral-100 py-2 last:border-b-0">
                   <label className="flex cursor-pointer items-center gap-3 text-small text-neutral-900">
-                    <input type="checkbox" checked={on} disabled={final || started} onChange={(e) => toggle(type, e.target.checked)} className="size-5 accent-neutral-900" />
+                    <input type="checkbox" checked={on} disabled={final || locked.has(type)} onChange={(e) => toggle(type, e.target.checked)} className="size-5 accent-neutral-900" />
                     {ROUND_TYPE_LABEL[type]}
                   </label>
                   {on && !final && (
@@ -75,6 +76,7 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
                         label="Couples recalled"
                         inputMode="numeric"
                         value={picked[type] ?? ''}
+                        disabled={locked.has(type)}
                         onChange={(e) => setPicked((p) => ({ ...p, [type]: e.target.value }))}
                         className="font-mono tabular-nums"
                       />
@@ -86,9 +88,8 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
             })}
           </ul>
         </fieldset>
-        {started ? (
-          <p className="text-small text-neutral-600">This event has started, so its rounds can no longer change.</p>
-        ) : (
+        {locked.size > 0 && <p className="text-small text-neutral-600">Rounds that have started cannot change. The ones after them can.</p>}
+        {locked.size === 0 && (
           <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setPicked(toPicked(suggestion))}>
             Use the table
           </Button>
@@ -105,7 +106,7 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
 
 // The rounds of one event: which are danced and how many couples each recalls
 export function EventRoundsDialog({ item, onClose }: { item: ScheduleItem | null; onClose: () => void }) {
-  const started = item?.rounds.some((r) => r.status !== RoundStatus.Pending) ?? false
+  const started = item !== null && item.rounds.length > 0 && item.rounds.every((r) => r.status !== RoundStatus.Pending)
   return (
     <Dialog
       open={item !== null}

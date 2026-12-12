@@ -1313,9 +1313,14 @@ export const setEventRounds = (actorId: string, eventId: string, plan: RoundPlan
     const checked = checkRoundPlan(plan)
     if ('error' in checked) throw new Error(checked.error)
     const mine = rounds.filter((r) => r.eventId === eventId)
-    if (mine.some((r) => r.status !== RoundStatus.Pending)) throw new Error('The rounds cannot change after the event has started.')
-    for (let i = rounds.length - 1; i >= 0; i--) if (rounds[i]!.eventId === eventId) rounds.splice(i, 1)
-    for (const p of checked.values) rounds.push({ id: `${eventId}:${p.type}`, eventId, type: p.type, recallNumber: p.recall, status: RoundStatus.Pending })
+    const done = mine.filter((r) => r.status !== RoundStatus.Pending)
+    done.forEach((r, i) => {
+      const p = checked.values[i]
+      if (!p || p.type !== r.type || p.recall !== r.recallNumber) throw new Error('A round that has started cannot change.')
+    })
+    const kept = new Map(done.map((r) => [r.type, r]))
+    for (let i = rounds.length - 1; i >= 0; i--) if (rounds[i]!.eventId === eventId && !kept.has(rounds[i]!.type)) rounds.splice(i, 1)
+    for (const p of checked.values) if (!kept.has(p.type)) rounds.push({ id: `${eventId}:${p.type}`, eventId, type: p.type, recallNumber: p.recall, status: RoundStatus.Pending })
     sampleProgram.syncEvent(eventId, checked.values.map((p) => p.type))
     record(actorId, 'Set rounds', `Event ${event.number}`)
   })

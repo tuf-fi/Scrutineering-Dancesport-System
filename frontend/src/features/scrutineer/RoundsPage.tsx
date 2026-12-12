@@ -5,8 +5,9 @@ import { ArrowUpRight } from 'lucide-react'
 import { RoundStatusBadge, ROUND_STATUS_LABEL } from '../../components/RoundStatusBadge.tsx'
 import { Button, ErrorState, DarkPanel, PageHeader, SearchField, Select, Table, Toolbar, ToolbarActions, glass, toast } from '../../components/ui/index.ts'
 import { ApiError } from '../../api/http.ts'
-import { useClearFloor, useLiveSubmissions, usePlanRounds, useRedances, useStartRound, useCatalog } from '../../hooks/index.ts'
+import { useClearFloor, useLiveSubmissions, usePlanRounds, useRedances, useSchedule, useStartRound, useCatalog } from '../../hooks/index.ts'
 import { ROUND_TYPE_LABEL, eventCode, eventDanceNames, eventDances } from '../../lib/format.ts'
+import { EventRoundsDialog } from '../secretariat/EventRoundsDialog.tsx'
 import { useRoundChoice } from './useRoundChoice.ts'
 
 const ROUND_ORDER: RoundType[] = ['round_1', 'round_2', 'quarter_final', 'semi_final', 'final']
@@ -130,6 +131,8 @@ export function RoundsPage() {
   const [status, setStatus] = useState('all')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [starting, setStarting] = useState(false)
+  const schedule = useSchedule(competitionId)
+  const [settingEvent, setSettingEvent] = useState<string | null>(null)
 
   if (rounds.isError) return <ErrorState onRetry={() => void rounds.refetch()} />
 
@@ -229,6 +232,8 @@ export function RoundsPage() {
           )}
         </Toolbar>
 
+        <EventRoundsDialog item={schedule.data?.find((i) => i.eventId === settingEvent) ?? null} onClose={() => setSettingEvent(null)} />
+
         <Table<RoundRow>
           loading={rounds.isLoading}
           rows={rows}
@@ -291,19 +296,27 @@ export function RoundsPage() {
                     header: 'Action',
                     align: 'right' as const,
                     detail: false as const,
-                    cell: (r: RoundRow) =>
-                      canStart(r, list) ? (
-                        <Button
-                          size="sm"
-                          disabled={start.isPending}
-                          aria-label={`Start ${eventCode({ number: r.eventNumber })} ${ROUND_TYPE_LABEL[r.type]}`}
-                          onClick={() => start.mutate(r.roundId, { onSuccess: () => toast.success('Round on the floor'), onError: (e) => (e instanceof ApiError && e.status === 409 ? toast.warning(e.message) : toast.error(e.message)) })}
-                        >
-                          Start
-                        </Button>
-                      ) : (
-                        <span className="text-small text-neutral-500">{waitingText(r, list)}</span>
-                      ),
+                    cell: (r: RoundRow) => (
+                      <div className="flex items-center justify-end gap-3">
+                        {canStart(r, list) ? (
+                          <Button
+                            size="sm"
+                            disabled={start.isPending}
+                            aria-label={`Start ${eventCode({ number: r.eventNumber })} ${ROUND_TYPE_LABEL[r.type]}`}
+                            onClick={() => start.mutate(r.roundId, { onSuccess: () => toast.success('Round on the floor'), onError: (e) => (e instanceof ApiError && e.status === 409 ? toast.warning(e.message) : toast.error(e.message)) })}
+                          >
+                            Start
+                          </Button>
+                        ) : (
+                          <span className="text-small text-neutral-500">{waitingText(r, list)}</span>
+                        )}
+                        {r.status === RoundStatus.Pending && (
+                          <Button size="sm" variant="secondary" aria-label={`Change the rounds of ${eventCode({ number: r.eventNumber })}`} onClick={() => setSettingEvent(r.eventId)}>
+                            Change rounds
+                          </Button>
+                        )}
+                      </div>
+                    ),
                   },
                 ]),
           ]}

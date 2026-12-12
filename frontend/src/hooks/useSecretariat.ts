@@ -99,7 +99,7 @@ export const useMoveScheduledEventTo = () =>
   )
 
 export const useSetEventRounds = () =>
-  useWrite((v: { eventId: string; plan: RoundPlanInput[] }) => api.setEventRounds(actor(), v.eventId, v.plan), ['schedule', 'program', 'rounds'])
+  useWrite((v: { eventId: string; plan: RoundPlanInput[] }) => api.setEventRounds(actor(), v.eventId, v.plan), ['schedule', 'program', 'rounds', 'competition-rounds'])
 
 export const useUpdateCompetitor = () =>
   useWrite(

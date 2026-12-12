@@ -88,8 +88,17 @@ export const rounds = {
     const checked = checkRoundPlan(plan)
     if ('error' in checked) return fail(checked.error, checked.status)
     const existing = roundsOfEvent(ctx, eventId)
-    if (existing.some((r) => r.status !== RoundStatus.Pending)) return fail('The rounds cannot change after the event has started.', 409)
+    // Rounds already started keep their place and recall; the ones after them can still change
+    const done = existing.filter((r) => r.status !== RoundStatus.Pending)
+    done.forEach((r, i) => {
+      const p = checked.values[i]
+      if (!p || p.type !== r.type || p.recall !== r.recallNumber) fail(`${r.type.replace(/_/g, ' ')} has started, so it cannot change.`, 409)
+    })
     const types = checked.values.map((p) => p.type)
+    // Who the last decided round sent on, so a changed next round still has its field
+    const lastDone = done[done.length - 1]
+    const next = lastDone ? existing.find((r) => r.position === lastDone.position + 1) : undefined
+    const carried = next ? heatsOfRound(ctx, next.id).flatMap((h) => h.competitorIds) : []
     ctx.db.transaction((tx) => {
       const gone = existing.filter((r) => !types.includes(r.type)).map((r) => r.id)
       if (gone.length > 0) tx.delete(t.rounds).where(inArray(t.rounds.id, gone)).run()
@@ -99,6 +108,10 @@ export const rounds = {
         else tx.insert(t.rounds).values({ id: newId(), eventId, type: p.type, position: i + 1, recallNumber: p.recall, status: RoundStatus.Pending }).run()
       })
     })
+    if (lastDone && carried.length > 0) {
+      const after = roundsOfEvent(ctx, eventId).find((r) => r.position === lastDone.position + 1)
+      if (after && heatsOfRound(ctx, after.id).length === 0) saveHeats(ctx, after.id, groupsFor(ctx, after, carried))
+    }
     syncEventSlots(ctx, event, types)
     record(ctx.db, actor(ctx).id, 'Set rounds', `Event ${event.number}`, {
       before: existing.map((r) => ({ type: r.type, recall: r.recallNumber })),
