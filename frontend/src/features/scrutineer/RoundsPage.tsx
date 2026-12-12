@@ -11,13 +11,25 @@ import { useRoundChoice } from './useRoundChoice.ts'
 
 const ROUND_ORDER: RoundType[] = ['round_1', 'round_2', 'quarter_final', 'semi_final', 'final']
 
+// The round before this one in the same event
+function earlierRound(row: RoundRow, all: RoundRow[]): RoundRow | undefined {
+  return all
+    .filter((r) => r.eventId === row.eventId && ROUND_ORDER.indexOf(r.type) < ROUND_ORDER.indexOf(row.type))
+    .sort((a, b) => ROUND_ORDER.indexOf(b.type) - ROUND_ORDER.indexOf(a.type))[0]
+}
+
 // A round can start once the one before it in the same event is approved or published
 function canStart(row: RoundRow, all: RoundRow[]): boolean {
   if (row.status !== RoundStatus.Pending) return false
-  const earlier = all
-    .filter((r) => r.eventId === row.eventId && ROUND_ORDER.indexOf(r.type) < ROUND_ORDER.indexOf(row.type))
-    .sort((a, b) => ROUND_ORDER.indexOf(b.type) - ROUND_ORDER.indexOf(a.type))[0]
+  const earlier = earlierRound(row, all)
   return !earlier || earlier.status === RoundStatus.Approved || earlier.status === RoundStatus.Published
+}
+
+// What a pending round that cannot start is waiting for
+function waitingText(row: RoundRow, all: RoundRow[]): string | null {
+  if (row.status !== RoundStatus.Pending || canStart(row, all)) return null
+  const earlier = earlierRound(row, all)
+  return earlier ? `Waiting for ${ROUND_TYPE_LABEL[earlier.type]} to be approved` : null
 }
 
 function OnTheFloor({ row, readOnly }: { row: RoundRow; readOnly: boolean }) {
@@ -289,7 +301,9 @@ export function RoundsPage() {
                         >
                           Start
                         </Button>
-                      ) : null,
+                      ) : (
+                        <span className="text-small text-neutral-500">{waitingText(r, list)}</span>
+                      ),
                   },
                 ]),
           ]}
