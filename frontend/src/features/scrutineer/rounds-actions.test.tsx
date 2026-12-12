@@ -27,6 +27,13 @@ describe('starting rounds', () => {
     expect(screen.queryByRole('button', { name: 'Start E11 Final' })).not.toBeInTheDocument()
   })
 
+  it('offers Change rounds on a round that has not started', async () => {
+    cleanup()
+    renderApp('/scrutineer', Role.Scrutineer, scrutineer)
+    await waitFor(() => expect(bodyRows()[0]).toHaveTextContent(/\d/))
+    expect((await screen.findAllByRole('button', { name: /^Change the rounds of E\d+/ })).length).toBeGreaterThan(0)
+  })
+
   it('keeps the rounds page from the chairperson', async () => {
     cleanup()
     renderApp('/scrutineer', Role.Chairperson, chairperson)
