@@ -16,13 +16,16 @@ import {
   type CertificatePaper,
   type CertificateSignatory,
 } from '@bis/shared'
-import { Bold, CaseUpper, Italic, RectangleHorizontal, RectangleVertical, Plus, RotateCcw, Undo2, Upload, X, type LucideIcon } from 'lucide-react'
+import { Bold, CaseUpper, Italic, RectangleHorizontal, RectangleVertical, Plus, Printer, RotateCcw, Undo2, Upload, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Button, Dialog, ErrorState, Input, PageHeader, Select, Skeleton, toast } from '../../components/ui/index.ts'
 import { useCertificateLayout, useSaveCertificateLayout } from '../../hooks/index.ts'
 import { certificateDesign } from '../../lib/certificateDesign.ts'
 import { signatureImage } from '../../lib/image.ts'
+import { printCss } from '../print/CertificatesPage.tsx'
 import { CertificateSheet, type MoveTarget } from '../print/CertificateSheet.tsx'
+import { PLACEHOLDER_CHAIRPERSON, SAMPLE } from '../print/certificateSample.ts'
 import { certificateSignatures } from '../print/certificateSignatures.ts'
 import { WordingDialog } from './WordingDialog.tsx'
 
@@ -38,21 +41,6 @@ const LINE_LABEL: Record<CertificateLineKey, string> = {
   grade: 'Grade',
   venue: 'Venue and date',
 }
-
-// Placeholders, only to show the layout; a printed certificate uses each finalist's real details
-const SAMPLE = {
-  organizer: 'Bicol Dancesport Association',
-  competition: 'Bicol Open Dancesport Championship',
-  name: 'Juan Dela Cruz' + String.fromCharCode(10) + 'Maria Santos',
-  team: 'Naga Dance Team',
-  place: '1st',
-  event: 'E12 Waltz, Tango, Quickstep',
-  grade: 'Open Adult',
-  number: '14',
-  venue: 'Naga City',
-  date: '20 November 2026',
-}
-const PLACEHOLDER_CHAIRPERSON = { name: 'Chairperson', signature: null }
 
 // The sheet is drawn in millimetres; this is its width in CSS pixels, so the preview can shrink to fit its column
 const MM_PX = 96 / 25.4
@@ -192,6 +180,15 @@ function Editor({ saved }: { saved: CertificateLayout }) {
   // What the confirmation box is about: the background, the whole layout, or one signatory (by id)
   const [asking, setAsking] = useState<string | null>(null)
   const importer = useRef<HTMLInputElement>(null)
+  // One full-size sample page is put on the document while the browser's print dialog is open
+  const [printing, setPrinting] = useState(false)
+  useEffect(() => {
+    if (!printing) return
+    const done = () => setPrinting(false)
+    window.addEventListener('afterprint', done)
+    window.print()
+    return () => window.removeEventListener('afterprint', done)
+  }, [printing])
   const line = draft.lines[key]
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
 
@@ -413,6 +410,10 @@ function Editor({ saved }: { saved: CertificateLayout }) {
               <Upload aria-hidden className="size-4" />
               Import layout
             </Button>
+            <Button variant="secondary" size="sm" onClick={() => setPrinting(true)}>
+              <Printer aria-hidden className="size-4" />
+              Print sample
+            </Button>
             <Button variant="secondary" size="sm" disabled={save.isPending} onClick={() => setAsking('reset')}>
               <RotateCcw aria-hidden className="size-4" />
               Reset
@@ -431,6 +432,21 @@ function Editor({ saved }: { saved: CertificateLayout }) {
           </div>
         </aside>
       </div>
+
+      {printing &&
+        createPortal(
+          <div className="hidden print:block">
+            <style>{`${printCss(draft)} @media print { #root { display: none !important; } }`}</style>
+            <CertificateSheet
+              layout={draft}
+              values={SAMPLE}
+              signatures={certificateSignatures(draft, SAMPLE.organizer, PLACEHOLDER_CHAIRPERSON)}
+              date={SAMPLE.date}
+              label="Certificate sample"
+            />
+          </div>,
+          document.body,
+        )}
 
       <Dialog
         open={asking !== null}

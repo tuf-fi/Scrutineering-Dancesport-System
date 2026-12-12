@@ -65,7 +65,12 @@ export function ResultsPage() {
       <Toolbar>
         <RoundSelect rounds={list} value={roundId} onChange={setRoundId} />
         <ToolbarActions>
-          {row && status !== RoundStatus.Pending ? (
+          {row && isFinal && !decided && status !== RoundStatus.Pending ? (
+            <Button className="rounded-lg" onClick={() => toast.info('The final results can be printed once the chairperson has approved them.')}>
+              Print summary
+              <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
+            </Button>
+          ) : row && status !== RoundStatus.Pending ? (
             <ButtonLink
               className="rounded-lg"
               to={row.recallNumber === null ? `/print/results/${row.eventId}` : `/print/recall/${row.eventId}?round=${roundId}`}
@@ -92,6 +97,12 @@ export function ResultsPage() {
               <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
             </ButtonLink>
           )}
+          {row && isFinal && !decided && status !== RoundStatus.Pending && (
+            <Button variant="secondary" className="rounded-lg" onClick={() => toast.info('Certificates can be printed once the chairperson has approved the final.')}>
+              Print certificates
+              <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
+            </Button>
+          )}
           {action && (
             <Button disabled={action === 'send' && sent} onClick={() => setConfirming(action)}>
               {action === 'approve' ? 'Approve results' : action === 'send' ? (sent ? 'Sent to chairperson' : 'Send to chairperson') : 'Publish results'}
@@ -112,7 +123,7 @@ export function ResultsPage() {
       )}
       {status === RoundStatus.Approved && !isAdmin && <p className="text-small text-neutral-600">Approved. Only the admin can publish it.</p>}
 
-      {isFinal && <ExcusePanel eventId={row?.eventId ?? ''} roundId={roundId} canExcuse={isChairperson && undecided} />}
+      {isFinal && <ExcusePanel eventId={row?.eventId ?? ''} roundId={roundId} canExcuse={isChairperson && row !== undefined && row.status !== RoundStatus.Approved && row.status !== RoundStatus.Published} />}
 
       {finalTie.data && finalTie.data.groups.length > 0 && undecided && (
         <FinalTieSection key={JSON.stringify(finalTie.data.decision)} tie={finalTie.data} readOnly={readOnly} isChairperson={isChairperson} />

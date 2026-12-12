@@ -17,9 +17,8 @@ export function ExcusePanel({ eventId, roundId, canExcuse }: { eventId: string; 
   const list = excused.data ?? []
   if (!canExcuse && list.length === 0) return null
   const byId = new Map((people.data ?? []).map((c) => [c.id, c]))
-  const choices = (heats.data ?? [])
-    .map((a) => byId.get(a.competitorId))
-    .flatMap((c) => (c ? [c] : []))
+  const assigned = (heats.data ?? []).map((a) => byId.get(a.competitorId)).flatMap((c) => (c ? [c] : []))
+  const choices = (assigned.length > 0 ? assigned : [...byId.values()])
     .sort((a, b) => (a.backNumber ?? Infinity) - (b.backNumber ?? Infinity))
 
   function close() {
@@ -31,16 +30,17 @@ export function ExcusePanel({ eventId, roundId, canExcuse }: { eventId: string; 
   return (
     <section aria-label="Excused numbers" className="flex flex-col gap-3 border-y border-neutral-200 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-small font-semibold text-neutral-900">Excused numbers</h2>
+        <div className="flex flex-wrap items-baseline gap-x-4">
+          <h2 className="text-small font-semibold text-neutral-900">Excused numbers</h2>
+          {list.length === 0 && <p className="text-small text-neutral-600">None excused from this event</p>}
+        </div>
         {canExcuse && (
           <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
             Excuse a number
           </Button>
         )}
       </div>
-      {list.length === 0 ? (
-        <p className="text-small text-neutral-600">No number is excused from this event.</p>
-      ) : (
+      {list.length > 0 && (
         <ul className="flex flex-col divide-y divide-neutral-100">
           {list.map((e) => (
             <li key={e.competitorId} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2">

@@ -1,9 +1,11 @@
 import { certificatePage, type CertificateLayout } from '@bis/shared'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { EmptyState } from '../../components/ui/index.ts'
+import { Button, EmptyState } from '../../components/ui/index.ts'
 import { useCatalog, useCertificateLayout } from '../../hooks/index.ts'
 import { certificateGrade, competitorName, eventCode, eventDances, ordinal, placeRange, sheetDate } from '../../lib/format.ts'
 import { CertificateSheet } from './CertificateSheet.tsx'
+import { PLACEHOLDER_CHAIRPERSON, SAMPLE } from './certificateSample.ts'
 import { certificateSignatures } from './certificateSignatures.ts'
 import { PrintState } from './PrintState.tsx'
 import { useFinalRows } from './useFinalRows.ts'
@@ -12,7 +14,7 @@ import { useSheetSigners } from './useSheetSigners.ts'
 
 // On paper a certificate fills the whole sheet: no page margin and no border, so a background reaches the edges. It is a
 // hair shorter than the paper, so rounding never pushes a thin strip of it onto another page.
-function printCss(layout: CertificateLayout) {
+export function printCss(layout: CertificateLayout) {
   const { width, height } = certificatePage(layout)
   return `@page certificate { size: ${width}mm ${height}mm; margin: 0; }
 /* The whole document is on the certificate page, so the empty elements after the certificates cannot start a page of their own */
@@ -32,12 +34,44 @@ export function CertificatesPage() {
   const rows = [...placed].sort((a, b) => b.place - a.place)
   const { ageGroupLabel } = useCatalog()
   const layout = useCertificateLayout()
+  const [sample, setSample] = useState(false)
+  useEffect(() => {
+    if (!sample) return
+    const done = () => setSample(false)
+    window.addEventListener('afterprint', done)
+    window.print()
+    return () => window.removeEventListener('afterprint', done)
+  }, [sample])
 
   return (
     <PrintState ctx={ctx} failed={failed || layout.isError} onRetry={retry}>
       {({ event, competition }) => {
         if (rows.length === 0) {
-          return <EmptyState title="No certificates yet" description="They appear here once the scrutineer has approved the final." />
+          return (
+            <>
+              <div className={sample ? 'print:hidden' : ''}>
+                <EmptyState
+                  title="No certificates yet"
+                  description="They appear here once the scrutineer has approved the final. Print a sample to check the layout on paper."
+                  action={layout.data && <Button onClick={() => setSample(true)}>Print sample</Button>}
+                />
+              </div>
+              {sample && layout.data && (
+                <>
+                  <style>{printCss(layout.data)}</style>
+                  <div className="hidden print:block">
+                    <CertificateSheet
+                      layout={layout.data}
+                      values={SAMPLE}
+                      signatures={certificateSignatures(layout.data, SAMPLE.organizer, PLACEHOLDER_CHAIRPERSON)}
+                      date={SAMPLE.date}
+                      label="Certificate sample"
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          )
         }
         if (!layout.data) return null
         const date = sheetDate(competition.date)

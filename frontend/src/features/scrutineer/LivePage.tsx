@@ -1,13 +1,13 @@
-import { ProgramStatus, Role, RoundStatus, SubmissionStatus, type AdjudicatorSubmission, type RoundRow } from '@bis/shared'
+import { ProgramStatus, RoundStatus, SubmissionStatus, type AdjudicatorSubmission, type RoundRow } from '@bis/shared'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { StatusDot } from '../../components/StatusDot.tsx'
 import { ROUND_STATUS_LABEL } from '../../components/RoundStatusBadge.tsx'
-import { ErrorState, DarkPanel, PageHeader, Skeleton, glass } from '../../components/ui/index.ts'
-import { useAdjudicators, useLivePicks, useLiveSubmissions, useRedances, useCatalog } from '../../hooks/index.ts'
-import { useAuth } from '../../stores/auth.ts'
-import { DANCE_LABEL, ROUND_TYPE_LABEL, eventCode, eventDances } from '../../lib/format.ts'
+import { ErrorState, DarkPanel, PageHeader, Select, Skeleton, Toolbar, glass } from '../../components/ui/index.ts'
+import { useAdjudicators, useLiveSubmissions, useRedances, useCatalog } from '../../hooks/index.ts'
+import { ROUND_TYPE_LABEL, eventCode, eventDances } from '../../lib/format.ts'
+import { ExcusePanel } from './ExcusePanel.tsx'
 import { UpNext } from './FloorOverview.tsx'
 import { GoToFloor } from './GoToFloor.tsx'
 import { NoRounds } from './NoRounds.tsx'
@@ -17,6 +17,9 @@ import { useRoundChoice } from './useRoundChoice.ts'
 // The server flags a phone that stopped sending its heartbeat (quietSince). The sample app has no
 // heartbeat, so it flags a phone that has been marking this long without sending.
 const QUIET_MS = 20_000
+
+// The chairperson picks one event on the floor to watch, or all of them
+const ALL = 'all'
 
 const STATUS = {
   [SubmissionStatus.Waiting]: { label: 'Waiting', name: 'text-white/45', note: 'text-white/45' },
@@ -57,10 +60,6 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
   const redance = useRedances(roundId).data?.find((r) => !r.doneAt)
   const adjudicators = useAdjudicators()
   const quietFor = useSince(submissions)
-  // Only the scrutineer and the chairperson see the numbers, while the round is being marked or reviewed
-  const role = useAuth((s) => s.user?.role)
-  const watching = (role === Role.Scrutineer || role === Role.Chairperson) && (row.status === RoundStatus.Marking || row.status === RoundStatus.Review)
-  const picks = new Map((useLivePicks(roundId, watching).data ?? []).map((p) => [p.adjudicatorId, p]))
   const people = new Map((adjudicators.data ?? []).map((a) => [a.id, a]))
   const submitted = submissions.filter((s) => s.status === SubmissionStatus.Submitted).length
   const done = submissions.length > 0 && submitted === submissions.length
@@ -134,7 +133,7 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
             const person = people.get(s.adjudicatorId)
             const time = s.submittedAt ? new Date(s.submittedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null
             return (
-              <li key={s.adjudicatorId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/10 py-3.5 last:border-b-0 sm:gap-x-4">
+              <li key={s.adjudicatorId} className="flex items-center gap-x-3 gap-y-2 border-b border-white/10 py-3.5 last:border-b-0 sm:gap-x-4">
                 <span className="w-4 shrink-0 font-mono text-xs tabular-nums text-white/40">{person?.letter ?? '?'}</span>
                 <span className={`min-w-0 flex-1 truncate text-body ${state.name}`}>{person?.name ?? s.adjudicatorId}</span>
                 <span className={`inline-flex shrink-0 items-center gap-1.5 text-small ${state.note}`}>
@@ -142,19 +141,6 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
                   {state.label}
                   {time && <span className="ml-1 font-mono text-xs tabular-nums max-sm:hidden">{time}</span>}
                 </span>
-                {picks.get(s.adjudicatorId)?.state && picks.get(s.adjudicatorId)!.state !== 'none' && (
-                  <dl aria-label={`Marks of ${person?.name ?? 'the adjudicator'}`} className="flex basis-full flex-col gap-1 pl-7 sm:pl-8">
-                    {picks.get(s.adjudicatorId)!.dances.map((d) => (
-                      <div key={d.dance} className="flex flex-wrap items-baseline gap-x-3">
-                        <dt className="w-24 shrink-0 text-xs text-brown-100">{DANCE_LABEL[d.dance]}</dt>
-                        <dd className={`font-mono text-small tabular-nums ${picks.get(s.adjudicatorId)!.state === 'submitted' ? 'text-white' : 'text-gold-400'}`}>
-                          {d.numbers.length === 0 ? '–' : d.numbers.map((n) => (n === null ? '–' : String(n).padStart(3, '0'))).join('  ')}
-                        </dd>
-                      </div>
-                    ))}
-                    {picks.get(s.adjudicatorId)!.state === 'marking' && <p className="text-xs text-brown-100">Still choosing, not sent yet.</p>}
-                  </dl>
-                )}
               </li>
             )
           })}
@@ -166,22 +152,40 @@ function Board({ row, final, select }: { row: RoundRow; final: boolean; select: 
 
 export function LivePage() {
   const { rounds, list, roundId, floorId, row, setRoundId, noRounds, readOnly, isChairperson } = useRoundChoice()
+  const { ageGroupLabel } = useCatalog()
+  const [view, setView] = useState('')
 
   if (rounds.isError) return <ErrorState onRetry={() => void rounds.refetch()} />
   if (noRounds) return <NoRounds title="Live board" description="Each adjudicator's phone, updating as marks come in." canPlan={!readOnly} />
 
   // The chairperson sees a board for every event on the floor, then what is coming
-  const onFloor = isChairperson ? list.filter((r) => r.onFloor).sort((a, b) => a.eventNumber - b.eventNumber) : []
-  const description = onFloor.length > 1 ? `${onFloor.length} events are on the floor. Each adjudicator's phone, updating as marks come in.` : "Each adjudicator's phone, updating as marks come in."
+  const floor = isChairperson ? list.filter((r) => r.onFloor).sort((a, b) => a.eventNumber - b.eventNumber) : []
+  const onFloor = floor.filter((r) => view === ALL || r.roundId === (floor.some((f) => f.roundId === view) ? view : floor[0]?.roundId))
+  const description = floor.length > 1 ? `${floor.length} events are on the floor. Each adjudicator's phone, updating as marks come in.` : "Each adjudicator's phone, updating as marks come in."
+
+  const filter = (
+    <Toolbar>
+      <Select label="Show" value={view === ALL ? ALL : (onFloor[0]?.roundId ?? '')} onChange={(e) => setView(e.target.value)}>
+        <option value={ALL}>All events on the floor ({floor.length})</option>
+        {floor.map((r) => (
+          <option key={r.roundId} value={r.roundId}>
+            {eventCode({ number: r.eventNumber })} {ageGroupLabel(r.ageGroup)} · {r.class} · {eventDances(r)}
+          </option>
+        ))}
+      </Select>
+    </Toolbar>
+  )
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Live board" description={description} />
       {isChairperson && <UpNext rounds={list} />}
+      {floor.length > 0 && filter}
       {onFloor.length > 0 ? (
         onFloor.map((r) => (
-          <div key={r.roundId} className="flex flex-col gap-3">
-            <p className="flex items-center gap-2.5 text-small font-bold uppercase tracking-wide text-neutral-900">
+          <div key={r.roundId} className="flex flex-col gap-4">
+            <ExcusePanel eventId={r.eventId} roundId={r.roundId} canExcuse={r.status !== RoundStatus.Approved && r.status !== RoundStatus.Published} />
+            <p className="mt-2 flex items-center gap-2.5 text-small font-bold uppercase tracking-wide text-neutral-900">
               <StatusDot status={ProgramStatus.Current} className="size-2" />
               Ongoing
             </p>
