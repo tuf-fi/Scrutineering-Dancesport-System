@@ -2,7 +2,7 @@ import { syllabusFor, type Competition, type Event } from '@bis/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startTestApp, type TestApp } from './testing.ts'
 
-// An event can carry its own syllabus; without one, Juvenile up to Junior I show the standard text
+// An event can carry its own syllabus; without one there is no syllabus box
 
 let app: TestApp
 let admin = ''
@@ -24,9 +24,8 @@ describe('event syllabus', () => {
     expect(cleared.syllabus).toBeUndefined()
   })
 
-  it('falls back to the standard text only for Juvenile up to Junior I', () => {
-    expect(syllabusFor({ ageGroup: 'junior_1' }, 'junior_1')).toMatch(/Lorem ipsum/)
-    expect(syllabusFor({ ageGroup: 'junior_2' }, 'junior_2')).toBe('')
-    expect(syllabusFor({ ageGroup: 'youth', syllabus: 'Own text' }, 'youth')).toBe('Own text')
+  it('shows only the text the event has, and nothing otherwise', () => {
+    expect(syllabusFor({})).toBe('')
+    expect(syllabusFor({ syllabus: '  Own text ' })).toBe('Own text')
   })
 })

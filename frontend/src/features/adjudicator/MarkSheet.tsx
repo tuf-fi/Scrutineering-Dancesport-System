@@ -52,7 +52,7 @@ const OWN_MARKS = {
 // The marking screen: X marks for early rounds, placings for a final. Used on the adjudicator's phone and,
 // for a paper sheet, on the scrutineer's laptop.
 export function MarkSheet({ task, next, initial = {}, onChange, onSubmit, busy = false, sign = false, confirm = OWN_MARKS, compact = false, counts, heat }: MarkSheetProps) {
-  const { eventGrade, catalog } = useCatalog()
+  const { eventGrade } = useCatalog()
   const [answers, setAnswers] = useState<Answers>(initial)
   const [dance, setDance] = useState<Dance>(task.dances[0])
   const [confirming, setConfirming] = useState(false)
@@ -61,8 +61,7 @@ export function MarkSheet({ task, next, initial = {}, onChange, onSubmit, busy =
   const [signature, setSignature] = useState<string | null>(null)
 
   const isFinal = task.recallNumber === null
-  const group = catalog.ageGroups.find((g) => g.id === task.event.ageGroup)
-  const syllabus = syllabusFor(task.event, group?.family ?? task.event.ageGroup)
+  const syllabus = syllabusFor(task.event)
   const needed = (d: Dance) => counts?.[d] ?? marksNeeded(task)
   const total = needed(dance)
   const countOf = (d: Dance) => answers[d]?.length ?? 0
