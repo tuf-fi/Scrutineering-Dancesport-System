@@ -44,7 +44,7 @@ describe('route guards', () => {
     expect(router.state.location.pathname).toBe('/secretariat')
   })
 
-  it.each([Role.Scrutineer, Role.Chairperson])('lets the %s into the scrutineer area', async (role) => {
+  it.each([Role.Scrutineer, Role.Chairperson, Role.Admin])('lets the %s into the scrutineer area', async (role) => {
     signedInAs(role)
     const router = renderAt('/scrutineer/live')
     await screen.findByRole('heading', { name: 'Live board' })

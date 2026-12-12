@@ -65,9 +65,9 @@ describe('advancement table', () => {
     expect(suggested(17)[0]).toEqual({ type: 'round_1', recall: 12 })
   })
 
-  it('only the scrutineer saves the table', async () => {
+  it('only the scrutineer and the admin save the table', async () => {
     const rules = [{ from: 1, rounds: [FINAL] }]
-    for (const token of [admin, secretariat]) expect((await app.call('setAdvancementRules', [competitionId, rules], token)).status).toBe(403)
+    expect((await app.call('setAdvancementRules', [competitionId, rules], secretariat)).status).toBe(403)
     expect((await app.call('setAdvancementRules', [competitionId, rules], 'nobody')).status).toBe(401)
   })
 

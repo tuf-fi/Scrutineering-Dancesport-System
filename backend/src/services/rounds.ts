@@ -78,7 +78,7 @@ export const rounds = {
       })
       planned++
     }
-    record(ctx.db, actor(ctx).id, 'Planned rounds', `${planned} events`)
+    if (planned > 0) record(ctx.db, actor(ctx).id, 'Planned rounds', `${planned} events`)
     return planned
   },
 

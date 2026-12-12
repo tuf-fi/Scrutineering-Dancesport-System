@@ -1815,7 +1815,31 @@ export const subscribeNotifications = (listener: () => void) => {
 // The sample has no phones to pick numbers, so nothing is ever sent
 export const subscribePicks = (_listener: () => void) => () => {}
 export const sendPicks = (_roundId: string, _picks: Record<string, string[]>) => {}
-export const getLivePicks = (_roundId: string) => reply<LivePick[]>([])
+// Sent marks come from the sample marks; the phone that is marking shows half its picks, the rest show none
+export const getLivePicks = (roundId: string) => {
+  const round = rounds.find((r) => r.id === roundId)
+  const ids = panels.find((p) => p.eventId === round?.eventId)?.adjudicatorIds ?? []
+  const sent = visibleMarks(roundId)
+  const numberOf = (id: string) => competitors.find((c) => c.id === id)?.backNumber ?? null
+  const picks = ids.map((adjudicatorId): LivePick => {
+    const own = sent.filter((m) => m.adjudicatorId === adjudicatorId)
+    const dances = [...new Set(own.map((m) => m.dance))].map((dance) => ({
+      dance,
+      numbers: own
+        .filter((m) => m.dance === dance)
+        .sort((a, b) => (a.kind === 'placing' && b.kind === 'placing' ? a.placing - b.placing : 0))
+        .map((m) => numberOf(m.competitorId)),
+    }))
+    return { adjudicatorId, state: own.length ? 'submitted' : 'none', dances }
+  })
+  const marking = picks.find((p) => p.state === 'none' && isLiveRound(roundId))
+  if (marking) {
+    const donor = picks.find((p) => p.state === 'submitted')
+    marking.state = 'marking'
+    marking.dances = (donor?.dances ?? []).map((d) => ({ ...d, numbers: d.numbers.slice(0, Math.ceil(d.numbers.length / 2)) }))
+  }
+  return reply<LivePick[]>(picks)
+}
 
 const alertListeners = new Set<(note: AlertNote & { roles: Role[] }) => void>()
 export const subscribeAlerts = (listener: (note: AlertNote & { roles: Role[] }) => void) => {

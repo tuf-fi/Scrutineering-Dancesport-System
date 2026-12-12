@@ -89,6 +89,12 @@ export const staffNav: Record<StaffRole, NavItem[]> = {
     { to: '/admin/adjudicators', label: 'Adjudicators and panels', icon: ClipboardCheck, group: 'Setup' },
     ...entriesNav,
     ...dayNav,
+    // The scrutineer's and the chairperson's screens; the admin can do all of it too
+    { to: '/scrutineer', label: 'Rounds', end: true, icon: Layers, group: 'The day' },
+    { to: '/scrutineer/advancement', label: 'Advancement', icon: ListChecks, group: 'The day' },
+    { to: '/scrutineer/live', label: 'Live board', icon: Activity, group: 'The day' },
+    { to: '/scrutineer/paper-marks', label: 'Paper marks', icon: FileText, group: 'The day' },
+    { to: '/scrutineer/recall', label: 'Recall', icon: ListChecks, group: 'The day' },
     { to: '/admin/event-list', label: 'Event list', icon: ClipboardList, group: 'The day' },
     { to: '/admin/results', label: 'Results', icon: Award, group: 'The day' },
     { to: '/admin/incidents', label: 'Incidents', icon: UserX, group: 'The day' },

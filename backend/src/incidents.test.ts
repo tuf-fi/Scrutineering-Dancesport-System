@@ -110,13 +110,13 @@ describe('removing a couple who did not dance', () => {
     expect((await app.call('requestRemoval', [eventId, ghost.id, 'absent', ' '], scrutineer)).status).toBe(400)
   })
 
-  it('takes two people: the scrutineer asks and the chairperson confirms', async () => {
-    for (const who of [chairperson, secretariat, admin]) expect((await app.call('requestRemoval', [eventId, ghost.id, 'absent', 'Did not dance'], who)).status).toBe(403)
+  it('takes two people: the scrutineer asks and the chairperson confirms; the admin can do either', async () => {
+    for (const who of [chairperson, secretariat]) expect((await app.call('requestRemoval', [eventId, ghost.id, 'absent', 'Did not dance'], who)).status).toBe(403)
     await app.ok('requestRemoval', [eventId, ghost.id, 'absent', 'Did not dance, marked by mistake'], scrutineer)
     expect((await app.call('requestRemoval', [eventId, ghost.id, 'absent', 'Again'], scrutineer)).status).toBe(409)
     const waiting = await incident()
     expect(waiting).toMatchObject({ status: 'pending', reason: 'absent', backNumber: ghost.backNumber, blocked: null })
-    for (const who of [scrutineer, secretariat, admin]) expect((await app.call('confirmIncident', [waiting.id], who)).status).toBe(403)
+    for (const who of [scrutineer, secretariat]) expect((await app.call('confirmIncident', [waiting.id], who)).status).toBe(403)
     expect(results()).toEqual(original)
     // Nothing is hidden while it waits
     const report = await app.ok<EventReport>('getEventReport', [eventId])

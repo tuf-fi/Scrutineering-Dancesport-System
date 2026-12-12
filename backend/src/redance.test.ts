@@ -97,7 +97,7 @@ describe('a redance of one heat', () => {
   it('is refused for the wrong role, an empty reason, a missing heat and a round that is not being marked', async () => {
     await app.ok('submitAdjudicatorMarks', [semiId, a()], phones[0])
     await app.ok('submitAdjudicatorMarks', [semiId, b()], phones[1])
-    for (const [who, status] of [[secretariat, 403], [admin, 403], [phones[0], 403]] as const) {
+    for (const [who, status] of [[secretariat, 403], [phones[0], 403]] as const) {
       expect((await app.call('startRedance', [semiId, 2, 'Adjudicator B asked'], who)).status).toBe(status)
     }
     expect((await app.call('startRedance', [semiId, 2, ' '], scrutineer)).error).toMatch(/reason/)

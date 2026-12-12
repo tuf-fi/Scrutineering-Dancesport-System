@@ -47,10 +47,11 @@ const PROGRAM_EDITORS: Role[] = [Role.Admin, Role.Secretariat, Role.Scrutineer, 
 const PANEL_EDITORS: Role[] = [Role.Admin, Role.Secretariat, Role.Scrutineer, Role.Chairperson]
 // Heats are set by the secretariat, the scrutineer and the chairperson
 const HEAT_EDITORS: Role[] = [Role.Admin, Role.Secretariat, Role.Scrutineer, Role.Chairperson]
-// The chairperson can do everything the scrutineer can
-const SCRUTINEER: Role[] = [Role.Scrutineer, Role.Chairperson]
-const FLOOR_CONTROL: Role[] = [Role.Scrutineer, Role.Chairperson, Role.Compere]
-const SCORING: Role[] = [Role.Scrutineer, Role.Chairperson]
+// The chairperson can do everything the scrutineer can; the admin can do everything both can
+const SCRUTINEER: Role[] = [Role.Admin, Role.Scrutineer, Role.Chairperson]
+const CHAIRPERSON: Role[] = [Role.Admin, Role.Chairperson]
+const FLOOR_CONTROL: Role[] = [Role.Admin, Role.Scrutineer, Role.Chairperson, Role.Compere]
+const SCORING: Role[] = [Role.Admin, Role.Scrutineer, Role.Chairperson]
 
 // 'public' needs no sign-in; 'signedIn' needs any account; a list needs one of those roles
 export type Access = 'public' | 'signedIn' | Role[]
@@ -276,28 +277,28 @@ const access: Record<string, Access> = {
   enterAdjudicatorMarks: SCRUTINEER,
   proposeTieDecision: SCRUTINEER,
   proposeFinalTie: SCRUTINEER,
-  // The scrutineer sends a round over; only the chairperson approves it and can change who is recalled
+  // The scrutineer sends a round over; the chairperson (or the admin) approves it and can change who is recalled
   requestRoundApproval: SCRUTINEER,
-  approveRound: [Role.Chairperson],
-  setRecallOverride: [Role.Chairperson],
-  // Only the chairperson excuses a number from an event, and takes the excuse back
+  approveRound: CHAIRPERSON,
+  setRecallOverride: CHAIRPERSON,
+  // The chairperson (or the admin) excuses a number from an event, and takes the excuse back
   getExcuses: OFFICIALS,
   getLivePicks: SCRUTINEER,
-  excuseCompetitor: [Role.Chairperson],
-  revokeExcuse: [Role.Chairperson],
+  excuseCompetitor: CHAIRPERSON,
+  revokeExcuse: CHAIRPERSON,
   // Only the admin makes results public
   publishRound: ADMIN,
   getResultsRelease: [Role.Admin, Role.Scrutineer, Role.Chairperson],
   revealResults: ADMIN,
-  confirmTieDecision: [Role.Chairperson],
-  confirmFinalTie: [Role.Chairperson],
+  confirmTieDecision: CHAIRPERSON,
+  confirmFinalTie: CHAIRPERSON,
 
-  // Couples who did not dance. Always two people: only the scrutineer asks, only the chairperson confirms
+  // Couples who did not dance. Always two people: the scrutineer asks, the chairperson confirms; the admin can do either
   getIncidents: [Role.Admin, Role.Scrutineer, Role.Chairperson],
   getRemovalPreview: SCRUTINEER,
-  requestRemoval: [Role.Scrutineer],
-  requestRemovalUndo: [Role.Scrutineer],
-  confirmIncident: [Role.Chairperson],
+  requestRemoval: [Role.Admin, Role.Scrutineer],
+  requestRemovalUndo: [Role.Admin, Role.Scrutineer],
+  confirmIncident: CHAIRPERSON,
   cancelIncident: SCRUTINEER,
 
   // Adjudicators, each only for themselves

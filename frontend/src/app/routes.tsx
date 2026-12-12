@@ -251,13 +251,13 @@ export const routes: RouteObject[] = [
       },
       {
         path: '/scrutineer',
-        element: <RequireRole roles={[Role.Scrutineer, Role.Chairperson]} signInPath={STAFF_SIGN_IN} />,
+        element: <RequireRole roles={[Role.Scrutineer, Role.Chairperson, Role.Admin]} signInPath={STAFF_SIGN_IN} />,
         children: [
           {
             element: <StaffLayout />,
             children: [
               {
-                element: <RequireRole roles={[Role.Scrutineer]} signInPath={STAFF_SIGN_IN} />,
+                element: <RequireRole roles={[Role.Scrutineer, Role.Admin]} signInPath={STAFF_SIGN_IN} />,
                 children: [
                   { index: true, element: <RoundsPage /> },
                   { path: 'heats', element: <HeatsPage /> },

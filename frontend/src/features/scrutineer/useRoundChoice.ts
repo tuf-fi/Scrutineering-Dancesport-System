@@ -1,7 +1,7 @@
 import { Role, RoundStatus } from '@bis/shared'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router'
-import { useCompetitionRounds, useCurrentRoundId } from '../../hooks/index.ts'
+import { useCompetitionEntries, useCompetitionRounds, useCurrentRoundId, useEvents, usePlanRounds } from '../../hooks/index.ts'
 import { useCompetitionChoice } from '../../hooks/useCompetitionChoice.ts'
 import { useAuth } from '../../stores/auth.ts'
 
@@ -14,6 +14,24 @@ export function useRoundChoice(pin = false) {
   const rounds = useCompetitionRounds(competitionId ?? '')
   const current = useCurrentRoundId()
   const role = useAuth((s) => s.user?.role)
+
+  // An event added while the competition is running gets its rounds as soon as the scrutineer or chairperson looks, so it can be started
+  const events = useEvents(competitionId ?? undefined)
+  const entries = useCompetitionEntries(competitionId ?? '')
+  const plan = usePlanRounds()
+  const tried = useRef('')
+  const mayPlan = role === Role.Scrutineer || role === Role.Chairperson
+  useEffect(() => {
+    if (!mayPlan || !competitionId || !events.data || !entries.data || !rounds.data) return
+    const planned = new Set(rounds.data.map((r) => r.eventId))
+    const entered = new Set(entries.data.filter((e) => !e.scratched).map((e) => e.eventId))
+    const waiting = events.data.filter((e) => e.competitionId === competitionId && entered.has(e.id) && !planned.has(e.id))
+    if (waiting.length === 0) return
+    const key = `${competitionId}:${waiting.map((e) => e.id).join(',')}`
+    if (tried.current === key) return
+    tried.current = key
+    plan.mutate(competitionId)
+  }, [mayPlan, competitionId, events.data, entries.data, rounds.data, plan])
 
   const asked = params.get('round')
   const list = rounds.data ?? []
