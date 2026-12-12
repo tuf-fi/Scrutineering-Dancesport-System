@@ -9,7 +9,7 @@ import logo from '../../assets/logo.png'
 import { ErrorState, toast } from '../../components/ui/index.ts'
 import { useAnnouncements, useCompetitions, useProgram, useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
-import { ROUND_TYPE_LABEL, eventDanceNames, initials, ordinal } from '../../lib/format.ts'
+import { ROUND_TYPE_LABEL, eventDanceNames, ordinal } from '../../lib/format.ts'
 import { AccountMenu } from '../../app/layouts/AccountMenu.tsx'
 import { NotificationBell } from '../../app/layouts/NotificationBell.tsx'
 import { useSignOut } from '../../app/useSignOut.ts'
@@ -126,31 +126,6 @@ function instruction(a: Announcement): { heat: string; word: string; count: stri
   return { heat, word: 'Finalists', count: String(a.numbers.length) }
 }
 
-function entrySize(count: number) {
-  if (count <= 5) return { cols: '', number: 'text-[max(3.3vmin,1.435rem)]', name: 'text-[max(2vmin,0.922rem)]', team: 'text-[max(1.3vmin,0.717rem)]', pad: 'py-[max(1.3vmin,0.7rem)]', badge: 'max(12vmin,4.75rem)' }
-  if (count <= 12) return { cols: 'md:grid-cols-2', number: 'text-[max(2.6vmin,1.23rem)]', name: 'text-[max(1.6vmin,0.82rem)]', team: 'text-[max(1.1vmin,0.688rem)]', pad: 'py-[max(1vmin,0.6rem)]', badge: 'max(10vmin,4rem)' }
-  return { cols: 'md:grid-cols-2 xl:grid-cols-3', number: 'text-[max(2.2vmin,1.025rem)]', name: 'text-[max(1.3vmin,0.769rem)]', team: 'text-[max(0.9vmin,0.688rem)]', pad: 'py-[max(0.8vmin,0.5rem)]', badge: 'max(8vmin,3.5rem)' }
-}
-
-function EntryList({ entries }: { entries: Announcement['entries'] }) {
-  const size = entrySize(entries.length)
-  return (
-    <ul aria-label="Competitors" className={cn('grid grid-cols-1 md:gap-x-[3vmin]', size.cols)}>
-      {entries.map((e) => (
-        <li key={e.backNumber} className={cn('flex items-center gap-[max(2.4vmin,1rem)] border-b border-white/10', size.pad)}>
-          <span style={{ width: size.badge }} className={cn('shrink-0 font-mono font-semibold leading-none tabular-nums text-white', size.number)}>
-            {String(e.backNumber).padStart(3, '0')}
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className={cn('truncate font-semibold leading-tight text-white', size.name)}>{e.names.join(' & ')}</span>
-            <span className={cn('truncate font-medium text-brown-100', size.team)}>{e.teamName}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 const SMALL_LABEL = 'font-mono text-[max(1.1vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
 
 // The sheet the announcer reads from: the event, what to do, the couples; the next event stays on the right
@@ -198,17 +173,13 @@ function Sheet({ item, items, program, onGo }: { item: Announcement; items: Anno
           <FloorControl item={item} program={program} />
         </div>
 
-        {item.entries.length > 0 ? (
-          <EntryList entries={item.entries} />
-        ) : (
-          <ul aria-label="Back numbers" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size.cell}, 1fr))` }} className="grid gap-[max(1.2vmin,0.5rem)]">
-            {item.numbers.map((n) => (
-              <li key={n} className={cn('rounded-[1vmin] bg-white/[0.06] text-center font-mono font-medium leading-none tabular-nums text-white', size.text, size.pad)}>
-                {String(n).padStart(3, '0')}
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul aria-label="Back numbers" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size.cell}, 1fr))` }} className="grid gap-[max(1.2vmin,0.5rem)]">
+          {item.numbers.map((n) => (
+            <li key={n} className={cn('rounded-[1vmin] bg-white/[0.06] text-center font-mono font-medium leading-none tabular-nums text-white', size.text, size.pad)}>
+              {String(n).padStart(3, '0')}
+            </li>
+          ))}
+        </ul>
       </div>
       <NextPanel item={item} items={items} program={program} onGo={onGo} />
     </div>
@@ -266,34 +237,10 @@ function View({ item }: { item: Announcement }) {
 // The winner block. Its type shrinks with the phase: big in the middle of the slide, small above the podium,
 // smaller still on top of its bar. Position, scale and type size all ease between the phases.
 const BLOCK = {
-  big: { box: 'translate(-50%, -50%) scale(1)', number: 'text-[26vmin]', logo: 'size-[17vmin] rounded-[2vmin] text-[6vmin]', name: 'text-[5vmin]', team: 'text-[2.6vmin]' },
-  above: { box: 'translate(-50%, -100%) scale(1)', number: 'text-[7vmin]', logo: 'size-[5.6vmin] rounded-[0.8vmin] text-[2vmin]', name: 'text-[3vmin]', team: 'text-[2vmin]' },
-  bar: { box: 'translate(-50%, -100%) scale(0.92)', number: 'text-[7vmin]', logo: 'size-[5.6vmin] rounded-[0.8vmin] text-[2vmin]', name: 'text-[3vmin]', team: 'text-[2vmin]' },
+  big: { box: 'translate(-50%, -50%) scale(1)', number: 'text-[26vmin]' },
+  above: { box: 'translate(-50%, -100%) scale(1)', number: 'text-[7vmin]' },
+  bar: { box: 'translate(-50%, -100%) scale(0.92)', number: 'text-[7vmin]' },
 } as const
-
-// The team's logo beside the back number, on a white tile so any logo reads on the dark slide; initials when there is none
-function TeamLogo({ result, className }: { result: NonNullable<Announcement['result']>; className: string }) {
-  if (result.teamLogo === undefined) return null
-  return (
-    <span aria-hidden className={cn('grid shrink-0 place-items-center overflow-hidden bg-white font-semibold text-brown-900', className)}>
-      {result.teamLogo ? <img src={result.teamLogo} alt="" className="size-full object-contain p-[8%]" /> : initials(result.teamName)}
-    </span>
-  )
-}
-
-// A couple's names on one line, or the second dancer under the first when the line does not fit
-function CoupleNames({ names }: { names: string[] }) {
-  return (
-    <span className="flex flex-wrap justify-center gap-x-[0.3em]">
-      {names.map((n, i) => (
-        <span key={`${n}-${i}`} className="whitespace-nowrap">
-          {n}
-          {i < names.length - 1 ? ' &' : ''}
-        </span>
-      ))}
-    </span>
-  )
-}
 
 function WinnerBlock({ result, phase, style, still = false, raised = false }: { result: NonNullable<Announcement['result']>; phase: keyof typeof BLOCK; style: { left: number | string; top: number | string; maxWidth?: number | string }; still?: boolean; raised?: boolean }) {
   const look = BLOCK[phase]
@@ -308,14 +255,7 @@ function WinnerBlock({ result, phase, style, still = false, raised = false }: { 
       style={{ ...style, transform: look.box }}
     >
       <div key={result.backNumber} className="flex animate-fade-in flex-col items-center">
-        <div className="flex items-center gap-[0.35em]">
-          <TeamLogo result={result} className={cn(look.logo, ease)} />
-          <p className={cn('font-mono font-semibold leading-none tabular-nums text-white', look.number, ease)}>{result.backNumber}</p>
-        </div>
-        <p className={cn('mt-[0.6vmin] font-semibold leading-tight tracking-[-0.02em] text-white', look.name, ease)}>
-          <CoupleNames names={result.names} />
-        </p>
-        <p className={cn('text-balance font-medium text-brown-100', look.team, ease)}>{result.teamName}</p>
+        <p className={cn('font-mono font-semibold leading-none tabular-nums text-white', look.number, ease)}>{result.backNumber}</p>
       </div>
     </div>
   )
@@ -474,7 +414,7 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
             <li
               key={a.id}
               className={cn(
-                'grid grid-cols-[7vmin_9vmin_minmax(0,1fr)] items-baseline gap-x-[1.6vmin] overflow-hidden border-b border-white/10 px-[1.6vmin] text-[2.6vmin] transition-[opacity,max-height,padding,border-color,background-color] duration-[1800ms] ease-in-out motion-reduce:transition-none',
+                'grid grid-cols-[7vmin_minmax(0,1fr)] items-baseline gap-x-[1.6vmin] overflow-hidden border-b border-white/10 px-[1.6vmin] text-[2.6vmin] transition-[opacity,max-height,padding,border-color,background-color] duration-[1800ms] ease-in-out motion-reduce:transition-none',
                 podium && a.result!.place <= 3
                   ? 'max-h-0 border-transparent py-0 opacity-0'
                   : 'max-h-[9vmin] py-[1.1vmin]',
@@ -483,7 +423,6 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
             >
               <span className={cn('font-mono text-[2.2vmin] font-medium tabular-nums', now ? 'text-gold-400' : 'text-brown-100')}>{ordinal(a.result!.place)}</span>
               <span className="font-mono font-semibold tabular-nums">{out ? String(a.result!.backNumber ?? '').padStart(3, '0') : '—'}</span>
-              <span className="truncate text-[2.2vmin] font-medium">{out ? a.result!.names.join(' & ') : ''}</span>
             </li>
           )
         })}

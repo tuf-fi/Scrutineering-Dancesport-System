@@ -65,7 +65,6 @@ export function RoundDetail({ round, onGo }: { round: ShowRound; onGo: (id: stri
               <li key={r.id} className="flex items-baseline gap-[max(1.6vmin,0.75rem)] border-b border-white/10 py-[max(0.7vmin,0.35rem)] text-[max(1.9vmin,0.875rem)] font-medium text-white">
                 <span className="w-[5vmin] font-mono tabular-nums text-gold-400">{r.result!.place}</span>
                 <span className="font-mono font-semibold tabular-nums">{r.result!.backNumber === null ? '—' : pad(r.result!.backNumber)}</span>
-                <span className="truncate text-brown-100">{r.result!.names.join(' & ')}</span>
               </li>
             ))}
           </ol>

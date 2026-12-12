@@ -50,7 +50,7 @@ describe('Compere screen', () => {
     await userEvent.keyboard('6')
     // Finalists is also the name of the control, so look at what is on the screen
     expect(await screen.findByLabelText('What to do')).toHaveTextContent('Finalists6')
-    const finalists = within(screen.getByLabelText('Competitors')).getAllByRole('listitem')
+    const finalists = within(screen.getByLabelText('Back numbers')).getAllByRole('listitem')
     expect(finalists).toHaveLength(6)
     expect(finalists[0]).toHaveTextContent(/\d{3}/)
 

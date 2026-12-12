@@ -34,7 +34,7 @@ export function FloorControl({ item, program }: { item: Announcement; program: P
           </button>
         </>
       ) : (
-        <button type="button" onClick={() => setAsking(true)} className={cn(BUTTON, 'bg-white/[0.07] text-white hover:bg-white/15')}>
+        <button type="button" onClick={() => setAsking(true)} className={cn(BUTTON, onFloor ? 'bg-white/[0.07] text-white hover:bg-white/15' : 'bg-gold-400 text-brown-950 hover:bg-gold-300')}>
           {onFloor ? 'Take off the floor' : 'Start round'}
         </button>
       )}

@@ -19,6 +19,7 @@ export interface NextEvent {
   discipline: Discipline | null
 }
 
+const numberText = (n: number | null) => String(n ?? 0).padStart(3, '0')
 // How many marks a dance needs: the recall number, or everyone in a final
 const marksNeeded = (task: MarkingTask) => task.recallNumber ?? task.competitors.length
 
@@ -53,7 +54,11 @@ const OWN_MARKS = {
 // for a paper sheet, on the scrutineer's laptop.
 export function MarkSheet({ task, next, initial = {}, onChange, onSubmit, busy = false, sign = false, confirm = OWN_MARKS, compact = false, counts, heat }: MarkSheetProps) {
   const { eventGrade } = useCatalog()
-  const [answers, setAnswers] = useState<Answers>(initial)
+  // A saved draft can hold someone no longer in the field; they are dropped so the sheet never shows an empty number
+  const [answers, setAnswers] = useState<Answers>(() => {
+    const here = new Set(task.competitors.map((c) => c.id))
+    return Object.fromEntries(Object.entries(initial).map(([d, ids]) => [d, ids.filter((id) => here.has(id))]))
+  })
   const [dance, setDance] = useState<Dance>(task.dances[0])
   const [confirming, setConfirming] = useState(false)
   // With a signature there are two steps: look over the numbers, then sign to finalize
@@ -247,18 +252,18 @@ export function MarkSheet({ task, next, initial = {}, onChange, onSubmit, busy =
                       {ids.map((id, i) => (
                         <li key={id} className="grid grid-cols-[4rem_1fr] items-baseline border-t border-neutral-100 py-2 first:border-t-0">
                           <span className="font-mono text-small text-neutral-500">{ordinal(i + 1)}</span>
-                          <span className="font-mono text-xl font-semibold tabular-nums text-neutral-900">{String(backNumber.get(id) ?? '').padStart(3, '0')}</span>
+                          <span className="font-mono text-xl font-semibold tabular-nums text-neutral-900">{numberText(backNumber.get(id) ?? null)}</span>
                         </li>
                       ))}
                     </ol>
                   ) : (
                     <ul className="grid grid-cols-4 gap-2">
                       {[...ids]
-                        .map((id) => backNumber.get(id) ?? 0)
-                        .sort((x, y) => x - y)
-                        .map((n) => (
-                          <li key={n} className="border border-neutral-200 py-2.5 text-center font-mono text-lg font-semibold tabular-nums text-neutral-900">
-                            {String(n).padStart(3, '0')}
+                        .map((id) => ({ id, n: backNumber.get(id) ?? null }))
+                        .sort((x, y) => (x.n ?? Infinity) - (y.n ?? Infinity))
+                        .map(({ id, n }) => (
+                          <li key={id} className="border border-neutral-200 py-2.5 text-center font-mono text-lg font-semibold tabular-nums text-neutral-900">
+                            {numberText(n)}
                           </li>
                         ))}
                     </ul>

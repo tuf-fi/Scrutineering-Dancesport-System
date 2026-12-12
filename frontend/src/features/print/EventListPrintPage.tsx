@@ -169,7 +169,9 @@ function useMetrics(events: Event[], rows: EventListRow[]) {
 export function EventListSheets({ competition, events, rows }: { competition: Competition; events: Event[]; rows: EventListRow[] }) {
   const { ageGroupLabel } = useCatalog()
   const { box, metrics } = useMetrics(events, rows)
-  const pages = metrics ? paginate(events, rows, metrics) : []
+  // Until the heights are read (or if they cannot be), show everything on one sheet rather than nothing
+  const whole: Chunk[][] = [events.map((event) => ({ event, rows: rows.filter((r) => r.event.id === event.id), continued: false }))]
+  const pages = metrics && metrics.footer > 0 ? paginate(events, rows, metrics) : whole
 
   return (
     <>

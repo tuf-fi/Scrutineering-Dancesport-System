@@ -94,4 +94,11 @@ describe('syllabus box', () => {
     renderSheet(<MarkSheet task={withEvent({ ageGroup: 'adult' })} onSubmit={() => {}} />)
     expect(screen.queryByRole('region', { name: 'Syllabus' })).not.toBeInTheDocument()
   })
+
+  it('shows 000 for a dancer with no back number, in a final with one dancer', async () => {
+    const final = { ...task, recallNumber: null, round: { ...task.round, type: 'final', recallNumber: null }, dances: ['paso_doble'], competitors: [{ id: 'a', backNumber: null, heat: null }] } as unknown as MarkingTask
+    renderSheet(<MarkSheet task={final} initial={{ paso_doble: ['a'] }} onSubmit={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(screen.getByText('000')).toBeInTheDocument()
+  })
 })
