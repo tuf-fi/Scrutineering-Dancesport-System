@@ -141,6 +141,7 @@ const access: Record<string, Access> = {
   getResultEventIds: 'public',
   getCompetitionRounds: 'public',
   getProgram: 'public',
+  getProgramAdditions: PROGRAM_EDITORS,
   getRoundSets: OFFICIALS,
   getAdvancementRules: OFFICIALS,
   setAdvancementRules: SCRUTINEER,

@@ -94,6 +94,7 @@ import type {
   RoundType,
   SheetSignatures,
   Program,
+  ProgramAddition,
   ProgramKind,
   ProgramSlotInput,
   Payment,
@@ -231,6 +232,7 @@ export const moveScheduledEventTo = (_actorId: string, competitionId: string, ev
   call<ScheduleItem[]>('moveScheduledEventTo', competitionId, eventId, to)
 export const setEventRounds = (_actorId: string, eventId: string, plan: RoundPlanInput[]) => call<void>('setEventRounds', eventId, plan)
 export const getProgram = (competitionId: string) => call<Program>('getProgram', competitionId)
+export const getProgramAdditions = (competitionId: string) => call<ProgramAddition[]>('getProgramAdditions', competitionId)
 export const getAdvancementRules = (competitionId: string) => call<AdvancementRule[]>('getAdvancementRules', competitionId)
 export const setAdvancementRules = (_actorId: string, competitionId: string, rules: AdvancementRule[]) =>
   call<void>('setAdvancementRules', competitionId, rules)

@@ -17,6 +17,15 @@ export const useProgram = (competitionId: string) =>
     refetchInterval: usePoll(POLL_MS),
   })
 
+// The rounds with no line in the program yet; asked only while the confirmation is open, and under the program's key so a program write refreshes it
+export const useProgramAdditions = (competitionId: string, open: boolean) =>
+  useQuery({
+    queryKey: ['program', competitionId, 'additions'],
+    queryFn: () => api.getProgramAdditions(competitionId),
+    enabled: open && competitionId !== '',
+    gcTime: 0,
+  })
+
 // The heats of every round, for the public live board
 export const useRoundHeats = (competitionId: string) =>
   useQuery({

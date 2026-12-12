@@ -39,6 +39,7 @@ import {
   programAction,
   programLineName, todayIso } from "../../lib/format.ts";
 import { programPrintPath } from "../../lib/programFilter.ts";
+import { AddEventsDialog } from "./AddEventsDialog.tsx";
 import { MovePositionDialog } from "./MovePositionDialog.tsx";
 import { ProgramLineDialog } from "./ProgramLineDialog.tsx";
 import { RotateSetsDialog } from "./RotateSetsDialog.tsx";
@@ -83,6 +84,7 @@ export function ProgramPage() {
   const remove = useRemoveProgramSlot(competitionId ?? "");
   const removeAll = useRemoveProgram(competitionId ?? "");
   const [removingAll, setRemovingAll] = useState(false);
+  const [adding, setAdding] = useState(false);
   const setPosted = useSetProgramPosted(competitionId ?? "");
   // The line being edited, or 'new' while adding a break
   const [editing, setEditing] = useState<ProgramRow | "new" | null>(null);
@@ -94,8 +96,18 @@ export function ProgramPage() {
   if (program.isError)
     return <ErrorState onRetry={() => void program.refetch()} />;
 
+  const rows = program.data?.rows ?? [];
+  // Lines that have run or are running stay put, and nothing goes above them
+  const firstOpen = rows.reduce(
+    (n, r, i) => (r.status === ProgramStatus.Completed || r.status === ProgramStatus.Current ? i + 2 : n),
+    1,
+  );
+  const movable = (r: ProgramRow) => r.sequence >= firstOpen;
+
   const moveTo = (row: ProgramRow, to: number) =>
-    move.mutate(
+    to < firstOpen
+      ? toast.error("Place it after the last round that has run.")
+      : move.mutate(
       { slotId: row.slotId, to },
       {
         onSuccess: () =>
@@ -104,7 +116,6 @@ export function ProgramPage() {
       },
     );
 
-  const rows = program.data?.rows ?? [];
   // A competition whose day has passed is a record: its program is only read and printed
   const finished = (list.find((c) => c.id === competitionId)?.date ?? todayIso()) < todayIso();
   const setName = adjudicatorSets(rows);
@@ -140,20 +151,21 @@ export function ProgramPage() {
             variant="secondary"
             disabled={!competitionId || generate.isPending}
             onClick={() =>
-              generate.mutate(undefined, {
-                ...fail,
-                onSuccess: (result) => {
-                  if (result.rows.length > rows.length) toast.success("Program updated from the events");
-                  else if (rows.length > 0) toast.success("No rounds are missing");
-                  else toast.error("Nothing to add: no event has any entries yet.");
-                },
-              })
+              rows.length > 0
+                ? setAdding(true)
+                : generate.mutate(undefined, {
+                    ...fail,
+                    onSuccess: (result) => {
+                      if (result.rows.length > 0) toast.success("Program generated from the events");
+                      else toast.error("Nothing to add: no event has any entries yet.");
+                    },
+                  })
             }
           >
             {generate.isPending
               ? "Generating…"
               : rows.length
-                ? "Add missing rounds"
+                ? "Add new events"
                 : "Generate"}
           </Button>
           )}
@@ -210,7 +222,7 @@ export function ProgramPage() {
         minWidthClass="min-w-0"
         paginationLabel="Program pagination"
         onReorder={finished ? undefined : (row, target) => moveTo(row, target.sequence)}
-        canReorder={() => !move.isPending && !finished}
+        canReorder={(r) => !move.isPending && !finished && movable(r)}
         reorderLabel={(r) =>
           `Drag ${programLineName(r)} to move it. Arrow keys move it one place.`
         }
@@ -357,7 +369,7 @@ export function ProgramPage() {
                 <IconButton
                   icon={ArrowUpDown}
                   label={`Move ${programLineName(r)} to a position`}
-                  disabled={move.isPending}
+                  disabled={move.isPending || !movable(r)}
                   onClick={() => setPlacing(r)}
                 />
                 <IconButton
@@ -403,9 +415,12 @@ export function ProgramPage() {
         />
       )}
 
+      {competitionId && <AddEventsDialog open={adding} competitionId={competitionId} onClose={() => setAdding(false)} />}
+
       <MovePositionDialog
         title={placing ? programLineName(placing) : null}
         current={placing?.sequence ?? 1}
+        first={firstOpen}
         total={rows.length}
         onMove={(to) => placing && moveTo(placing, to)}
         onClose={() => setPlacing(null)}
@@ -447,7 +462,7 @@ export function ProgramPage() {
         open={toRemove !== null}
         onClose={() => setToRemove(null)}
         title={`Remove ${toRemove ? programLineName(toRemove) : ""}?`}
-        description="It leaves the program only; the event and its entries stay. Add missing rounds puts a round back."
+        description="It leaves the program only; the event and its entries stay. Add new events puts a round back."
         actions={
           <>
             <Button variant="ghost" onClick={() => setToRemove(null)}>

@@ -1316,6 +1316,7 @@ export const setEventRounds = (actorId: string, eventId: string, plan: RoundPlan
   })
 
 export const getProgram = (competitionId: string) => reply(sampleProgram.programOf(competitionId))
+export const getProgramAdditions = (competitionId: string) => reply(sampleProgram.additionsOf(competitionId))
 export const getAdvancementRules = (competitionId: string) => reply(advancement.get(competitionId) ?? DEFAULT_ADVANCEMENT)
 export const setAdvancementRules = (actorId: string, competitionId: string, rules: AdvancementRule[]) =>
   settle<void>(() => {

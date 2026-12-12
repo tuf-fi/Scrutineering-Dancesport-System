@@ -1,4 +1,4 @@
-import type { MedalAward, Program, ProgramRow } from '@bis/shared'
+import type { MedalAward, Program, ProgramAddition, ProgramRow } from '@bis/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startTestApp, type TestApp } from './testing.ts'
 
@@ -237,6 +237,36 @@ describe('the status of each line', () => {
     const rows = roundSlots(await read())
     expect(rows.some((r) => r.panel.length > 0)).toBe(true)
     expect(rows.flatMap((r) => r.panel).every((l) => /^[A-J]$/.test(l))).toBe(true)
+  })
+
+  it('keeps a line that is running where it is, and places nothing above it', async () => {
+    const p = await read()
+    expect(p.rows[0]!.status).toBe('current')
+    expect((await app.call('moveProgramSlotTo', [p.rows[0]!.slotId, 4], secretariat)).status).toBe(409)
+    expect((await app.call('moveProgramSlotTo', [p.rows[3]!.slotId, 1], secretariat)).status).toBe(409)
+    expect((await app.call('moveProgramSlot', [p.rows[1]!.slotId, 'up'], secretariat)).status).toBe(409)
+    const moved = await app.ok<Program>('moveProgramSlotTo', [p.rows[3]!.slotId, 2], secretariat)
+    expect(moved.rows[1]!.slotId).toBe(p.rows[3]!.slotId)
+    await app.ok('moveProgramSlotTo', [p.rows[3]!.slotId, 4], secretariat)
+  })
+
+  it('adds a round that has no line before the awarding, and leaves the other lines in order', async () => {
+    await app.ok('addProgramBreak', [COMP, { kind: 'awarding', label: 'Awarding', minutes: 20 }], secretariat)
+    const before = await read()
+    const gone = before.rows.at(-2)!
+    expect(gone.kind).toBe('round')
+    await app.ok('removeProgramSlot', [gone.slotId], secretariat)
+
+    const preview = await app.ok<ProgramAddition[]>('getProgramAdditions', [COMP], secretariat)
+    expect(preview).toEqual([expect.objectContaining({ eventId: gone.eventId, eventNumber: gone.eventNumber, roundType: gone.roundType })])
+    expect((await app.call('getProgramAdditions', [COMP])).status).toBe(401)
+
+    const after = await app.ok<Program>('generateProgram', [COMP], secretariat)
+    expect(after.rows.slice(0, -2).map((r) => r.slotId)).toEqual(before.rows.slice(0, -2).map((r) => r.slotId))
+    expect(after.rows.at(-2)).toMatchObject({ eventId: gone.eventId, roundType: gone.roundType })
+    expect(after.rows.at(-1)!.kind).toBe('awarding')
+    expect(after.rows.map((r) => r.sequence)).toEqual(after.rows.map((_, i) => i + 1))
+    expect(await app.ok<ProgramAddition[]>('getProgramAdditions', [COMP], secretariat)).toEqual([])
   })
 })
 

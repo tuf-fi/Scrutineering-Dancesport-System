@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input } from '../../components/ui/index.ts'
 
-function PositionForm({ current, total, onMove, onDone }: { current: number; total: number; onMove: (to: number) => void; onDone: () => void }) {
+function PositionForm({ current, first, total, onMove, onDone }: { current: number; first: number; total: number; onMove: (to: number) => void; onDone: () => void }) {
   const [value, setValue] = useState(String(current))
   const [error, setError] = useState<string>()
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const to = Number(value)
-    if (!/^\d+$/.test(value.trim()) || to < 1 || to > total) return setError(`Enter a whole number from 1 to ${total}.`)
+    if (!/^\d+$/.test(value.trim()) || to < first || to > total) return setError(`Enter a whole number from ${first} to ${total}.`)
     if (to !== current) onMove(to)
     onDone()
   }
@@ -34,6 +34,7 @@ function PositionForm({ current, total, onMove, onDone }: { current: number; tot
 export function MovePositionDialog({
   title,
   current,
+  first = 1,
   total,
   onMove,
   onClose,
@@ -41,6 +42,8 @@ export function MovePositionDialog({
   // What is being moved; null while the dialog is closed
   title: string | null
   current: number
+  // The earliest place it may take
+  first?: number
   total: number
   onMove: (to: number) => void
   onClose: () => void
@@ -63,7 +66,7 @@ export function MovePositionDialog({
         </>
       }
     >
-      {title !== null && <PositionForm key={`${title}:${current}`} current={current} total={total} onMove={onMove} onDone={onClose} />}
+      {title !== null && <PositionForm key={`${title}:${current}`} current={current} first={first} total={total} onMove={onMove} onDone={onClose} />}
     </Dialog>
   )
 }

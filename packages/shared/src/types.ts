@@ -520,6 +520,18 @@ export interface Program {
   posted: boolean
 }
 
+// A round that has no line in the program yet; "Add new events" would put it there
+export interface ProgramAddition {
+  eventId: Id
+  eventNumber: number
+  ageGroup: AgeGroup
+  class: Class
+  discipline: Discipline
+  isSolo: boolean
+  dances: Dance[]
+  roundType: RoundType
+}
+
 // The adjudicators chosen for one round; rounds without a row are judged by the whole panel
 export interface RoundSetRow {
   eventId: Id

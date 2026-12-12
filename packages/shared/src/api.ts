@@ -61,6 +61,7 @@ export const API_FUNCTIONS = [
   'getPanels',
   'getAdjudicatorAssignments',
   'getProgram',
+  'getProgramAdditions',
   'getRoundSets',
   'getRoundSet',
   'setRoundSet',

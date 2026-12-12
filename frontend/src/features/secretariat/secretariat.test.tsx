@@ -418,7 +418,7 @@ describe('program', () => {
     vi.setSystemTime(new Date('2026-12-10T09:00:00+08:00'))
     renderApp('/secretariat/program', Role.Secretariat)
     expect(await screen.findByText(/This competition is finished/)).toBeInTheDocument()
-    for (const name of ['Generate', 'Add missing rounds', 'Add break', 'Post', 'Unpost', 'Remove program']) {
+    for (const name of ['Generate', 'Add new events', 'Add break', 'Post', 'Unpost', 'Remove program']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
   })
@@ -429,7 +429,11 @@ describe('program', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await waitFor(() => expect(bodyRows()).toHaveLength(10))
-    expect(screen.getByRole('button', { name: 'Add missing rounds' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add new events' }))
+    const adding = await screen.findByRole('dialog', { name: 'Add new events to the program' })
+    expect(await within(adding).findByText(/Every round already has a line/)).toBeInTheDocument()
+    expect(within(adding).getByRole('button', { name: 'Add' })).toBeDisabled()
+    await userEvent.click(within(adding).getByRole('button', { name: 'Cancel' }))
     expect(screen.getAllByText('—').length).toBeGreaterThan(0)
 
     const start = screen.getByLabelText('Starts at')
@@ -447,12 +451,9 @@ describe('program', () => {
     expect(await screen.findByText('Added Lunch')).toBeInTheDocument()
     await waitFor(() => expect(within(bodyRows()[1]).getByText(/Lunch/)).toBeInTheDocument())
 
-    screen.getByRole('button', { name: /^Drag Lunch to move it/ }).focus()
-    await userEvent.keyboard('{ArrowUp}')
-    await waitFor(() => expect(within(bodyRows()[0]).getByText(/Lunch/)).toBeInTheDocument())
-    // Nothing is above the first line, so another press changes nothing
-    await userEvent.keyboard('{ArrowUp}')
-    expect(within(bodyRows()[0]).getByText(/Lunch/)).toBeInTheDocument()
+    // The sample has rounds that have run further down, so nothing above them can be moved
+    expect(screen.getByRole('button', { name: /^Drag Lunch to move it/ })).toBeDisabled()
+    expect(within(bodyRows()[1]).getByRole('button', { name: /^Move .* to a position$/ })).toBeDisabled()
   })
 
   it('refuses a break with no name and keeps the dialog open', async () => {

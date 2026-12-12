@@ -12,6 +12,7 @@ import {
   type BarkerEvent,
   type BarkerHeat,
   type Program,
+  type ProgramAddition,
   type ProgramRow,
   type ProgramSlotInput,
 } from '@bis/shared'
@@ -93,8 +94,28 @@ export function syncEventSlots(ctx: Ctx, event: typeof t.events.$inferSelect, ty
       minutes: defaultMinutes(type, event.dances.length, couples),
     }))
   if (added.length > 0) ctx.db.insert(t.programSlots).values(added).run()
-  renumber(ctx, [...kept, ...added])
+  const at = beforeAwarding(kept)
+  renumber(ctx, [...kept.slice(0, at), ...added, ...kept.slice(at)])
   changed(ctx)
+}
+
+// New rounds go before the awarding, which closes the day; with no awarding they go last
+function beforeAwarding(slots: Slot[]) {
+  const i = slots.findIndex((s) => s.kind === ProgramKind.Awarding)
+  return i < 0 ? slots.length : i
+}
+
+// Lines that have run or are running stay where they are, and nothing is placed above them
+function lockedLines(ctx: Ctx, competitionId: string) {
+  const rows = build(ctx, competitionId).rows
+  return rows.reduce((n, r, i) => (r.status === ProgramStatus.Completed || r.status === ProgramStatus.Current ? i + 1 : n), 0)
+}
+
+function checkMovable(ctx: Ctx, competitionId: string, from: number, to: number) {
+  if (from === to) return
+  const locked = lockedLines(ctx, competitionId)
+  if (from < locked) fail('That line has already run, so it stays where it is.', 409)
+  if (to < locked) fail('Place it after the last round that has run.', 409)
 }
 
 // Everything a program needs, read in a few queries instead of a few queries for every line
@@ -287,6 +308,22 @@ function barkerBoard(ctx: Ctx): BarkerBoard {
   }
 }
 
+// The rounds of the competition's events that have no line in the program yet, first rounds before finals
+function missingRounds(ctx: Ctx, competitionId: string, existing: Slot[]) {
+  const has = new Set(existing.filter((s) => s.kind === ProgramKind.Round).map((s) => `${s.eventId}:${s.roundType}`))
+  const events = ctx.db.select().from(t.events).where(eq(t.events.competitionId, competitionId)).orderBy(asc(t.events.position)).all()
+  return events
+    .flatMap((event) => {
+      const types = roundsOfEvent(ctx, event.id).map((r) => r.type)
+      // An event nobody entered has no rounds to plan, so it gets no line
+      const entered = activeEntryRows(ctx, event.id).length
+      const planned = types.length > 0 ? types : entered === 0 ? [] : planFor(ctx, competitionId, entered).map((p) => p.type)
+      return planned.map((type) => ({ event, type }))
+    })
+    .filter(({ event, type }) => !has.has(`${event.id}:${type}`))
+    .sort((a, b) => ROUND_ORDER.indexOf(a.type) - ROUND_ORDER.indexOf(b.type) || a.event.position - b.event.position)
+}
+
 // A program being started is a draft: the public sees it once someone posts it
 const startDraft = (ctx: Ctx, competitionId: string) =>
   ctx.db.update(t.competitions).set({ programHidden: true }).where(eq(t.competitions.id, competitionId)).run()
@@ -329,40 +366,41 @@ export const program = {
     return build(ctx, competitionId)
   },
 
-  // Adds a line for every round that has none yet, after the ones already there. Safe to run again.
+  // The rounds that have no line yet, for the confirmation before they are added
+  getProgramAdditions(ctx: Ctx, competitionId: string): ProgramAddition[] {
+    competitionRow(ctx, competitionId)
+    return missingRounds(ctx, competitionId, slotsOf(ctx, competitionId)).map(({ event, type }) => ({
+      eventId: event.id,
+      eventNumber: event.number,
+      ageGroup: event.ageGroup,
+      class: event.class,
+      discipline: event.discipline,
+      isSolo: event.isSolo,
+      dances: event.dances,
+      roundType: type,
+    }))
+  },
+
+  // Adds a line for every round that has none yet, before the awarding. The lines already there keep their order. Safe to run again.
   generateProgram(ctx: Ctx, competitionId: string): Program {
     const competition = openCompetition(ctx, competitionId)
     const existing = slotsOf(ctx, competitionId)
-    const has = new Set(existing.filter((s) => s.kind === ProgramKind.Round).map((s) => `${s.eventId}:${s.roundType}`))
-
-    const events = ctx.db.select().from(t.events).where(eq(t.events.competitionId, competitionId)).orderBy(asc(t.events.position)).all()
-    const missing = events
-      .flatMap((event) => {
-        const types = roundsOfEvent(ctx, event.id).map((r) => r.type)
-        // An event nobody entered has no rounds to plan, so it gets no line
-        const entered = activeEntryRows(ctx, event.id).length
-        const planned = types.length > 0 ? types : entered === 0 ? [] : planFor(ctx, competitionId, entered).map((p) => p.type)
-        return planned.map((type) => ({ event, type }))
-      })
-      .filter(({ event, type }) => !has.has(`${event.id}:${type}`))
-      .sort((a, b) => ROUND_ORDER.indexOf(a.type) - ROUND_ORDER.indexOf(b.type) || a.event.position - b.event.position)
+    const missing = missingRounds(ctx, competitionId, existing)
 
     if (existing.length === 0 && missing.length > 0) startDraft(ctx, competitionId)
-    missing.forEach(({ event, type }, i) => {
-      ctx.db
-        .insert(t.programSlots)
-        .values({
-          id: newId(),
-          competitionId,
-          sequence: existing.length + i + 1,
-          kind: ProgramKind.Round,
-          eventId: event.id,
-          roundType: type,
-          label: null,
-          minutes: defaultMinutes(type, event.dances.length, activeEntryRows(ctx, event.id).length),
-        })
-        .run()
-    })
+    const at = beforeAwarding(existing)
+    const added: Slot[] = missing.map(({ event, type }, i) => ({
+      id: newId(),
+      competitionId,
+      sequence: at + i + 1,
+      kind: ProgramKind.Round,
+      eventId: event.id,
+      roundType: type,
+      label: null,
+      minutes: defaultMinutes(type, event.dances.length, activeEntryRows(ctx, event.id).length),
+    }))
+    if (added.length > 0) ctx.db.insert(t.programSlots).values(added).run()
+    renumber(ctx, [...existing.slice(0, at), ...added, ...existing.slice(at)])
     record(ctx.db, actor(ctx).id, 'Generated program', competition.name, { after: { added: missing.length } })
     changed(ctx)
     return build(ctx, competitionId)
@@ -416,6 +454,7 @@ export const program = {
     const from = order.findIndex((s) => s.id === slotId)
     const to = direction === 'up' ? from - 1 : from + 1
     if (to < 0 || to >= order.length) return fail('That line cannot move further.')
+    checkMovable(ctx, slot.competitionId, from, to)
     ;[order[from], order[to]] = [order[to]!, order[from]!]
     renumber(ctx, order)
     record(ctx.db, actor(ctx).id, 'Moved program line', slot.label ?? `Line ${slot.sequence}`, { before: { sequence: from + 1 }, after: { sequence: to + 1 } })
@@ -430,6 +469,7 @@ export const program = {
     const order = slotsOf(ctx, slot.competitionId)
     const from = order.findIndex((s) => s.id === slotId)
     if (!Number.isInteger(to) || to < 1 || to > order.length) return fail('That place is not in the program.')
+    checkMovable(ctx, slot.competitionId, from, to - 1)
     if (to - 1 !== from) {
       order.splice(from, 1)
       order.splice(to - 1, 0, slot)

@@ -7,6 +7,7 @@ import {
   clockTime,
   programStatuses,
   type Program,
+  type ProgramAddition,
   type ProgramRow,
   type ProgramSlotInput,
 } from '@bis/shared'
@@ -155,11 +156,9 @@ export function setStart(competitionId: string, start: string | null): Program {
   return programOf(competitionId)
 }
 
-export function generate(competitionId: string): Program {
-  const list = slotsOf(competitionId)
-  if (list.length === 0) unposted.add(competitionId)
-  const has = new Set(list.filter((s) => s.kind === ProgramKind.Round).map((s) => `${s.eventId}:${s.roundType}`))
-  const missing = events
+function missingRounds(competitionId: string) {
+  const has = new Set(slotsOf(competitionId).filter((s) => s.kind === ProgramKind.Round).map((s) => `${s.eventId}:${s.roundType}`))
+  return events
     .filter((e) => e.competitionId === competitionId)
     .sort((a, b) => a.number - b.number)
     .flatMap((event) => {
@@ -169,9 +168,35 @@ export function generate(competitionId: string): Program {
     })
     .filter(({ event, type }) => !has.has(`${event.id}:${type}`))
     .sort((a, b) => ROUND_ORDER.indexOf(a.type) - ROUND_ORDER.indexOf(b.type) || a.order - b.order)
-  for (const { event, type } of missing) {
-    list.push({ id: `slot-${event.id}-${type}`, kind: ProgramKind.Round, eventId: event.id, roundType: type, label: null, minutes: defaultMinutes(type, event.dances.length, entries.filter((e) => e.eventId === event.id && !e.scratched).length) })
-  }
+}
+
+export function additionsOf(competitionId: string): ProgramAddition[] {
+  return missingRounds(competitionId).map(({ event, type }) => ({
+    eventId: event.id,
+    eventNumber: event.number,
+    ageGroup: event.ageGroup,
+    class: event.class,
+    discipline: event.discipline,
+    isSolo: event.isSolo,
+    dances: event.dances,
+    roundType: type,
+  }))
+}
+
+export function generate(competitionId: string): Program {
+  const list = slotsOf(competitionId)
+  if (list.length === 0) unposted.add(competitionId)
+  const added = missingRounds(competitionId).map<Slot>(({ event, type }) => ({
+    id: `slot-${event.id}-${type}`,
+    kind: ProgramKind.Round,
+    eventId: event.id,
+    roundType: type,
+    label: null,
+    minutes: defaultMinutes(type, event.dances.length, entries.filter((e) => e.eventId === event.id && !e.scratched).length),
+  }))
+  // Before the awarding, which closes the day
+  const awarding = list.findIndex((s) => s.kind === ProgramKind.Awarding)
+  list.splice(awarding < 0 ? list.length : awarding, 0, ...added)
   return programOf(competitionId)
 }
 
@@ -209,7 +234,11 @@ export function moveSlot(slotId: string, direction: 'up' | 'down'): Program {
 export function moveSlotTo(slotId: string, to: number): Program {
   const { competitionId, list, slot } = find(slotId)
   if (!Number.isInteger(to) || to < 1 || to > list.length) throw new Error('That place is not in the program.')
-  list.splice(list.indexOf(slot), 1)
+  const from = list.indexOf(slot)
+  const locked = programOf(competitionId).rows.reduce((n, r, i) => (r.status === ProgramStatus.Completed || r.status === ProgramStatus.Current ? i + 1 : n), 0)
+  if (to - 1 !== from && from < locked) throw new Error('That line has already run, so it stays where it is.')
+  if (to - 1 !== from && to - 1 < locked) throw new Error('Place it after the last round that has run.')
+  list.splice(from, 1)
   list.splice(to - 1, 0, slot)
   return programOf(competitionId)
 }
