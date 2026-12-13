@@ -189,10 +189,12 @@ export const reads = {
 
   getCatalog: (ctx: Ctx) => catalogOf(ctx),
 
-  // Points earned in an older version of an age group count under its current version
+  // Points earned in an older version of an age group count under its current version. A deleted group has none,
+  // so its versions count under one of them.
   getRankingPoints: (ctx: Ctx, filter: RankingFilter = {}) => {
     const groups = catalogOf(ctx).ageGroups
-    const current = new Map(groups.filter((g) => !g.retired).map((g) => [g.family ?? g.id, g.id]))
+    // Live versions come last, so they win
+    const current = new Map([...groups].sort((a, b) => Number(!!b.retired) - Number(!!a.retired)).map((g) => [g.family ?? g.id, g.id]))
     const familyOf = new Map(groups.map((g) => [g.id, g.family ?? g.id]))
     const wanted = filter.ageGroup ? groups.filter((g) => (g.family ?? g.id) === familyOf.get(filter.ageGroup!)).map((g) => g.id) : null
     const hidden = hiddenEventIds(ctx)

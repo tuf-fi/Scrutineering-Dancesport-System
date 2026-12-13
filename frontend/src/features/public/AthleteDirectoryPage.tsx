@@ -8,6 +8,7 @@ import { useTeams, useCompetitors, useRankingPoints, useCatalog } from '../../ho
 import { usePagination } from '../../hooks/usePagination.ts'
 import { cn } from '../../lib/cn.ts'
 import { competitorName } from '../../lib/format.ts'
+import { groupsInUse } from '../../lib/rankings.ts'
 import { HeaderStat, HeaderStats, PublicHeader } from './PublicHeader.tsx'
 
 const COLS = 'lg:grid-cols-[minmax(0,1.6fr)_8rem_minmax(0,1fr)_1.5rem]'
@@ -45,8 +46,7 @@ export function AthleteDirectoryPage() {
   const loading = competitors.isLoading || teams.isLoading || points.isLoading
   // An age group is offered only when someone in the list scored in it; a retired version counts as its family
   const familyOf = (id: string) => catalog.ageGroups.find((g) => g.id === id)?.family ?? id
-  const present = new Set(rows.flatMap((r) => (r.age ? [familyOf(r.age)] : [])))
-  const offered = loading ? ageGroups : ageGroups.filter((g) => present.has(g.family ?? g.id))
+  const offered = loading ? ageGroups : groupsInUse(catalog.ageGroups, rows.flatMap((r) => (r.age ? [r.age] : [])))
 
   const needle = query.trim().toLowerCase()
   const visible = rows.filter(

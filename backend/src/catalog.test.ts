@@ -1,4 +1,4 @@
-import { ageGroupFits, ageGroupForBirthYears, registrationWarnings, type AgeGroupDef, type Catalog, type Competition, type Event, type EventKindDef } from '@bis/shared'
+import { ageGroupFits, ageGroupForBirthYears, registrationWarnings, type AgeGroupDef, type Catalog, type Competition, type Event, type EventKindDef, type RankingPoint } from '@bis/shared'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as t from './db/schema.ts'
@@ -145,6 +145,25 @@ describe('age groups', () => {
     await app.ok('deleteAgeGroup', [made.id], admin)
     expect((await app.ok<Event[]>('getEvents', [competitionId])).find((e) => e.id === event.id)?.ageGroup).toBe(made.id)
     expect((await app.ok<Catalog>('getCatalog', [])).ageGroups.find((g) => g.id === made.id)?.retired).toBe(true)
+    await app.ok('deleteEvent', [event.id], secretariat)
+  })
+
+  it('keeps the points of a deleted age group together in the standings', async () => {
+    const made = await app.ok<AgeGroupDef>('saveAgeGroup', [{ ...groupInput, name: 'Elders', short: 'ELD' }], admin)
+    const event = await app.ok<Event>('saveEvent', [competitionId, { ...eventInput, number: 901, ageGroup: made.id }], secretariat)
+    app.db.insert(t.rounds).values({ id: 'elders-round', eventId: event.id, type: 'final', position: 1, recallNumber: null, status: 'marking' }).run()
+    const next = await app.ok<AgeGroupDef>('saveAgeGroup', [{ ...groupInput, name: 'Elders 2', short: 'ELD', bornFrom: 1970 }, made.id], admin)
+    const [first, second] = app.db.select().from(t.competitors).limit(2).all()
+    for (const [id, ageGroup, competitorId] of [['elders-a', made.id, first!.id], ['elders-b', next.id, second!.id]] as const) {
+      app.db.insert(t.rankingPoints).values({ id, competitorId, competitionId, eventId: event.id, ageGroup, class: 'E1', discipline: 'latin', points: 1 }).run()
+    }
+    await app.ok('deleteAgeGroup', [next.id], admin)
+
+    const points = await app.ok<RankingPoint[]>('getRankingPoints', [{ ageGroup: next.id }], admin)
+    expect(points).toHaveLength(2)
+    expect(new Set(points.map((p) => p.ageGroup)).size).toBe(1)
+    app.sqlite.prepare("DELETE FROM ranking_points WHERE id IN ('elders-a', 'elders-b')").run()
+    app.db.delete(t.rounds).where(eq(t.rounds.id, 'elders-round')).run()
     await app.ok('deleteEvent', [event.id], secretariat)
   })
 

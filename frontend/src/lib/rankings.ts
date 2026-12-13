@@ -1,4 +1,4 @@
-import { Class, type AgeGroup, type Discipline, type RankingPoint } from '@bis/shared'
+import { Class, type AgeGroup, type AgeGroupDef, type Discipline, type RankingPoint } from '@bis/shared'
 
 export interface CategoryFilter {
   ageGroup: AgeGroup
@@ -64,6 +64,20 @@ export function defaultCategory(points: RankingPoint[], prefer: CategoryFilter):
 export function availableClasses(points: RankingPoint[], order: Class[] = Object.values(Class)): Class[] {
   const present = new Set(points.map((p) => p.class))
   return order.filter((c) => present.has(c))
+}
+
+// The age groups to offer for the ids in use, one for each group and its older versions. A deleted group stays
+// offered while something still uses it.
+export function groupsInUse(all: AgeGroupDef[], used: Iterable<string>): AgeGroupDef[] {
+  const familyOf = (g: AgeGroupDef) => g.family ?? g.id
+  const picked = new Map<string, AgeGroupDef>()
+  for (const id of used) {
+    const group = all.find((g) => g.id === id)
+    if (!group) continue
+    const family = familyOf(group)
+    picked.set(family, all.find((g) => !g.retired && familyOf(g) === family) ?? picked.get(family) ?? group)
+  }
+  return all.filter((g) => picked.get(familyOf(g)) === g)
 }
 
 // Every category a competitor has points in

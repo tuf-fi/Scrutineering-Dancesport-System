@@ -1,6 +1,6 @@
 import { AgeGroup, Class, Discipline, type RankingPoint } from '@bis/shared'
 import { describe, expect, it } from 'vitest'
-import { availableClasses, categoriesOf, defaultCategory, rankCategory } from './rankings.ts'
+import { availableClasses, categoriesOf, defaultCategory, rankCategory, groupsInUse } from './rankings.ts'
 
 const J1_E1_LATIN = { ageGroup: AgeGroup.Junior1, class: Class.E1, discipline: Discipline.Latin }
 
@@ -108,5 +108,15 @@ describe('categoriesOf', () => {
       'a',
     )
     expect(cats).toHaveLength(2)
+  })
+})
+
+describe('groupsInUse', () => {
+  const group = (id: string, extra: { family?: string; retired?: boolean } = {}) => ({ id, name: id, short: id, bornFrom: null, bornTo: null, ...extra })
+  const all = [group('youth'), group('old', { retired: true }), group('edited', { retired: true, family: 'live' }), group('live', { family: 'live' })]
+
+  it('offers a deleted group only while it is used, and the live version of an edited one', () => {
+    expect(groupsInUse(all, ['old', 'edited']).map((g) => g.id)).toEqual(['old', 'live'])
+    expect(groupsInUse(all, ['youth']).map((g) => g.id)).toEqual(['youth'])
   })
 })

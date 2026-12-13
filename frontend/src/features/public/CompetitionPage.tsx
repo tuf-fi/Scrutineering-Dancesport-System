@@ -9,6 +9,7 @@ import { useRevealRow } from '../../hooks/useRevealRow.ts'
 import { cn } from '../../lib/cn.ts'
 import { registerPath } from '../../app/nav.ts'
 import { useAuth } from '../../stores/auth.ts'
+import { groupsInUse } from '../../lib/rankings.ts'
 import { HeaderStat, HeaderStats, PublicHeader } from './PublicHeader.tsx'
 import { DISCIPLINE_LABEL, eventCode, eventDanceNames, eventDances, formatDate, todayIso } from '../../lib/format.ts'
 
@@ -16,7 +17,7 @@ const COLS = 'lg:grid-cols-[5rem_minmax(0,1.6fr)_minmax(0,1fr)_7rem_1.5rem]'
 
 // One competition's events; the ones with results link to them
 export function CompetitionPage({ resultsOnly = false }: { resultsOnly?: boolean } = {}) {
-  const { ageGroups, ageGroupLabel } = useCatalog()
+  const { catalog, ageGroups, ageGroupLabel } = useCatalog()
   const { competitionId = '' } = useParams()
   const user = useAuth((s) => s.user)
   const competition = useCompetition(competitionId)
@@ -26,13 +27,16 @@ export function CompetitionPage({ resultsOnly = false }: { resultsOnly?: boolean
   const [query, setQuery] = useState('')
   const [ageGroup, setAgeGroup] = useState('all')
 
+  // The current groups, and any deleted one an event here still uses
+  const offered = groupsInUse(catalog.ageGroups, [...ageGroups.map((g) => g.id), ...(events.data ?? []).map((e) => e.ageGroup)])
+  const familyOf = (id: string) => catalog.ageGroups.find((g) => g.id === id)?.family ?? id
   const needle = query.trim().toLowerCase()
   const rows = [...(events.data ?? [])]
     .sort((a, b) => a.number - b.number)
     .filter((e) => !resultsOnly || withResults.data?.includes(e.id))
     .filter(
       (e) =>
-        (ageGroup === 'all' || e.ageGroup === ageGroup) &&
+        (ageGroup === 'all' || familyOf(e.ageGroup) === familyOf(ageGroup)) &&
         (!needle || `${eventCode(e)} ${eventDances(e)} ${eventDanceNames(e)} ${DISCIPLINE_LABEL[e.discipline]} ${e.class}`.toLowerCase().includes(needle)),
     )
   const { page, setPage, pageSize, total, pageItems } = usePagination(rows, `${ageGroup}|${needle}`)
@@ -95,7 +99,7 @@ export function CompetitionPage({ resultsOnly = false }: { resultsOnly?: boolean
         <SearchField className="col-span-2 sm:col-span-1" label="Search events" value={query} onChange={setQuery} />
         <Select label="Age group" value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)} className="col-span-2 sm:col-span-1">
           <option value="all">All age groups</option>
-          {ageGroups.map((a) => (
+          {offered.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>

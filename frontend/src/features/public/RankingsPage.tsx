@@ -9,7 +9,7 @@ import { usePagination } from '../../hooks/usePagination.ts'
 import { useRevealRow } from '../../hooks/useRevealRow.ts'
 import { HeaderStat, HeaderStats, PublicHeader } from './PublicHeader.tsx'
 import { DISCIPLINE_LABEL, competitorName } from '../../lib/format.ts'
-import { availableClasses, defaultCategory, rankCategory, type RankingRow } from '../../lib/rankings.ts'
+import { availableClasses, defaultCategory, rankCategory, type RankingRow, groupsInUse } from '../../lib/rankings.ts'
 import { cn } from '../../lib/cn.ts'
 
 interface Row extends RankingRow {
@@ -35,14 +35,12 @@ export function RankingsPage() {
   const teams = useTeams()
 
   const classes = useMemo(() => availableClasses(points.data ?? [], (catalog.classes ?? classDefs).map((c) => c.name)), [points.data, catalog.classes, classDefs])
-  // Only the age groups that have standings are offered; a retired version counts as its family
-  const ageGroups = useMemo(() => {
-    // Until the points arrive every group is listed, so the filter does not jump when they do
-    if (!points.data) return allGroups
-    const familyOf = (id: string) => catalog.ageGroups.find((g) => g.id === id)?.family ?? id
-    const present = new Set(points.data.map((p) => familyOf(p.ageGroup)))
-    return allGroups.filter((g) => present.has(g.family ?? g.id))
-  }, [points.data, allGroups, catalog.ageGroups])
+  // Only the age groups that have standings are offered, deleted ones included.
+  // Until the points arrive every group is listed, so the filter does not jump when they do
+  const ageGroups = useMemo(
+    () => (points.data ? groupsInUse(catalog.ageGroups, points.data.map((p) => p.ageGroup)) : allGroups),
+    [points.data, allGroups, catalog.ageGroups],
+  )
   const firstClass = classDefs[0]?.name ?? Class.E1
   const preferredAge = ageGroups.find((g) => g.id === AgeGroup.Junior1)?.id ?? ageGroups[0]?.id ?? allGroups[0]?.id ?? ''
   const start = defaultCategory(points.data ?? [], { discipline: Discipline.Latin, ageGroup: preferredAge as AgeGroup, class: firstClass as Class })
