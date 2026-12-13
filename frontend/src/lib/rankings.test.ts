@@ -1,6 +1,6 @@
 import { AgeGroup, Class, Discipline, type RankingPoint } from '@bis/shared'
 import { describe, expect, it } from 'vitest'
-import { availableClasses, categoriesOf, rankCategory } from './rankings.ts'
+import { availableClasses, categoriesOf, defaultCategory, rankCategory } from './rankings.ts'
 
 const J1_E1_LATIN = { ageGroup: AgeGroup.Junior1, class: Class.E1, discipline: Discipline.Latin }
 
@@ -16,6 +16,20 @@ const point = (
   points,
   ...J1_E1_LATIN,
   ...over,
+})
+
+describe('defaultCategory', () => {
+  const prefer = J1_E1_LATIN
+
+  it('keeps the preferred category when it has points', () => {
+    expect(defaultCategory([point('a', 5, { class: Class.C }), point('b', 5)], prefer)).toEqual(J1_E1_LATIN)
+  })
+
+  it('moves to the category that has points, so the page is never opened on an empty one', () => {
+    const only = point('a', 5, { ageGroup: AgeGroup.Youth, class: Class.C, discipline: Discipline.Standard })
+    expect(defaultCategory([only], prefer)).toEqual({ ageGroup: AgeGroup.Youth, class: Class.C, discipline: Discipline.Standard })
+    expect(defaultCategory([], prefer)).toBeUndefined()
+  })
 })
 
 describe('rankCategory', () => {

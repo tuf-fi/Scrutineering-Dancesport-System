@@ -90,6 +90,19 @@ function eventScrutineer(ctx: Ctx, rounds: Array<{ recallNumber: number | null; 
   return active.length === 1 ? active[0]!.name : ''
 }
 
+// Marks an approved round published, records it and tells the screens
+function publishApproved(ctx: Ctx, round: typeof t.rounds.$inferSelect) {
+  const event = getEventRow(ctx, round.eventId)
+  ctx.db.update(t.rounds).set({ status: 'published', publishedAt: now() }).where(eq(t.rounds.id, round.id)).run()
+  record(ctx.db, actor(ctx).id, 'Published round', `Event ${event.number}, ${round.type}`, { before: { status: 'approved' }, after: { status: 'published' } })
+  // A published final counts towards the standings, whatever was stored when it was approved
+  if (round.recallNumber === null) recomputeEventPoints(ctx, event.id)
+  ctx.defer(() => {
+    ctx.hub.published({ competitionId: event.competitionId, eventId: event.id, roundId: round.id })
+    if (round.recallNumber === null) ctx.hub.rankings()
+  })
+}
+
 // Couples the chairperson took out of a recall or put into it
 function overridesOf(ctx: Ctx, roundId: string) {
   return new Map(ctx.db.select().from(t.recallOverrides).where(eq(t.recallOverrides.roundId, roundId)).all().map((o) => [o.competitorId, o]))
@@ -463,16 +476,24 @@ export const scrutiny = {
   },
 
   publishRound(ctx: Ctx, roundId: string): void {
-    const user = actor(ctx)
     const round = getRoundRow(ctx, roundId)
-    const event = getEventRow(ctx, round.eventId)
     if (round.status !== 'approved') return fail('Approve the round before publishing it.', 409)
-    ctx.db.update(t.rounds).set({ status: 'published', publishedAt: now() }).where(eq(t.rounds.id, roundId)).run()
-    record(ctx.db, user.id, 'Published round', `Event ${event.number}, ${round.type}`, { before: { status: 'approved' }, after: { status: 'published' } })
-    ctx.defer(() => {
-      ctx.hub.published({ competitionId: event.competitionId, eventId: event.id, roundId })
-      if (round.recallNumber === null) ctx.hub.rankings()
-    })
+    publishApproved(ctx, round)
+  },
+
+  // Publishes every approved final of a competition, and the approved earlier rounds too when asked: those make every adjudicator's marks public
+  publishRounds(ctx: Ctx, competitionId: string, includeEarlier?: boolean): { published: number } {
+    found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, competitionId)).get(), 'Competition')
+    const approved = ctx.db
+      .select({ round: t.rounds })
+      .from(t.rounds)
+      .innerJoin(t.events, eq(t.events.id, t.rounds.eventId))
+      .where(and(eq(t.events.competitionId, competitionId), eq(t.rounds.status, 'approved')))
+      .all()
+      .map((r) => r.round)
+      .filter((r) => includeEarlier === true || r.recallNumber === null)
+    ctx.db.transaction(() => approved.forEach((round) => publishApproved(ctx, round)))
+    return { published: approved.length }
   },
 
   getAnnouncements: (ctx: Ctx) => announcements(ctx),

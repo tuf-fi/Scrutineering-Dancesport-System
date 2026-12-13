@@ -356,6 +356,14 @@ export function publishRoundResults(actorId: string, roundId: string): void {
   round.status = RoundStatus.Published
 }
 
+export function publishApprovedRounds(actorId: string, competitionId: string, includeEarlier: boolean): number {
+  actorWithRole(actorId, Role.Admin, 'admin')
+  const ids = new Set(events.filter((e) => e.competitionId === competitionId).map((e) => e.id))
+  const due = rounds.filter((r) => ids.has(r.eventId) && statusOf(r) === RoundStatus.Approved && (includeEarlier || r.recallNumber === null))
+  due.forEach((r) => publishRoundResults(actorId, r.id))
+  return due.length
+}
+
 // The public sheet of a published event, as the server builds it
 export function eventReport(eventId: string): EventReport {
   const event = found(events.find((e) => e.id === eventId), 'Event')

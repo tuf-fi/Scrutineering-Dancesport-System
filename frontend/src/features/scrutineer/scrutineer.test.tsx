@@ -91,7 +91,7 @@ describe('results', () => {
     const link = await screen.findByRole('link', { name: 'Print summary' })
     expect(link).toHaveAttribute('href', expect.stringContaining('/print/recall/'))
 
-    const select = screen.getByLabelText('Round')
+    const select = screen.getByLabelText('Event')
     const pending = within(select).getAllByRole('option').find((o) => /E13/.test(o.textContent ?? '') && /Round 1/.test(o.textContent ?? ''))
     expect(pending).toBeDefined()
     await userEvent.selectOptions(select, pending!)
@@ -179,9 +179,27 @@ describe('results', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Publish results' })).not.toBeInTheDocument())
   })
 
+  it('lets the results be filtered by competition, with one Event list', async () => {
+    renderApp('/admin/results', Role.Admin, admin)
+    const competition = await screen.findByLabelText('Competition')
+    await waitFor(() =>
+      expect(within(competition).queryAllByRole('option').map((o) => o.textContent)).toEqual(
+        expect.arrayContaining(['Sorsogon Dancesport Open 2026', 'Legazpi Dancesport Cup 2026', 'Naga Dancesport Invitational 2025']),
+      ),
+    )
+    const event = await screen.findByLabelText('Event')
+    await waitFor(() => expect(within(event).getAllByRole('option').length).toBeGreaterThan(1))
+    expect(screen.queryByLabelText('Round')).not.toBeInTheDocument()
+    // Another competition is shown, and the filters stay even when it has no rounds
+    await userEvent.selectOptions(competition, 'Naga Dancesport Invitational 2025')
+    expect(await screen.findByLabelText('Competition')).toHaveValue(within(competition).getByRole('option', { name: 'Naga Dancesport Invitational 2025' }).getAttribute('value'))
+    expect(await screen.findByRole('heading', { name: 'Results' })).toBeInTheDocument()
+    expect(screen.getByText("Each adjudicator's marks and how the round works out.")).toBeInTheDocument()
+  })
+
   it('shows a final as a placings matrix with majority columns and no buttons for the chairperson', async () => {
     renderApp('/scrutineer/results', Role.Chairperson, chairperson)
-    const select = await screen.findByLabelText('Round')
+    const select = await screen.findByLabelText('Event')
     await waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1))
     const final = within(select).getAllByRole('option').find((o) => /Final/.test(o.textContent ?? '') && /E12/.test(o.textContent ?? ''))!
     await userEvent.selectOptions(select, final)

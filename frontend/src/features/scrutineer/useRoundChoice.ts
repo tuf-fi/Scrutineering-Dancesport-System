@@ -8,9 +8,11 @@ import { useAuth } from '../../stores/auth.ts'
 // The round a scrutineer screen shows: the one in the address, otherwise the round on the floor, otherwise the round that is
 // open or next in this competition, so a screen is never left waiting for a round that is not there
 // pin: keep the shown round in the address, so it stays put when the floor clears (e.g. after approving)
-export function useRoundChoice(pin = false) {
+// filters: the screen also lets the competition be chosen, kept in the address
+export function useRoundChoice(pin = false, filters = false) {
   const [params, setParams] = useSearchParams()
-  const { competitionId } = useCompetitionChoice(null)
+  const now = useCompetitionChoice(null)
+  const { list: competitions, competitionId } = useCompetitionChoice(filters ? params.get('competition') : null)
   const rounds = useCompetitionRounds(competitionId ?? '')
   const current = useCurrentRoundId()
   const role = useAuth((s) => s.user?.role)
@@ -20,7 +22,8 @@ export function useRoundChoice(pin = false) {
   const entries = useCompetitionEntries(competitionId ?? '')
   const plan = usePlanRounds()
   const tried = useRef('')
-  const mayPlan = role === Role.Scrutineer || role === Role.Chairperson
+  // Only the competition running now gets its rounds planned, not one picked from the past
+  const mayPlan = (role === Role.Scrutineer || role === Role.Chairperson) && competitionId === now.competitionId
   useEffect(() => {
     if (!mayPlan || !competitionId || !events.data || !entries.data || !rounds.data) return
     const planned = new Set(rounds.data.map((r) => r.eventId))
@@ -46,6 +49,15 @@ export function useRoundChoice(pin = false) {
 
   const asked = params.get('round')
   const list = rounds.data ?? []
+  const change = (patch: Record<string, string | null>) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p)
+        for (const [key, value] of Object.entries(patch)) value ? next.set(key, value) : next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
   const inList = (id: string | null | undefined) => (id && list.some((r) => r.roundId === id) ? id : null)
   const ordered = [...list].sort((a, b) => a.eventNumber - b.eventNumber)
   const open = ordered.find((r) => r.status === RoundStatus.Marking || r.status === RoundStatus.Review)
@@ -54,7 +66,7 @@ export function useRoundChoice(pin = false) {
   const roundId = picked ?? open?.roundId ?? next?.roundId ?? ordered.at(-1)?.roundId ?? ''
 
   useEffect(() => {
-    if (pin && !asked && roundId) setParams({ round: roundId }, { replace: true })
+    if (pin && !asked && roundId) setParams((p) => new URLSearchParams([...p.entries(), ['round', roundId]]), { replace: true })
   }, [pin, asked, roundId, setParams])
 
   return {
@@ -69,7 +81,9 @@ export function useRoundChoice(pin = false) {
     roundId,
     floorId: current.data ?? '',
     row: list.find((r) => r.roundId === roundId),
-    setRoundId: (id: string) => setParams({ round: id }, { replace: true }),
+    setRoundId: (id: string) => change({ round: id }),
+    competitions,
+    setCompetitionId: (id: string) => change({ competition: id, round: null }),
     // The admin does not run or approve rounds, only publishes them; the chairperson can do everything else the scrutineer can
     readOnly: role === Role.Admin,
     isAdmin: role === Role.Admin,

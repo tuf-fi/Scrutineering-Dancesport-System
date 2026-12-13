@@ -288,6 +288,7 @@ const access: Record<string, Access> = {
   revokeExcuse: CHAIRPERSON,
   // Only the admin makes results public
   publishRound: ADMIN,
+  publishRounds: ADMIN,
   getResultsRelease: [Role.Admin, Role.Scrutineer, Role.Chairperson],
   revealResults: ADMIN,
   confirmTieDecision: CHAIRPERSON,

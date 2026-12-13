@@ -3,8 +3,8 @@ import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { SkatingTables } from '../../components/SkatingTables.tsx'
 import { RoundStatusBadge } from '../../components/RoundStatusBadge.tsx'
-import { Button, ButtonLink, Dialog, ErrorState, PageHeader, SkeletonList, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
-import { useApproveRound, useFinalTie, usePublishRound, useRequestRoundApproval, useSkatingTable } from '../../hooks/index.ts'
+import { Button, ButtonLink, Dialog, ErrorState, PageHeader, Select, SkeletonList, Toolbar, ToolbarActions, toast } from '../../components/ui/index.ts'
+import { useApproveRound, useFinalTie, usePublishRound, usePublishRounds, useRequestRoundApproval, useSkatingTable } from '../../hooks/index.ts'
 import { ExcusePanel } from './ExcusePanel.tsx'
 import { FinalTieSection } from './FinalTieSection.tsx'
 import { ResultsRelease } from './ResultsRelease.tsx'
@@ -13,17 +13,39 @@ import { RoundSelect } from './RoundSelect.tsx'
 import { useRoundChoice } from './useRoundChoice.ts'
 
 export function ResultsPage() {
-  const { competitionId, rounds, list, roundId, row, setRoundId, readOnly, isAdmin, isChairperson, noRounds } = useRoundChoice(true)
+  const { competitionId, competitions, setCompetitionId, rounds, list, roundId, row, setRoundId, readOnly, isAdmin, isChairperson, noRounds } = useRoundChoice(true, true)
   const skating = useSkatingTable(roundId)
   const undecided = row?.status === RoundStatus.Marking || row?.status === RoundStatus.Review
   const finalTie = useFinalTie(roundId, Boolean(row) && row?.recallNumber === null && undecided)
   const approve = useApproveRound()
   const send = useRequestRoundApproval()
   const publish = usePublishRound()
+  const publishAll = usePublishRounds()
+  const [publishingAll, setPublishingAll] = useState(false)
+  const [includeEarlier, setIncludeEarlier] = useState(false)
   const [confirming, setConfirming] = useState<'approve' | 'send' | 'publish' | null>(null)
 
   if (rounds.isError || skating.isError) return <ErrorState onRetry={() => void Promise.all([rounds.refetch(), skating.refetch()])} />
-  if (noRounds) return <NoRounds title="Results" description="Each adjudicator's marks and how the round works out." canPlan={!readOnly} />
+  const all = rounds.data ?? []
+  const approved = all.filter((r) => r.status === RoundStatus.Approved)
+  const approvedFinals = approved.filter((r) => r.recallNumber === null).length
+  const approvedEarlier = approved.length - approvedFinals
+  const competitionFilter = (
+    <Select label="Competition" value={competitionId} onChange={(e) => setCompetitionId(e.target.value)}>
+      {competitions.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </Select>
+  )
+  if (noRounds) {
+    return (
+      <NoRounds title="Results" description="Each adjudicator's marks and how the round works out." canPlan={!readOnly}>
+        <Toolbar>{competitionFilter}</Toolbar>
+      </NoRounds>
+    )
+  }
 
   const status = row?.status
   // The scrutineer sends the round over; only the chairperson approves it
@@ -63,7 +85,8 @@ export function ResultsPage() {
       />
       <ResultsRelease competitionId={competitionId} />
       <Toolbar>
-        <RoundSelect rounds={list} value={roundId} onChange={setRoundId} />
+        {competitionFilter}
+        <RoundSelect label="Event" rounds={list} value={roundId} onChange={setRoundId} />
         <ToolbarActions>
           {row && isFinal && !decided && status !== RoundStatus.Pending ? (
             <Button className="rounded-lg" onClick={() => toast.info('The final results can be printed once the chairperson has approved them.')}>
@@ -103,6 +126,11 @@ export function ResultsPage() {
               <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
             </Button>
           )}
+          {isAdmin && approvedFinals + approvedEarlier > 0 && (
+            <Button variant="secondary" onClick={() => setPublishingAll(true)}>
+              Publish all ({approvedFinals + (includeEarlier ? approvedEarlier : 0)})
+            </Button>
+          )}
           {action && (
             <Button disabled={action === 'send' && sent} onClick={() => setConfirming(action)}>
               {action === 'approve' ? 'Approve results' : action === 'send' ? (sent ? 'Sent to chairperson' : 'Send to chairperson') : 'Publish results'}
@@ -139,6 +167,50 @@ export function ResultsPage() {
           )}
         </>
       )}
+
+      <Dialog
+        open={publishingAll}
+        onClose={() => setPublishingAll(false)}
+        title="Publish all approved results?"
+        description={`${approvedFinals} approved ${approvedFinals === 1 ? 'final becomes' : 'finals become'} public on the website and the compere screen, with everyone’s place and the standings points. Rounds that are not approved yet are left as they are.`}
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setPublishingAll(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={publishAll.isPending || approvedFinals + (includeEarlier ? approvedEarlier : 0) === 0}
+              onClick={() =>
+                publishAll.mutate(
+                  { competitionId, includeEarlier },
+                  {
+                    onSuccess: ({ published }) => {
+                      toast.success(`Published ${published} ${published === 1 ? 'round' : 'rounds'}`)
+                      setPublishingAll(false)
+                    },
+                    onError: (e) => {
+                      setPublishingAll(false)
+                      toast.error(e.message)
+                    },
+                  },
+                )
+              }
+            >
+              {publishAll.isPending ? 'Publishing…' : 'Publish all'}
+            </Button>
+          </>
+        }
+      >
+        {approvedEarlier > 0 && (
+          <label className="flex cursor-pointer items-start gap-3 text-small text-neutral-900">
+            <input type="checkbox" checked={includeEarlier} onChange={(e) => setIncludeEarlier(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-neutral-900" />
+            <span className="flex flex-col">
+              Also publish {approvedEarlier} approved earlier {approvedEarlier === 1 ? 'round' : 'rounds'}
+              <span className="text-neutral-600">This makes every adjudicator’s marks for those rounds public.</span>
+            </span>
+          </label>
+        )}
+      </Dialog>
 
       <Dialog
         open={confirming !== null}

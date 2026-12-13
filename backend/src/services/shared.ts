@@ -655,7 +655,7 @@ export const catalogOf = (ctx: Ctx): Catalog => ({
     .sort(byAge),
 })
 
-export const pointsRows = (ctx: Ctx): PointsRow[] =>
+export const pointsRows = (ctx: Pick<Ctx, 'db'>): PointsRow[] =>
   ctx.db
     .select()
     .from(t.pointsTable)

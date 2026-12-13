@@ -49,6 +49,17 @@ export function rankCategory(points: RankingPoint[], filter: CategoryFilter): Ra
   })
 }
 
+// The category the standings open on: the preferred one when it has points, else the nearest one that does, so the page never
+// opens on an empty category (or a class the dropdown does not offer) while points exist elsewhere
+export function defaultCategory(points: RankingPoint[], prefer: CategoryFilter): CategoryFilter | undefined {
+  const row =
+    points.find((p) => matches(p, prefer)) ??
+    points.find((p) => p.discipline === prefer.discipline && p.ageGroup === prefer.ageGroup) ??
+    points.find((p) => p.discipline === prefer.discipline) ??
+    points[0]
+  return row && { ageGroup: row.ageGroup, class: row.class, discipline: row.discipline }
+}
+
 // Classes that have any ranking data, in the order given (the usual E1, D, C, B, A unless the admin changed them)
 export function availableClasses(points: RankingPoint[], order: Class[] = Object.values(Class)): Class[] {
   const present = new Set(points.map((p) => p.class))

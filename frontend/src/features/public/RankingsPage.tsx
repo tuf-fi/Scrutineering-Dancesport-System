@@ -9,7 +9,7 @@ import { usePagination } from '../../hooks/usePagination.ts'
 import { useRevealRow } from '../../hooks/useRevealRow.ts'
 import { HeaderStat, HeaderStats, PublicHeader } from './PublicHeader.tsx'
 import { DISCIPLINE_LABEL, competitorName } from '../../lib/format.ts'
-import { availableClasses, rankCategory, type RankingRow } from '../../lib/rankings.ts'
+import { availableClasses, defaultCategory, rankCategory, type RankingRow } from '../../lib/rankings.ts'
 import { cn } from '../../lib/cn.ts'
 
 interface Row extends RankingRow {
@@ -43,10 +43,12 @@ export function RankingsPage() {
     const present = new Set(points.data.map((p) => familyOf(p.ageGroup)))
     return allGroups.filter((g) => present.has(g.family ?? g.id))
   }, [points.data, allGroups, catalog.ageGroups])
-  const discipline = parse(params.get('discipline'), Object.values(Discipline), Discipline.Latin)
-  const ageGroup = parse(params.get('age'), ageGroups.map((g) => g.id), ageGroups.find((g) => g.id === AgeGroup.Junior1)?.id ?? ageGroups[0]?.id ?? allGroups[0]?.id ?? '')
   const firstClass = classDefs[0]?.name ?? Class.E1
-  const cls = parse(params.get('class'), classes.length ? classes : [firstClass], firstClass)
+  const preferredAge = ageGroups.find((g) => g.id === AgeGroup.Junior1)?.id ?? ageGroups[0]?.id ?? allGroups[0]?.id ?? ''
+  const start = defaultCategory(points.data ?? [], { discipline: Discipline.Latin, ageGroup: preferredAge as AgeGroup, class: firstClass as Class })
+  const discipline = parse(params.get('discipline'), Object.values(Discipline), start?.discipline ?? Discipline.Latin)
+  const ageGroup = parse(params.get('age'), ageGroups.map((g) => g.id), start?.ageGroup ?? preferredAge)
+  const cls = parse(params.get('class'), classes.length ? classes : [firstClass], start?.class ?? classes[0] ?? firstClass)
 
   const set = (key: string) => (value: string) =>
     setParams(

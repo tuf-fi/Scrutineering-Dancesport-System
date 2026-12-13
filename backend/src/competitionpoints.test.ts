@@ -42,4 +42,17 @@ describe('ranking events', () => {
     await app.ok('saveEvent', [competitionId, { ...input, usesPoints: true }, id], admin)
     expect(count()).toBeGreaterThan(0)
   })
+
+  it('shows on the public standings as soon as a published event is turned on, with no other step', async () => {
+    const guest = () => app.ok<RankingPoint[]>('getRankingPoints', [{}])
+    const row = app.sqlite
+      .prepare(`SELECT p.event_id AS id FROM ranking_points p JOIN rounds r ON r.event_id = p.event_id AND r.type = 'final' AND r.status = 'published' LIMIT 1`)
+      .get() as { id: string }
+    const { id, competitionId, ...input } = await app.ok<Event>('getEvent', [row.id], admin)
+    const shown = (await guest()).length
+    await app.ok('saveEvent', [competitionId, { ...input, usesPoints: false }, id], admin)
+    expect((await guest()).length).toBeLessThan(shown)
+    await app.ok('saveEvent', [competitionId, { ...input, usesPoints: true }, id], admin)
+    expect((await guest()).length).toBe(shown)
+  })
 })

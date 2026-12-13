@@ -328,6 +328,7 @@ export const revokeExcuse = (_actorId: string, eventId: string, competitorId: st
 export const requestRoundApproval = (_actorId: string, roundId: string) => call<void>('requestRoundApproval', roundId)
 export const setRecallOverride = (_actorId: string, roundId: string, competitorId: string, action: 'add' | 'remove' | 'clear', reason: string) =>
   call<void>('setRecallOverride', roundId, competitorId, action, reason)
+export const publishRounds = (_actorId: string, competitionId: string, includeEarlier?: boolean) => call<{ published: number }>('publishRounds', competitionId, includeEarlier)
 export const publishRound = (_actorId: string, roundId: string) => call<void>('publishRound', roundId)
 export const getResultsRelease = (competitionId: string) => call<ResultsRelease>('getResultsRelease', competitionId)
 export const revealResults = (_actorId: string, competitionId: string) => call<void>('revealResults', competitionId)

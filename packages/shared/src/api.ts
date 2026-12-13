@@ -128,6 +128,7 @@ export const API_FUNCTIONS = [
   'deleteCoach',
   'proposeTieDecision',
   'publishRound',
+  'publishRounds',
   'resetStaffPassword',
   'revokeSessions',
   'changeMyStaffPassword',

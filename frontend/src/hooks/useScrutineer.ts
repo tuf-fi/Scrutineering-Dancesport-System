@@ -60,7 +60,7 @@ export const useSetAdvancementRules = (competitionId: string) => {
   })
 }
 
-function useWrite<TVars>(mutationFn: (vars: TVars) => Promise<void>, invalidates: string[]) {
+function useWrite<TVars, TResult = void>(mutationFn: (vars: TVars) => Promise<TResult>, invalidates: string[]) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
@@ -128,6 +128,9 @@ export const useSetRecallOverride = () =>
 
 export const usePublishRound = () =>
   useWrite((roundId: string) => api.publishRound(actor(), roundId), ['competition-rounds', 'round', 'rounds', 'skating', 'recall'])
+
+export const usePublishRounds = () =>
+  useWrite((v: { competitionId: string; includeEarlier: boolean }) => api.publishRounds(actor(), v.competitionId, v.includeEarlier), ['competition-rounds', 'round', 'rounds', 'skating', 'recall'])
 
 export const useResultsRelease = (competitionId: string) =>
   useQuery({

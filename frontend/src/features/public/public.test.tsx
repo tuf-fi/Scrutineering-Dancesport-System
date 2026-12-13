@@ -1,6 +1,8 @@
+import { AgeGroup, Class, Discipline } from '@bis/shared'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import * as api from '../../api/index.ts'
 import { generateProgram, getCompetitors, getEntriesByBackNumber, getProgram, setProgramPosted, setProgramStart } from '../../mocks/api.ts'
 import { renderApp } from '../../test-utils.tsx'
 
@@ -117,6 +119,22 @@ describe('rankings page', () => {
     await userEvent.clear(screen.getByLabelText('Search'))
     await userEvent.type(screen.getByLabelText('Search'), 'zzzz-nobody')
     expect(await screen.findByText('No competitors match "zzzz-nobody"')).toBeInTheDocument()
+  })
+
+  it('opens on a category that has points even when it is not Latin, Junior I or the first class', async () => {
+    const [someone] = await getCompetitors()
+    vi.spyOn(api, 'getRankingPoints').mockResolvedValue([
+      { id: 'rp-only', competitorId: someone!.id, competitionId: 'comp-x', ageGroup: AgeGroup.Youth, class: Class.C, discipline: Discipline.Standard, points: 200 },
+    ])
+    try {
+      renderApp('/standings')
+      await waitFor(() => expect(screen.getByLabelText('Class')).toHaveValue('C'))
+      expect(screen.getByLabelText('Discipline')).toHaveValue('standard')
+      expect(screen.getByLabelText('Age group')).toHaveValue('youth')
+      expect((await rowsOf()).length).toBe(1)
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 
   it('shows an empty state for a category with no rankings', async () => {

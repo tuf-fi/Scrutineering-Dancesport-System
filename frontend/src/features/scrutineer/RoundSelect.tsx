@@ -9,12 +9,15 @@ export function RoundSelect({
   value,
   onChange,
   inline = false,
+  label = 'Round',
 }: {
   rounds: RoundRow[]
   value: string
   onChange: (roundId: string) => void
   // Borderless and light-on-dark, for the header of a dark panel
   inline?: boolean
+  // What the dropdown is called: each option is an event with its round
+  label?: string
 }) {
   const options = [...rounds]
     .sort((a, b) => a.eventNumber - b.eventNumber)
@@ -41,7 +44,7 @@ export function RoundSelect({
   }
   return (
     <div className="w-full sm:w-80">
-      <Select label="Round" value={value} onChange={(e) => onChange(e.target.value)} disabled={rounds.length === 0}>
+      <Select label={label} value={value} onChange={(e) => onChange(e.target.value)} disabled={rounds.length === 0}>
         {options}
       </Select>
     </div>

@@ -158,6 +158,7 @@ import {
   heatAssignments,
   proposeTie,
   publishRoundResults,
+  publishApprovedRounds,
   recallTable,
   roundRows,
   saveHeatAssignments,
@@ -1740,6 +1741,13 @@ export const setRecallOverride = (actorId: string, roundId: string, competitorId
   settle<void>(() => {
     setOverride(actorId, roundId, competitorId, action, reason)
     record(actorId, `Recall change: ${action}`, roundId)
+  })
+
+export const publishRounds = (actorId: string, competitionId: string, includeEarlier?: boolean) =>
+  settle<{ published: number }>(() => {
+    const published = publishApprovedRounds(actorId, competitionId, includeEarlier === true)
+    record(actorId, 'Published rounds', competitionId)
+    return { published }
   })
 
 export const publishRound = (actorId: string, roundId: string) =>
