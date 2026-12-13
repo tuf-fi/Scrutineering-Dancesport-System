@@ -54,6 +54,15 @@ import {
 const competitionRow = (ctx: Ctx, id: string) =>
   found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, id)).get(), 'Competition')
 
+// Nobody dances without a back number: heats and the floor are read by number
+function requireBackNumbers(ctx: Ctx, competitionId: string, ids: string[]) {
+  const numbers = backNumbers(ctx, competitionId, ids)
+  const missing = ids.filter((id) => numbers.get(id) == null)
+  if (missing.length === 0) return
+  const names = ctx.db.select().from(t.competitors).where(inArray(t.competitors.id, missing)).all().map((c) => c.names.join(' & '))
+  fail(`${missing.length === 1 ? 'A competitor has' : `${missing.length} competitors have`} no back number: ${names.join(', ')}. Give them one first.`, 409)
+}
+
 // The first heat a final is danced in: finals are one group
 export const groupsFor = (ctx: Ctx, round: { type: string; eventId: string }, ids: string[]) =>
   round.type === 'final' ? [ids] : splitIntoHeats(ctx, competitionIdOf(ctx, round.eventId), ids)
@@ -181,9 +190,10 @@ export const rounds = {
     if (openRedance(ctx, roundId)) return fail('A redance is waiting for its marks, so the heats cannot change.', 409)
     const field = new Set(fieldOf(ctx, round))
     if (field.size === 0) return fail('This round has no competitors yet. Approve the previous round first.', 409)
+    requireBackNumbers(ctx, competitionIdOf(ctx, round.eventId), [...field])
     const list = Array.isArray(assignments) ? assignments : []
     if (list.length !== field.size || list.some((a) => !field.has(a.competitorId)) || new Set(list.map((a) => a.competitorId)).size !== field.size) {
-      return fail('Every competitor in the round needs a heat.')
+      return fail('Every competitor in the round needs a heat.', 409)
     }
     const numbers = [...new Set(list.map((a) => a.heat))].sort((a, b) => a - b)
     if (numbers.some((n) => !Number.isInteger(n) || n < 1)) return fail('Heat numbers start at 1.')
@@ -231,6 +241,7 @@ export const rounds = {
 
     const field = fieldOf(ctx, round)
     if (field.length === 0) return fail('Nobody is entered in this round.', 409)
+    requireBackNumbers(ctx, event.competitionId, field)
     const unpaid = unpaidEntries(ctx, event.id)
     if (unpaid > 0) {
       return fail(`${unpaid} ${unpaid === 1 ? 'entry in this event has' : 'entries in this event have'} not been paid. Record the payment or scratch the entry first.`, 409)

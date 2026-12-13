@@ -61,6 +61,31 @@ describe('only paid entries dance', () => {
   })
 })
 
+describe('a competitor without a back number', () => {
+  it('stops the round from starting and names who is missing one', async () => {
+    const scrutineer = await floor.signIn.staff('scrutineer')
+    const target = floor.sqlite
+      .prepare(
+        `SELECT r.id AS roundId, ev.competition_id AS competitionId, e.competitor_id AS competitorId, cc.back_number AS backNumber FROM rounds r
+         JOIN entries e ON e.event_id = r.event_id JOIN events ev ON ev.id = r.event_id
+         JOIN competition_competitors cc ON cc.competition_id = ev.competition_id AND cc.competitor_id = e.competitor_id
+         WHERE r.status = 'pending' AND r.position = 1 AND e.scratched = 0 LIMIT 1`,
+      )
+      .get() as { roundId: string; competitionId: string; competitorId: string; backNumber: number }
+    floor.sqlite.prepare('update rounds set on_floor_at = null').run()
+    const clear = (n: number | null) =>
+      floor.sqlite.prepare('update competition_competitors set back_number = ? where competition_id = ? and competitor_id = ?').run(n, target.competitionId, target.competitorId)
+
+    clear(null)
+    const refused = await floor.call('startRound', [target.roundId], scrutineer)
+    expect(refused.status).toBe(409)
+    expect(refused.error).toMatch(/no back number/)
+
+    clear(target.backNumber)
+    expect((await floor.call('startRound', [target.roundId], scrutineer)).error ?? '').not.toMatch(/no back number/)
+  })
+})
+
 describe('a competition that does not need payment', () => {
   it('starts a round even when entries still carry unpaid payments from before', async () => {
     const scrutineer = await floor.signIn.staff('scrutineer')

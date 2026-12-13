@@ -153,8 +153,14 @@ export function usePlanRounds() {
 }
 
 // Puts a round on the adjudicators' phones
-export const useStartRound = () =>
-  useWrite((roundId: string) => api.startRound(actor(), roundId), ['competition-rounds', 'round', 'rounds', 'current-round', 'live-submissions'])
+export const useStartRound = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (roundId: string) => api.startRound(actor(), roundId),
+    meta: { silent: true }, // RoundsPage words each refusal itself
+    onSuccess: () => Promise.all(['competition-rounds', 'round', 'rounds', 'current-round', 'live-submissions'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
+  })
+}
 
 // The redances of a round: heats danced again
 export const useRedances = (roundId: string) => useQuery({ queryKey: ['redances', roundId], queryFn: () => api.getRedances(roundId), enabled: roundId !== '' })

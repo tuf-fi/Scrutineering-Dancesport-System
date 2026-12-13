@@ -1,4 +1,14 @@
-import { Toaster as Sonner } from 'sonner'
+import { Toaster as Sonner, toast as sonner } from 'sonner'
+
+// Errors and warnings use their message as the id, so the same message never stacks twice
+export const toast = Object.assign(
+  (...args: Parameters<typeof sonner>) => sonner(...args),
+  sonner,
+  {
+    error: (message: Parameters<typeof sonner.error>[0], data?: Parameters<typeof sonner.error>[1]) => sonner.error(message, { id: String(message), ...data }),
+    warning: (message: Parameters<typeof sonner.warning>[0], data?: Parameters<typeof sonner.warning>[1]) => sonner.warning(message, { id: String(message), ...data }),
+  },
+)
 
 // Mount once near the app root; fire toasts with `toast` from components/ui
 export function Toaster() {
