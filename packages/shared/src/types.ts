@@ -26,6 +26,9 @@ export interface Competition {
   organizer: string
   // Who runs the scoring and results, printed as the Executor on result sheets; empty means the organizer
   executor?: string
+  // Printed on the event reports: names picked from the Scrutineer and Chairperson of Adjudicators accounts, kept as text so they stay if an account is deleted
+  scrutineer?: string
+  chiefOfAdjudicator?: string
   // YYYY-MM-DD; after these the secretariat is warned that an entry is late or unpaid
   entryDeadline?: string | null
   feeDeadline?: string | null
@@ -86,8 +89,6 @@ export interface Event {
   province?: string
   // What the adjudicators may use in this event, shown under their numbers; empty uses the standard text for the age group
   syllabus?: string
-  // The Chief of Adjudicator on the event report: a Chairperson of Adjudicators name saved as text, so it stays if the account is removed
-  chiefOfAdjudicator?: string
   // Whether its results count towards the rankings; a missing value counts as on
   usesPoints?: boolean
   // The competition fee that prices it; an event without one cannot be entered when payment is required
@@ -1363,6 +1364,12 @@ export interface EventReportRound {
       recalled: boolean | null
     }
   >
+}
+
+// The role accounts an admin can pick from for a competition's Scrutineer and Chief of Adjudicator
+export interface OfficialChoices {
+  scrutineers: string[]
+  chiefsOfAdjudicator: string[]
 }
 
 export interface EventReport {

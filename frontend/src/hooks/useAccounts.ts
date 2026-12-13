@@ -15,8 +15,6 @@ export function useSavePaymentSettings() {
   })
 }
 
-export const useChiefOfAdjudicatorChoices = () => useQuery({ queryKey: ['chief-of-adjudicator-choices'], queryFn: api.getChiefOfAdjudicatorChoices })
-
 export const useCompetitionFees = (competitionId: string | undefined) =>
   useQuery({ queryKey: ['competition-fees', competitionId], queryFn: () => api.getCompetitionFees(competitionId!), enabled: Boolean(competitionId) })
 

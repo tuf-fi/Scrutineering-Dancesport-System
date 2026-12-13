@@ -77,7 +77,7 @@ function staffName(ctx: Ctx, id: string | null): string | null {
   return ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(eq(t.staffUsers.id, id)).get()?.name ?? null
 }
 
-// The Scrutineer on the event report is always a Scrutineer account, never the admin or chairperson who sent or approved a round:
+// When the competition has no Scrutineer picked, the report names a Scrutineer account, never the admin or chairperson who sent a round:
 // the one who sent the final, else one who sent an earlier round, else the only Scrutineer account there is
 function eventScrutineer(ctx: Ctx, rounds: Array<{ recallNumber: number | null; approvalRequestedBy: string | null }>): string {
   const scrutineers = ctx.db.select({ id: t.staffUsers.id, name: t.staffUsers.name, disabled: t.staffUsers.disabled }).from(t.staffUsers).where(eq(t.staffUsers.role, 'scrutineer')).all()
@@ -563,8 +563,8 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
 
   return {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
-    scrutineer: eventScrutineer(ctx, rounds),
-    chiefOfAdjudicator: event.chiefOfAdjudicator,
+    scrutineer: competition.scrutineer || eventScrutineer(ctx, rounds),
+    chiefOfAdjudicator: competition.chiefOfAdjudicator,
     // Everyone who marked any round of the event
     adjudicators: eventAdjudicators(ctx, eventId, rounds, identities),
     listing: finalOut ? built.listing : [],

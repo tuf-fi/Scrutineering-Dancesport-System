@@ -212,7 +212,22 @@ describe('the detail panel of a row', () => {
 })
 
 describe('editing and removing', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  it('locks what defines an event once its competition is finished, but not its fee or syllabus', async () => {
+    renderApp('/secretariat', Role.Secretariat)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit E1' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit E1' })
+    expect(within(dialog).getByLabelText('Event number')).toBeDisabled()
+    expect(within(dialog).getByLabelText('Class')).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Samba' })).toBeDisabled()
+    expect(within(dialog).getByLabelText('Syllabus')).toBeEnabled()
+    expect(within(dialog).getByText(/This competition is finished/)).toBeInTheDocument()
+  })
+
   it('adds, edits and deletes an event, and lists what goes with one that has entries', async () => {
+    // The sample competition has been held by now; the clock goes back to its own day
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-10T09:00:00+08:00'), shouldAdvanceTime: true })
     renderApp('/secretariat', Role.Secretariat)
     await screen.findByRole('link', { name: 'E1' })
     await userEvent.click(await screen.findByRole('button', { name: 'Add event' }))

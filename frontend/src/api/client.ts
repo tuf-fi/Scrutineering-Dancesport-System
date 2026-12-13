@@ -120,6 +120,7 @@ import type {
   SkatingTable,
   EventReport,
   StaffUser,
+  OfficialChoices,
   TieDecision,
 } from '@bis/shared'
 import { auth, call, getSessionFromServer, upload } from './http.ts'
@@ -160,6 +161,7 @@ export const getBarkerBoard = () => call<BarkerBoard>('getBarkerBoard')
 export const getBicolAthleteIds = () => call<string[]>('getBicolAthleteIds')
 export const getRankingPoints = (filter: RankingFilter = {}) => call<RankingPoint[]>('getRankingPoints', filter)
 export const getCompetitorHistory = (competitorId: string) => call<CompetitorHistoryLine[]>('getCompetitorHistory', competitorId)
+export const getOfficialChoices = () => call<OfficialChoices>('getOfficialChoices')
 export const getStaffUsers = () => call<StaffUser[]>('getStaffUsers')
 export const getAuditLog = (actorId?: string) => call<AuditEntry[]>('getAuditLog', actorId)
 export const getResultEventIds = (competitionId: string) => call<string[]>('getResultEventIds', competitionId)
@@ -277,7 +279,6 @@ export const deleteLateEntry = (_actorId: string, entryId: string) => call<void>
 export const deleteEntry = (_actorId: string, entryId: string) => call<void>('deleteEntry', entryId)
 export const updateLateEntry = (_actorId: string, entryId: string, input: { eventId: string; paidInCash: boolean }) =>
   call<LateEntryRow>('updateLateEntry', entryId, input)
-export const getChiefOfAdjudicatorChoices = () => call<string[]>('getChiefOfAdjudicatorChoices')
 export const saveEvent = (_actorId: string, competitionId: string, input: EventInput, id?: string) =>
   call<Event>('saveEvent', competitionId, input, id)
 export const deleteEvent = (_actorId: string, id: string, cascade?: boolean) => call<void>('deleteEvent', id, cascade)

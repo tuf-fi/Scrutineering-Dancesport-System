@@ -1,12 +1,14 @@
 import { DISCIPLINE_DANCES, Discipline, type Event } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, Select, Textarea, toast } from '../../components/ui/index.ts'
-import { useSaveEvent, useCatalog, useCompetitionFees, useChiefOfAdjudicatorChoices } from '../../hooks/index.ts'
+import { useSaveEvent, useCatalog, useCompetitionFees } from '../../hooks/index.ts'
 import { useCompetitions } from '../../hooks/queries.ts'
 import { cn } from '../../lib/cn.ts'
-import { DANCE_LABEL, DISCIPLINE_LABEL, eventCode, formatPeso } from '../../lib/format.ts'
+import { DANCE_LABEL, DISCIPLINE_LABEL, eventCode, formatPeso, todayIso } from '../../lib/format.ts'
 
 const FORM_ID = 'event-form'
+
+const isFinished = (date: string | undefined) => Boolean(date) && date! < todayIso()
 
 function EventForm({
   competitionId,
@@ -34,14 +36,14 @@ function EventForm({
   const [kind, setKind] = useState(event?.kind ?? kinds.find((k) => k.id === 'standard')?.id ?? kinds[0]?.id ?? '')
   const [province, setProvince] = useState(event?.province ?? '')
   const [syllabus, setSyllabus] = useState(event?.syllabus ?? '')
-  const [chief, setChief] = useState(event?.chiefOfAdjudicator ?? '')
   const [ranking, setRanking] = useState(event?.usesPoints ?? true)
   const [feeId, setFeeId] = useState(event?.feeId ?? '')
   const fees = useCompetitionFees(competitionId)
-  const chiefChoices = useChiefOfAdjudicatorChoices().data ?? []
-  // A saved name stays on the list even when its account is gone
-  const chiefNames = chief && !chiefChoices.includes(chief) ? [chief, ...chiefChoices] : chiefChoices
-  const paid = useCompetitions().data?.find((c) => c.id === competitionId)?.paymentRequired !== false
+  const competition = useCompetitions().data?.find((c) => c.id === competitionId)
+  const paid = competition?.paymentRequired !== false
+  // In a finished competition what defines an event is locked; its fee, ranking and syllabus can still be corrected
+  const finished = isFinished(competition?.date)
+  const locked = finished && event !== null
   const [error, setError] = useState<string | null>(null)
   const picked = kinds.find((k) => k.id === kind)
   const closed = picked?.closedToProvince === true
@@ -74,7 +76,7 @@ function EventForm({
       {
         competitionId,
         id: event?.id,
-        input: { number: Number(n), ageGroup, class: cls, discipline, dances, isSolo: type === 'solo', kind, syllabus: syllabus.trim(), chiefOfAdjudicator: chief.trim(), usesPoints: ranking, feeId: feeId || null, ...(closed ? { province: province.trim() } : {}) },
+        input: { number: Number(n), ageGroup, class: cls, discipline, dances, isSolo: type === 'solo', kind, syllabus: syllabus.trim(), usesPoints: ranking, feeId: feeId || null, ...(closed ? { province: province.trim() } : {}) },
       },
       {
         onSuccess: (saved) => {
@@ -89,18 +91,20 @@ function EventForm({
   return (
     <>
       <form id={FORM_ID} onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {finished && <p className="text-small text-neutral-600 sm:col-span-2">{event ? 'This competition is finished. What defines the event is locked; its fee, ranking and syllabus can still be corrected.' : 'This competition is finished, so it cannot get new events.'}</p>}
         <Input
           label="Event number" required
+          disabled={locked}
           inputMode="numeric"
           value={number}
           onChange={(e) => setNumber(e.target.value)}
           className="font-mono tabular-nums"
         />
-        <Select label="Type" required value={type} onChange={(e) => setType(e.target.value)}>
+        <Select label="Type" required disabled={locked} value={type} onChange={(e) => setType(e.target.value)}>
           <option value="solo">Solo</option>
           <option value="couple">Couple</option>
         </Select>
-        <Select label="Kind" required hint="Sets the disciplines and who may enter." value={kind} onChange={(e) => pickKind(e.target.value)}>
+        <Select label="Kind" required disabled={locked} hint="Sets the disciplines and who may enter." value={kind} onChange={(e) => pickKind(e.target.value)}>
           {kinds.map((k) => (
             <option key={k.id} value={k.id}>
               {k.name}
@@ -126,24 +130,24 @@ function EventForm({
         )}
         {closed && (
           <div className="sm:col-span-2">
-            <Input label="Open to province" required hint="Only teams from this province can be entered." value={province} onChange={(e) => setProvince(e.target.value)} />
+            <Input label="Open to province" required disabled={locked} hint="Only teams from this province can be entered." value={province} onChange={(e) => setProvince(e.target.value)} />
           </div>
         )}
-        <Select label="Age group" required value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)}>
+        <Select label="Age group" required disabled={locked} value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)}>
           {ageGroups.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>
           ))}
         </Select>
-        <Select label="Class" required value={cls} onChange={(e) => setCls(e.target.value)}>
+        <Select label="Class" required disabled={locked} value={cls} onChange={(e) => setCls(e.target.value)}>
           {classes.map((c) => (
             <option key={c.name} value={c.name}>
               {c.name}
             </option>
           ))}
         </Select>
-        <Select label="Discipline" required value={discipline} onChange={(e) => pickDiscipline(e.target.value as Discipline)}>
+        <Select label="Discipline" required disabled={locked} value={discipline} onChange={(e) => pickDiscipline(e.target.value as Discipline)}>
           {disciplines.map((d) => (
             <option key={d} value={d}>
               {DISCIPLINE_LABEL[d]}
@@ -158,9 +162,10 @@ function EventForm({
                 key={dance}
                 type="button"
                 aria-pressed={dances.includes(dance)}
+                disabled={locked}
                 onClick={() => toggle(dance)}
                 className={cn(
-                  'rounded-md border px-3 py-1.5 text-small transition-colors',
+                  'rounded-md border px-3 py-1.5 text-small transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                   dances.includes(dance)
                     ? 'border-neutral-900 bg-neutral-50 font-medium text-neutral-900'
                     : 'border-neutral-200 text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50',
@@ -170,38 +175,23 @@ function EventForm({
               </button>
             ))}
           </div>
-        </fieldset>
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <label className="flex cursor-pointer items-center gap-3 text-small text-neutral-900">
-            <input type="checkbox" checked={ranking} onChange={(e) => setRanking(e.target.checked)} className="size-5 accent-neutral-900" />
-            Ranking event
-          </label>
-          <p className="text-small text-neutral-600">Its results earn ranking points. Turn off for an event that does not count towards the rankings.</p>
-        </div>
-        <div className="sm:col-span-2">
-          <Select
-            label="Chief of Adjudicator"
-            hint="Chosen from the Chairperson of Adjudicators accounts. The name is saved with the event, so it stays if the account is removed."
-            value={chief}
-            onChange={(e) => setChief(e.target.value)}
-          >
-            <option value="">Not set</option>
-            {chiefNames.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="sm:col-span-2">
-          <Textarea
-            label="Syllabus"
-            rows={4}
-            hint="Shown to the adjudicators under their numbers. Leave empty to use the standard text for Juvenile up to Junior I."
-            value={syllabus}
-            onChange={(e) => setSyllabus(e.target.value)}
-          />
-        </div>
+      </fieldset>
+      <div className="flex flex-col gap-1.5 sm:col-span-2">
+        <label className="flex cursor-pointer items-center gap-3 text-small text-neutral-900">
+          <input type="checkbox" checked={ranking} onChange={(e) => setRanking(e.target.checked)} className="size-5 accent-neutral-900" />
+          Ranking event
+        </label>
+        <p className="text-small text-neutral-600">Its results earn ranking points. Turn off for an event that does not count towards the rankings.</p>
+      </div>
+      <div className="sm:col-span-2">
+        <Textarea
+          label="Syllabus"
+          rows={4}
+          hint="Shown to the adjudicators under their numbers. Leave empty to use the standard text for Juvenile up to Junior I."
+          value={syllabus}
+          onChange={(e) => setSyllabus(e.target.value)}
+        />
+      </div>
       </form>
       {error && (
         <p role="alert" className="mt-4 text-small text-danger">
@@ -227,6 +217,7 @@ export function EventDialog({
   onClose: () => void
 }) {
   const editing = event !== null
+  const finished = isFinished(useCompetitions().data?.find((c) => c.id === competitionId)?.date)
   return (
     <Dialog
       open={open}
@@ -237,11 +228,13 @@ export function EventDialog({
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {finished ? 'Close' : 'Cancel'}
           </Button>
-          <Button type="submit" form={FORM_ID}>
-            {editing ? 'Save changes' : 'Add event'}
-          </Button>
+          {!finished && (
+            <Button type="submit" form={FORM_ID}>
+              {editing ? 'Save changes' : 'Add event'}
+            </Button>
+          )}
         </>
       }
     >

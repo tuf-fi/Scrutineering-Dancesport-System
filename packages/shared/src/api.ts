@@ -142,7 +142,7 @@ export const API_FUNCTIONS = [
   'resetTotp',
   'saveCompetition',
   'saveEvent',
-  'getChiefOfAdjudicatorChoices',
+  'getOfficialChoices',
   'saveHeats',
   'savePointsTable',
   'saveEventKind',

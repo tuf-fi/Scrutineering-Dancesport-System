@@ -130,6 +130,7 @@ import {
   type PointsRow,
   type SessionUser,
   type StaffUser,
+  type OfficialChoices,
   type MedalAward,
   type LivePick,
 } from '@bis/shared'
@@ -332,6 +333,11 @@ export const getCompetitorHistory = (competitorId: string) =>
       .sort((a, b) => b.competitionDate.localeCompare(a.competitionDate) || a.eventNumber - b.eventNumber),
   )
 
+export const getOfficialChoices = () =>
+  reply<OfficialChoices>({
+    scrutineers: staffUsers.filter((s) => s.role === Role.Scrutineer).map((s) => s.name).sort(),
+    chiefsOfAdjudicator: staffUsers.filter((s) => s.role === Role.Chairperson).map((s) => s.name).sort(),
+  })
 export const getStaffUsers = () => reply(staffUsers.map((s) => ({ ...s, twoStep: totpOf(s.id).enabled })))
 export const getAuditLog = (actorId?: string) => reply(actorId ? auditLog.filter((e) => e.actorId === actorId) : auditLog)
 
@@ -389,6 +395,8 @@ export const saveCompetition = (actorId: string, input: CompetitionInput, id?: s
       venue: input.venue.trim(),
       organizer: input.organizer.trim(),
       executor: input.executor?.trim() || undefined,
+      scrutineer: input.scrutineer?.trim() || undefined,
+      chiefOfAdjudicator: input.chiefOfAdjudicator?.trim() || undefined,
       entryDeadline: input.entryDeadline || null,
       feeDeadline: input.feeDeadline || null,
       ...(input.image === undefined ? {} : { image: input.image || null }),
@@ -1516,7 +1524,6 @@ function checkEvent(competitionId: string, input: EventInput, id?: string) {
   if (kind.closedToProvince && !input.province?.trim()) throw new Error('Enter the province this event is closed to.')
 }
 
-export const getChiefOfAdjudicatorChoices = () => reply(staffUsers.filter((s) => s.role === Role.Chairperson).map((s) => s.name).sort())
 export const saveEvent = (actorId: string, competitionId: string, input: EventInput, id?: string) =>
   settle<Event>(() => {
     found(competitions.find((c) => c.id === competitionId), 'Competition')

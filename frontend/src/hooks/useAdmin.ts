@@ -8,6 +8,8 @@ const actor = () => useAuth.getState().user?.id ?? 'unknown'
 export const usePaymentDetails = () =>
   useQuery({ queryKey: ['payments', 'details'], queryFn: api.getPaymentDetails })
 
+export const useOfficialChoices = () => useQuery({ queryKey: ['official-choices'], queryFn: api.getOfficialChoices })
+
 export const usePanels = (competitionId: string) =>
   useQuery({ queryKey: ['panels', competitionId], queryFn: () => api.getPanels(competitionId) })
 

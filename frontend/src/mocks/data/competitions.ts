@@ -9,6 +9,8 @@ export const competitions: Competition[] = [
     date: '2026-10-10',
     venue: 'Sorsogon Provincial Gymnasium, Sorsogon City',
     organizer: 'BN IT Scrutineer',
+    scrutineer: 'Teresita Quimpo',
+    chiefOfAdjudicator: 'Gregorio Almazan',
     paymentRequired: true,
   },
   {
@@ -17,6 +19,8 @@ export const competitions: Competition[] = [
     date: '2026-06-13',
     venue: 'Legazpi City Convention Center, Legazpi City',
     organizer: 'Albay Dancesport Council',
+    scrutineer: 'Teresita Quimpo',
+    chiefOfAdjudicator: 'Gregorio Almazan',
     paymentRequired: true,
   },
   {
@@ -25,6 +29,8 @@ export const competitions: Competition[] = [
     date: '2025-11-22',
     venue: 'Naga City Coliseum, Naga City',
     organizer: 'Camarines Sur Dancesport Association',
+    scrutineer: 'Teresita Quimpo',
+    chiefOfAdjudicator: 'Gregorio Almazan',
     paymentRequired: true,
   },
 ]

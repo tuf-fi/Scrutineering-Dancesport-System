@@ -89,6 +89,29 @@ describe('competitions', () => {
     expect(within(dialog).getByLabelText('Name')).toHaveValue('')
   })
 
+  it('shows the Chief of Adjudicator and the Scrutineer in the details panel', async () => {
+    renderApp('/admin/competitions', Role.Admin)
+    await userEvent.click(await screen.findByText('Legazpi Dancesport Cup 2026'))
+    const view = await dialogFor('Legazpi Dancesport Cup 2026')
+    expect(within(view).getByText('Chief of Adjudicator')).toBeInTheDocument()
+    expect(within(view).getByText('Gregorio Almazan')).toBeInTheDocument()
+    expect(within(view).getByText('Teresita Quimpo')).toBeInTheDocument()
+  })
+
+  it('keeps the date, payment and deadlines of a finished competition, but not its names', async () => {
+    renderApp('/admin/competitions', Role.Admin)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Naga Dancesport Invitational 2025' }))
+    const dialog = await dialogFor('Edit competition')
+    expect(within(dialog).getByLabelText('Date')).toBeDisabled()
+    expect(within(dialog).getByLabelText('Entries close')).toBeDisabled()
+    expect(within(dialog).getByLabelText(/Hold the results/)).toBeDisabled()
+    expect(within(dialog).getByLabelText('Name')).toBeEnabled()
+    expect(within(dialog).getByLabelText('Chief of Adjudicator')).toBeEnabled()
+    expect(within(dialog).getByLabelText('Scrutineer')).toBeEnabled()
+    // Chief of Adjudicator first, the Scrutineer below it
+    expect(within(dialog).getByLabelText('Chief of Adjudicator').compareDocumentPosition(within(dialog).getByLabelText('Scrutineer'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   const bodyRows = () => screen.getAllByRole('row').slice(1)
 
   it('has an edit and a delete icon on every row', async () => {

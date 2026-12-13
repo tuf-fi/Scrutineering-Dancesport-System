@@ -334,12 +334,23 @@ describe('the final', () => {
     expect(report.adjudicators.map((a) => a.letter)).toEqual(['A', 'B', 'C', 'D', 'E'])
     expect(report.scrutineer).toBe('Scrutineer One')
     expect(report.chiefOfAdjudicator).toBe('')
-    // Typed text: it can be filled in after the event has started
-    await app.ok('saveEvent', [competitionId, { ...solo, chiefOfAdjudicator: 'Ana Reyes' }, eventId], admin)
-    expect((await app.ok<EventReport>('getEventReport', [eventId])).chiefOfAdjudicator).toBe('Ana Reyes')
-    // The Scrutineer is always a Scrutineer account: a chairperson who sent the rounds is not printed there
+    // Picked on the competition: every event report of it shows the same two names, kept as text
+    const choices = await app.ok<{ scrutineers: string[]; chiefsOfAdjudicator: string[] }>('getOfficialChoices', [], admin)
+    expect(choices.scrutineers).toContain('Scrutineer One')
+    expect(choices.chiefsOfAdjudicator).toContain('Chair One')
+    expect((await app.call('getOfficialChoices', [], secretariat)).status).toBe(403)
+    const base = { name: 'Test Open', date: today, venue: 'Gym', organizer: 'Org' }
+    await app.ok('saveCompetition', [{ ...base, scrutineer: 'Ana Reyes', chiefOfAdjudicator: '  Ben Cruz ' }, competitionId], admin)
+    const picked = await app.ok<EventReport>('getEventReport', [eventId])
+    expect([picked.scrutineer, picked.chiefOfAdjudicator]).toEqual(['Ana Reyes', 'Ben Cruz'])
+    // Saving the competition again without the names keeps them
+    await app.ok('saveCompetition', [base, competitionId], admin)
+    expect((await app.ok<EventReport>('getEventReport', [eventId])).chiefOfAdjudicator).toBe('Ben Cruz')
+    // Cleared, the report works the Scrutineer out from the accounts, never a chairperson who sent a round, and shows no chief
+    await app.ok('saveCompetition', [{ ...base, scrutineer: '', chiefOfAdjudicator: '' }, competitionId], admin)
     app.sqlite.prepare('UPDATE rounds SET approval_requested_by = ? WHERE event_id = ?').run('staff-chair', eventId)
-    expect((await app.ok<EventReport>('getEventReport', [eventId])).scrutineer).toBe('Scrutineer One')
+    const fallback = await app.ok<EventReport>('getEventReport', [eventId])
+    expect([fallback.scrutineer, fallback.chiefOfAdjudicator]).toEqual(['Scrutineer One', ''])
     expect(report.rounds.map((r) => [r.roundType, r.isFinal, r.rows.length])).toEqual([['final', true, 7], ['semi_final', false, 10]])
     expect(report.rounds[0]!.rows.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(report.rounds[0]!.rows[0]!.perDance[0]!.marks).toHaveLength(5)

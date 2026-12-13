@@ -19,6 +19,10 @@ export const competitions = sqliteTable('competitions', {
   organizer: text('organizer').notNull(),
   // The Executor on result sheets; empty means the organizer
   executor: text('executor').notNull().default(''),
+  // The Scrutineer and the Chief of Adjudicator printed on the event reports: names picked from the role accounts and kept as text,
+  // so they stay if an account is deleted. Empty: the report works the scrutineer out, and shows no chief.
+  scrutineer: text('scrutineer').notNull().default(''),
+  chiefOfAdjudicator: text('chief_of_adjudicator').notNull().default(''),
   // YYYY-MM-DD; after these an entry is late or unpaid
   entryDeadline: text('entry_deadline'),
   feeDeadline: text('fee_deadline'),
@@ -85,8 +89,6 @@ export const events = sqliteTable(
     province: text('province').notNull().default(''),
     // What the adjudicators may use in this event; empty uses the standard text for the age group
     syllabus: text('syllabus').notNull().default(''),
-    // Typed name, not a user link, so it never changes when an account is deleted
-    chiefOfAdjudicator: text('chief_of_adjudicator').notNull().default(''),
     // Whether its results count towards the rankings
     usesPoints: integer('uses_points', { mode: 'boolean' }).notNull().default(true),
     feeId: text('fee_id').references(() => competitionFees.id, { onDelete: 'set null' }),

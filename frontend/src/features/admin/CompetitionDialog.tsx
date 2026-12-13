@@ -1,7 +1,7 @@
 import type { Competition } from '@bis/shared'
 import { useRef, useState, type FormEvent } from 'react'
-import { Button, Dialog, Input, toast } from '../../components/ui/index.ts'
-import { useSaveCompetition } from '../../hooks/index.ts'
+import { Button, Dialog, Input, Select, toast } from '../../components/ui/index.ts'
+import { useOfficialChoices, useSaveCompetition } from '../../hooks/index.ts'
 import { todayIso } from '../../lib/format.ts'
 import { coverPhoto } from '../../lib/image.ts'
 
@@ -11,6 +11,8 @@ interface Values {
   venue: string
   organizer: string
   executor: string
+  scrutineer: string
+  chiefOfAdjudicator: string
   entryDeadline: string
   feeDeadline: string
   image: string
@@ -22,10 +24,30 @@ type Errors = Partial<Record<keyof Values, string>>
 
 const FORM_ID = 'competition-form'
 
+// A saved name stays on the list even when its account is gone, so a competition never loses it
+function NamePicker({ label, hint, value, names, onChange }: { label: string; hint: string; value: string; names: string[]; onChange: (e: { target: { value: string } }) => void }) {
+  const all = value && !names.includes(value) ? [value, ...names] : names
+  return (
+    <div className="sm:col-span-2">
+      <Select label={label} hint={hint} value={value} onChange={onChange}>
+        <option value="">Not set</option>
+        {all.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </Select>
+    </div>
+  )
+}
+
 function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (values: Values) => void }) {
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState<Errors>({})
   const picker = useRef<HTMLInputElement>(null)
+  const choices = useOfficialChoices().data
+  // A finished competition keeps its date, payment and deadlines; the names and the photo can still be corrected
+  const finished = Boolean(initial.date) && initial.date < todayIso()
 
   const set = (key: Exclude<keyof Values, 'paymentRequired' | 'holdResults'>) => (e: { target: { value: string } }) =>
     setValues((v) => ({ ...v, [key]: e.target.value }))
@@ -56,14 +78,17 @@ function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (va
 
   return (
     <form id={FORM_ID} onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      {finished && <p className="text-small text-neutral-600 sm:col-span-2">This competition is finished. Its date, payment, results hold and deadlines are locked; the names and the photo can still be corrected.</p>}
       <div className="sm:col-span-2">
         <Input label="Name" required value={values.name} onChange={set('name')} error={errors.name} autoFocus />
       </div>
-      <Input label="Date" required type="date" value={values.date} onChange={set('date')} error={errors.date} />
+      <Input label="Date" required type="date" value={values.date} onChange={set('date')} error={errors.date} disabled={finished} />
       <Input label="Organizer" required value={values.organizer} onChange={set('organizer')} error={errors.organizer} />
       <div className="sm:col-span-2">
         <Input label="Executor" hint="Who runs the scoring. Printed on result sheets. Leave empty to use the organizer." value={values.executor} onChange={set('executor')} />
       </div>
+      <NamePicker label="Chief of Adjudicator" value={values.chiefOfAdjudicator} names={choices?.chiefsOfAdjudicator ?? []} onChange={set('chiefOfAdjudicator')} hint="Printed on every event report of this competition. Chosen from the Chairperson of Adjudicators accounts." />
+      <NamePicker label="Scrutineer" value={values.scrutineer} names={choices?.scrutineers ?? []} onChange={set('scrutineer')} hint="Printed on every event report of this competition. Chosen from the Scrutineer accounts." />
       <div className="sm:col-span-2">
         <Input label="Venue" required value={values.venue} onChange={set('venue')} error={errors.venue} />
       </div>
@@ -100,6 +125,7 @@ function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (va
               type="radio"
               name="payment-required"
               checked={values.paymentRequired === o.value}
+              disabled={finished}
               onChange={() => setValues((v) => ({ ...v, paymentRequired: o.value, ...(o.value ? {} : { feeDeadline: '' }) }))}
               className="mt-0.5 size-5 shrink-0 accent-neutral-900"
             />
@@ -114,6 +140,7 @@ function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (va
         <input
           type="checkbox"
           checked={values.holdResults}
+          disabled={finished}
           onChange={(e) => setValues((v) => ({ ...v, holdResults: e.target.checked }))}
           className="mt-0.5 size-5 shrink-0 accent-neutral-900"
         />
@@ -122,8 +149,8 @@ function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (va
           <span className="text-neutral-600">Finals are published as usual but stay private. The admin reveals every event at once at the awarding.</span>
         </span>
       </label>
-      <Input label="Entries close" hint="Optional. Later entries are flagged." type="date" value={values.entryDeadline} onChange={set('entryDeadline')} />
-      {values.paymentRequired && <Input label="Fees due" hint="Optional. Later unpaid entries are flagged." type="date" value={values.feeDeadline} onChange={set('feeDeadline')} />}
+      <Input label="Entries close" hint="Optional. Later entries are flagged." type="date" value={values.entryDeadline} onChange={set('entryDeadline')} disabled={finished} />
+      {values.paymentRequired && <Input label="Fees due" hint="Optional. Later unpaid entries are flagged." type="date" value={values.feeDeadline} onChange={set('feeDeadline')} disabled={finished} />}
     </form>
   )
 }
@@ -189,13 +216,15 @@ export function CompetitionDialog({
                 venue: competition.venue,
                 organizer: competition.organizer,
                 executor: competition.executor ?? '',
+                scrutineer: competition.scrutineer ?? '',
+                chiefOfAdjudicator: competition.chiefOfAdjudicator ?? '',
                 entryDeadline: competition.entryDeadline ?? '',
                 feeDeadline: competition.feeDeadline ?? '',
                 image: competition.image ?? '',
                 paymentRequired: competition.paymentRequired,
                 holdResults: competition.holdResults ?? false,
               }
-            : { name: '', date: '', venue: '', organizer: '', executor: '', entryDeadline: '', feeDeadline: '', image: '', paymentRequired: true, holdResults: false }
+            : { name: '', date: '', venue: '', organizer: '', executor: '', scrutineer: '', chiefOfAdjudicator: '', entryDeadline: '', feeDeadline: '', image: '', paymentRequired: true, holdResults: false }
         }
         onSubmit={submit}
       />

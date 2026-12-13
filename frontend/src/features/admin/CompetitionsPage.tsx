@@ -97,6 +97,8 @@ export function CompetitionsPage() {
           },
           { key: 'date', header: 'Date', cell: (c) => formatDate(c.date) },
           { key: 'organizer', header: 'Organizer', cell: (c) => c.organizer, muted: true, hideBelow: 'md' },
+          { key: 'chief', header: 'Chief of Adjudicator', cell: (c) => c.chiefOfAdjudicator || '–', detailOnly: true },
+          { key: 'scrutineer', header: 'Scrutineer', cell: (c) => c.scrutineer || '–', detailOnly: true },
           {
             key: 'events',
             header: 'Events',

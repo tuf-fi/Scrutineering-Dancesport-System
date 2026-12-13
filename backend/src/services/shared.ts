@@ -53,6 +53,8 @@ export const toCompetition = (r: typeof t.competitions.$inferSelect): Competitio
   venue: r.venue,
   organizer: r.organizer,
   ...(r.executor ? { executor: r.executor } : {}),
+  ...(r.scrutineer ? { scrutineer: r.scrutineer } : {}),
+  ...(r.chiefOfAdjudicator ? { chiefOfAdjudicator: r.chiefOfAdjudicator } : {}),
   ...(r.entryDeadline ? { entryDeadline: r.entryDeadline } : {}),
   ...(r.feeDeadline ? { feeDeadline: r.feeDeadline } : {}),
   ...(r.image ? { image: competitionImageUrl(r.id, r.image) } : {}),
@@ -73,7 +75,6 @@ export const toEvent = (r: typeof t.events.$inferSelect): Event => ({
   kind: r.kind,
   ...(r.province ? { province: r.province } : {}),
   ...(r.syllabus ? { syllabus: r.syllabus } : {}),
-  ...(r.chiefOfAdjudicator ? { chiefOfAdjudicator: r.chiefOfAdjudicator } : {}),
   usesPoints: r.usesPoints,
   feeId: r.feeId,
 })

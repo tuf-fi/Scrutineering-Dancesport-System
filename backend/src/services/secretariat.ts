@@ -585,11 +585,6 @@ export const secretariat = {
     return lateRow(ctx, updated)
   },
 
-  // Names of the Chairperson of Adjudicators accounts, for the event form; the event keeps the chosen name as text
-  getChiefOfAdjudicatorChoices(ctx: Ctx): string[] {
-    return ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(and(eq(t.staffUsers.role, 'chairperson'), eq(t.staffUsers.disabled, false))).orderBy(t.staffUsers.name).all().map((r) => r.name)
-  },
-
   saveEvent(ctx: Ctx, competitionId: string, input: EventInput, id?: string): Event {
     found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, competitionId)).get(), 'Competition')
     checkEvent(ctx, competitionId, input, id)
@@ -611,23 +606,20 @@ export const secretariat = {
       }
       const usesPoints = input.usesPoints ?? event.usesPoints
       const feeId = input.feeId === undefined ? event.feeId : input.feeId || null
-      // The Chief of Adjudicator can be filled in or fixed at any time
-      const chiefOfAdjudicator = input.chiefOfAdjudicator === undefined ? event.chiefOfAdjudicator : clean(input.chiefOfAdjudicator).slice(0, 120)
       const unchanged = Object.entries(values).every(([key, value]) => JSON.stringify(value) === JSON.stringify(event[key as keyof typeof event]))
-      // Its fee, whether it counts towards the rankings, and its Chief of Adjudicator can still change once it has started; the rest cannot
-      const looseChanged = usesPoints !== event.usesPoints || feeId !== event.feeId || chiefOfAdjudicator !== event.chiefOfAdjudicator
-      if (!(unchanged && looseChanged)) checkNotStarted(ctx, id)
-      ctx.db.update(t.events).set({ ...values, usesPoints, feeId, chiefOfAdjudicator }).where(eq(t.events.id, id)).run()
+      // Its fee, and whether it counts towards the rankings, can still change once it has started; the rest cannot
+      if (!(unchanged && (usesPoints !== event.usesPoints || feeId !== event.feeId))) checkNotStarted(ctx, id)
+      ctx.db.update(t.events).set({ ...values, usesPoints, feeId }).where(eq(t.events.id, id)).run()
       // Off removes what the event awarded; on awards it from the results already approved
       if (usesPoints !== event.usesPoints) {
         recomputeEventPoints(ctx, id)
         ctx.defer(() => ctx.hub.rankings())
       }
-      record(ctx.db, actor(ctx).id, 'Edited event', `Event ${event.number}`, { before: toEvent(event), after: { ...values, usesPoints, feeId, chiefOfAdjudicator } })
-      return toEvent({ ...event, ...values, usesPoints, feeId, chiefOfAdjudicator })
+      record(ctx.db, actor(ctx).id, 'Edited event', `Event ${event.number}`, { before: toEvent(event), after: { ...values, usesPoints, feeId } })
+      return toEvent({ ...event, ...values, usesPoints, feeId })
     }
     const last = ctx.db.select({ p: sql<number>`coalesce(max(${t.events.position}), 0)` }).from(t.events).where(eq(t.events.competitionId, competitionId)).get()
-    const row = { id: newId(), competitionId, position: (last?.p ?? 0) + 1, ...values, usesPoints: input.usesPoints ?? true, feeId: input.feeId || null, chiefOfAdjudicator: clean(input.chiefOfAdjudicator).slice(0, 120) }
+    const row = { id: newId(), competitionId, position: (last?.p ?? 0) + 1, ...values, usesPoints: input.usesPoints ?? true, feeId: input.feeId || null }
     ctx.db.insert(t.events).values(row).run()
     record(ctx.db, actor(ctx).id, 'Created event', `Event ${row.number}`, { after: values })
     return toEvent(row)

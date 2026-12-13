@@ -24,20 +24,6 @@ describe('event syllabus', () => {
     expect(cleared.syllabus).toBeUndefined()
   })
 
-  it('keeps the Chief of Adjudicator as typed text on the event report', async () => {
-    const input = { number: 778, ageGroup: 'junior_1', class: 'D', discipline: 'latin', dances: ['samba'], isSolo: false }
-    const made = await app.ok<Event>('saveEvent', [competitionId, { ...input, chiefOfAdjudicator: '  Ana Reyes ' }], admin)
-    expect(made.chiefOfAdjudicator).toBe('Ana Reyes')
-    const kept = await app.ok<Event>('saveEvent', [competitionId, input, made.id], admin)
-    expect(kept.chiefOfAdjudicator).toBe('Ana Reyes')
-  })
-
-  it('offers the chairperson account names for the Chief of Adjudicator', async () => {
-    const names = await app.ok<string[]>('getChiefOfAdjudicatorChoices', [], admin)
-    expect(Array.isArray(names)).toBe(true)
-    expect((await app.call('getChiefOfAdjudicatorChoices', [])).status).not.toBe(200)
-  })
-
   it('shows only the text the event has, and nothing otherwise', () => {
     expect(syllabusFor({})).toBe('')
     expect(syllabusFor({ syllabus: '  Own text ' })).toBe('Own text')

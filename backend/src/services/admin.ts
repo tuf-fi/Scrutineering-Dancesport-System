@@ -1,4 +1,4 @@
-import { PIN_LENGTH, Role, checkAgeGroup, checkClass, checkEventKind, freshId, type AccountKind, type Adjudicator, type AdjudicatorPin, type AgeGroupDef, type AgeGroupInput, type ClassDef, type ClassInput, type Competition, type CompetitionInput, type Panel, type PanelsResult, type EventKindDef, type EventKindInput, type PointsRow, type StaffUser } from '@bis/shared'
+import { PIN_LENGTH, Role, checkAgeGroup, checkClass, checkEventKind, freshId, type AccountKind, type Adjudicator, type AdjudicatorPin, type AgeGroupDef, type AgeGroupInput, type ClassDef, type ClassInput, type Competition, type CompetitionInput, type OfficialChoices, type Panel, type PanelsResult, type EventKindDef, type EventKindInput, type PointsRow, type StaffUser } from '@bis/shared'
 import { and, eq, inArray, isNull, ne, notInArray } from 'drizzle-orm'
 import { randomInt } from 'node:crypto'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
@@ -50,6 +50,13 @@ function writePanel(ctx: Ctx, event: typeof t.events.$inferSelect, ids: string[]
 }
 
 export const admin = {
+  // Names of the Scrutineer and Chairperson of Adjudicators accounts, for the competition form; the competition keeps the chosen name as text
+  getOfficialChoices(ctx: Ctx): OfficialChoices {
+    const names = (role: 'scrutineer' | 'chairperson') =>
+      ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(and(eq(t.staffUsers.role, role), eq(t.staffUsers.disabled, false))).orderBy(t.staffUsers.name).all().map((r) => r.name)
+    return { scrutineers: names('scrutineer'), chiefsOfAdjudicator: names('chairperson') }
+  },
+
   saveCompetition(ctx: Ctx, input: CompetitionInput, id?: string): Competition {
     const values = {
       name: clean(input?.name),
@@ -57,6 +64,8 @@ export const admin = {
       venue: clean(input?.venue),
       organizer: clean(input?.organizer),
       executor: clean(input?.executor).slice(0, 100),
+      scrutineer: clean(input?.scrutineer).slice(0, 120),
+      chiefOfAdjudicator: clean(input?.chiefOfAdjudicator).slice(0, 120),
       entryDeadline: clean(input?.entryDeadline) || null,
       feeDeadline: clean(input?.feeDeadline) || null,
     }
@@ -79,8 +88,16 @@ export const admin = {
       const before = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, id)).get(), 'Competition')
       if (values.date < today && values.date !== before.date) return fail(PAST)
       if (!(image === undefined ? before.image : image)) return fail('Add the photo for its card.')
+      // A finished competition keeps its date, payment, results hold and deadlines; the names and the photo can still be corrected
+      if (before.date < today) {
+        const moved = values.date !== before.date || values.entryDeadline !== before.entryDeadline || values.feeDeadline !== before.feeDeadline
+        const switched = (input.paymentRequired ?? before.paymentRequired) !== before.paymentRequired || (input.holdResults ?? before.holdResults) !== before.holdResults
+        if (moved || switched) return fail('This competition is finished, so its date, payment, results hold and deadlines are kept.', 409)
+      }
       const changes = {
         ...values,
+        ...(input.scrutineer === undefined ? { scrutineer: before.scrutineer } : {}),
+        ...(input.chiefOfAdjudicator === undefined ? { chiefOfAdjudicator: before.chiefOfAdjudicator } : {}),
         ...(image === undefined ? {} : { image }),
         ...(input.paymentRequired === undefined ? {} : { paymentRequired: input.paymentRequired }),
         ...(input.holdResults === undefined ? {} : { holdResults: input.holdResults }),
