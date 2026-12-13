@@ -29,6 +29,7 @@ import { actor, fail, found, type Ctx } from '../core/context.ts'
 import { record } from '../core/audit.ts'
 import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
+import { keepOfficials, scrutineerOf } from './officials.ts'
 import { recomputeEventPoints } from './ranking.ts'
 import { groupsFor, submissionSnapshot } from './rounds.ts'
 import {
@@ -75,19 +76,6 @@ const dancesIn = (list: Mark[]) => [...new Set(list.map((m) => m.dance))]
 function staffName(ctx: Ctx, id: string | null): string | null {
   if (!id) return null
   return ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(eq(t.staffUsers.id, id)).get()?.name ?? null
-}
-
-// When the competition has no Scrutineer picked, the report names a Scrutineer account, never the admin or chairperson who sent a round:
-// the one who sent the final, else one who sent an earlier round, else the only Scrutineer account there is
-function eventScrutineer(ctx: Ctx, rounds: Array<{ recallNumber: number | null; approvalRequestedBy: string | null }>): string {
-  const scrutineers = ctx.db.select({ id: t.staffUsers.id, name: t.staffUsers.name, disabled: t.staffUsers.disabled }).from(t.staffUsers).where(eq(t.staffUsers.role, 'scrutineer')).all()
-  const senders = [...rounds].sort((a, b) => Number(b.recallNumber === null) - Number(a.recallNumber === null)).map((r) => r.approvalRequestedBy)
-  for (const id of senders) {
-    const sender = scrutineers.find((u) => u.id === id)
-    if (sender) return sender.name
-  }
-  const active = scrutineers.filter((u) => !u.disabled)
-  return active.length === 1 ? active[0]!.name : ''
 }
 
 // Marks an approved round published, records it and tells the screens
@@ -467,6 +455,7 @@ export const scrutiny = {
 
     ctx.db.update(t.rounds).set({ status: 'approved', onFloorAt: null }).where(eq(t.rounds.id, roundId)).run()
     record(ctx.db, user.id, 'Approved round', `Event ${event.number}, ${round.type}`, { before: { status: round.status }, after: { status: 'approved' } })
+    keepOfficials(ctx.db, roundId, user.id)
     ctx.defer(() => {
       ctx.hub.floor(null)
       ctx.hub.submissions(roundId, submissionSnapshot(ctx, roundId))
@@ -575,6 +564,10 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
   const results = ctx.db.select().from(t.results).where(eq(t.results.eventId, eventId)).all()
   const competition = found(ctx.db.select().from(t.competitions).where(eq(t.competitions.id, event.competitionId)).get(), 'Competition')
 
+  // Kept at approval, the final's first; the accounts are only read for a round with nothing kept
+  const kept = [...rounds].reverse().flatMap((r) => (r.officials ? [r.officials.scrutineer] : []))
+  const scrutineer = kept.length > 0 ? (kept.find((s) => s)?.name ?? '') : (scrutineerOf(ctx.db, rounds)?.name ?? '')
+
   const built = buildEventReport({
     rounds: roundInputs,
     people,
@@ -584,7 +577,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
 
   return {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
-    scrutineer: competition.scrutineer || eventScrutineer(ctx, rounds),
+    scrutineer: competition.scrutineer || scrutineer,
     chiefOfAdjudicator: competition.chiefOfAdjudicator,
     // Everyone who marked any round of the event
     adjudicators: eventAdjudicators(ctx, eventId, rounds, identities),

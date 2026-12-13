@@ -328,6 +328,7 @@ export const getCompetitorHistory = (competitorId: string) =>
             placeFrom: r.placeFrom,
             placeTo: r.placeTo,
             points: rankingPoints.find((p) => p.id === `rp:${r.id}`)?.points ?? 0,
+            usesPoints: event.usesPoints !== false,
           } satisfies CompetitorHistoryLine,
         ]
       })
@@ -488,15 +489,20 @@ export const deleteStaffUser = (actorId: string, id: string, cascade?: boolean) 
     return { id }
   })
 
-export const updateAdjudicator = (actorId: string, id: string, input: { name: string; photo?: string }) =>
+export const updateAdjudicator = (actorId: string, id: string, input: { name: string; letter?: string; photo?: string }) =>
   settle<Adjudicator>(() => {
     const adjudicator = found(adjudicators.find((a) => a.id === id), 'Adjudicator')
     const name = input.name.trim()
     if (!name) throw new Error('Enter a name.')
     const photo = input.photo === undefined ? adjudicator.photo : input.photo
     if (!photo) throw new Error('Add a photo.')
+    const letter = input.letter?.toUpperCase() ?? adjudicator.letter
+    if (!/^[A-J]$/.test(letter)) throw new Error('Pick a letter from A to J.')
+    if (adjudicators.some((a) => a.id !== id && a.letter === letter)) throw new Error(`Letter ${letter} is already taken.`)
     adjudicator.name = name
+    adjudicator.letter = letter
     adjudicator.photo = photo
+    adjudicators.sort((a, b) => a.letter.localeCompare(b.letter))
     record(actorId, 'Edited adjudicator', `${adjudicator.letter} ${name}`)
     return adjudicator
   })
@@ -1700,15 +1706,19 @@ export const saveMyStaffSignature = (actorId: string, signature: string | null) 
     return signature
   })
 
-export const getSheetSignatures = (_eventId: string) =>
-  reply<SheetSignatures>({
-    scrutineer: pickSigner(Role.Scrutineer),
-    chairperson: pickSigner(Role.Chairperson),
+export const getSheetSignatures = (eventId: string) => {
+  const competitionId = events.find((e) => e.id === eventId)?.competitionId
+  const competition = competitions.find((c) => c.id === competitionId)
+  return reply<SheetSignatures>({
+    scrutineer: pickSigner(Role.Scrutineer, competition?.scrutineer),
+    chairperson: pickSigner(Role.Chairperson, competition?.chiefOfAdjudicator),
   })
+}
 
-function pickSigner(role: Role): { name: string; signature: string | null } | null {
-  const user = staffUsers.find((s) => s.role === role)
-  return user ? { name: user.name, signature: staffSignatures.get(user.id) ?? null } : null
+function pickSigner(role: Role, picked?: string): { name: string; signature: string | null } | null {
+  const user = staffUsers.find((s) => s.role === role && (!picked || s.name === picked))
+  const name = picked || user?.name
+  return name ? { name, signature: (user && staffSignatures.get(user.id)) ?? null } : null
 }
 
 export const approveRound = (actorId: string, roundId: string) =>

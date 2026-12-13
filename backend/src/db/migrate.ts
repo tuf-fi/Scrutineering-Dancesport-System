@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { join } from 'node:path'
 import { newId } from '../ids.ts'
+import { keepMissingOfficials } from '../services/officials.ts'
 import type { Db } from './client.ts'
 import { upgradeEntryNotes } from './entryNotes.ts'
 import * as t from './schema.ts'
@@ -43,4 +44,5 @@ export function runMigrations(db: Db) {
     db.insert(t.pointsTable).values({ id: newId(), place: null, round: 'quarter_final', label: 'Quarter-final', points: 0, sortOrder: rows.length }).run()
   }
   upgradeEntryNotes(db)
+  keepMissingOfficials(db)
 }

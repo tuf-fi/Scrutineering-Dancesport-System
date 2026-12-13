@@ -385,12 +385,13 @@ describe('adjudicators and panels', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Generate \d+ missing$/ })).not.toBeInTheDocument())
   })
 
-  it('edits an adjudicator name in a modal, with the letter locked', async () => {
+  it('edits an adjudicator name and letter in a modal', async () => {
     renderApp('/admin/adjudicators', Role.Admin)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Alfredo G. Tabora' }))
     const dialog = await dialogFor('Edit adjudicator')
-    expect(within(dialog).getByLabelText('Letter')).toBeDisabled()
-    expect(within(dialog).getByLabelText('Letter')).toHaveValue('I')
+    const letter = within(dialog).getByLabelText('Letter')
+    expect(letter).toHaveValue('I')
+    expect(letter).toBeEnabled()
     const name = within(dialog).getByLabelText('Name')
     await userEvent.clear(name)
     await userEvent.type(name, 'Alfredo T. Tabora')

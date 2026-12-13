@@ -304,6 +304,16 @@ export const panelMembers = sqliteTable(
   (t) => [primaryKey({ columns: [t.panelId, t.adjudicatorId] })],
 )
 
+export interface KeptSigner {
+  id: string
+  name: string
+  signature: string | null
+}
+export interface RoundOfficials {
+  scrutineer: KeptSigner | null
+  chairperson: KeptSigner | null
+}
+
 export const rounds = sqliteTable(
   'rounds',
   {
@@ -324,6 +334,8 @@ export const rounds = sqliteTable(
     // When the scrutineer sent the round to the chairperson for approval, and who; null until then
     approvalRequestedAt: text('approval_requested_at'),
     approvalRequestedBy: text('approval_requested_by'),
+    // The scrutineer and chairperson as they were at approval, for the report and printed sheets
+    officials: text('officials', { mode: 'json' }).$type<RoundOfficials>(),
   },
   (t) => [uniqueIndex('rounds_once_per_event').on(t.eventId, t.type)],
 )

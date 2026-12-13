@@ -264,6 +264,7 @@ export const reads = {
         placeFrom: result.placeFrom,
         placeTo: result.placeTo,
         points: points.get(event.id) ?? 0,
+        usesPoints: event.usesPoints,
       }))
       .sort((a, b) => b.competitionDate.localeCompare(a.competitionDate) || a.eventNumber - b.eventNumber)
   },

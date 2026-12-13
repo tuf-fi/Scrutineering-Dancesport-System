@@ -19,10 +19,11 @@ function AdjudicatorForm({
   const [name, setName] = useState(adjudicator?.name ?? '')
   const [photo, setPhoto] = useState(adjudicator?.photo ?? '')
   const [photoError, setPhotoError] = useState<string | undefined>()
-  const [picked, setPicked] = useState('')
+  const [picked, setPicked] = useState(adjudicator?.letter ?? '')
   const [error, setError] = useState<string | undefined>()
-  // The letter shown is always one that is free right now, even if the list changed while the form was open
-  const letter = freeLetters.includes(picked) ? picked : (freeLetters[0] ?? '')
+  const letters = adjudicator ? [...freeLetters, adjudicator.letter].sort() : freeLetters
+  // The letter shown is always one that is open to them right now, even if the list changed while the form was open
+  const letter = letters.includes(picked) ? picked : (letters[0] ?? '')
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -30,24 +31,20 @@ function AdjudicatorForm({
     setError(undefined)
     if (!photo) return setPhotoError('Add a photo.')
     setPhotoError(undefined)
-    onSubmit({ name, letter: adjudicator?.letter ?? letter, photo })
+    onSubmit({ name, letter, photo })
   }
 
   return (
     <form id={FORM_ID} onSubmit={submit} noValidate className="grid gap-4">
       <Input label="Name" required value={name} onChange={(e) => setName(e.target.value)} error={error} autoFocus />
       <PhotoInput name={name} value={photo} onChange={(p) => { setPhoto(p); setPhotoError(undefined) }} error={photoError} />
-      {adjudicator ? (
-        <Input label="Letter" value={adjudicator.letter} disabled hint="A letter can't be changed." readOnly />
-      ) : (
-        <Select label="Letter" value={letter} onChange={(e) => setPicked(e.target.value)}>
-          {freeLetters.map((l) => (
-            <option key={l} value={l}>
-              {l}
-            </option>
-          ))}
-        </Select>
-      )}
+      <Select label="Letter" value={letter} onChange={(e) => setPicked(e.target.value)}>
+        {letters.map((l) => (
+          <option key={l} value={l}>
+            {l}
+          </option>
+        ))}
+      </Select>
     </form>
   )
 }
@@ -79,10 +76,10 @@ export function AdjudicatorDialog({
     setFailure(null)
     if (adjudicator) {
       update.mutate(
-        { id: adjudicator.id, name: values.name, photo: values.photo },
+        { id: adjudicator.id, ...values },
         {
           onSuccess: () => {
-            toast.success(`${adjudicator.letter} updated`)
+            toast.success(`${values.letter} updated`)
             close()
           },
           onError: (e) => setFailure(e.message),
@@ -104,7 +101,7 @@ export function AdjudicatorDialog({
       open={open}
       onClose={close}
       title={editing ? 'Edit adjudicator' : 'Add an adjudicator'}
-      description={editing ? 'Change the name.' : 'Pick the letter they will mark under.'}
+      description={editing ? 'Change the name, photo or letter.' : 'Pick the letter they will mark under.'}
       actions={
         <>
           <Button variant="ghost" onClick={close}>

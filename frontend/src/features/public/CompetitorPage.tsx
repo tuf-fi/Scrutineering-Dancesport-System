@@ -107,7 +107,9 @@ export function CompetitorPage() {
     )
   }
 
-  const lines = history.data ?? []
+  const entered = history.data ?? []
+  // The public record shows only the events that count towards the standings
+  const lines = entered.filter((l) => l.usesPoints)
   const competitionCount = new Set(lines.map((l) => l.competitionId)).size
 
   return (
@@ -121,7 +123,7 @@ export function CompetitorPage() {
         meta={
           <MembershipFacts
             members={members.data ?? []}
-            years={[...new Set(lines.map((l) => l.competitionDate.slice(0, 4)))].sort().reverse()}
+            years={[...new Set(entered.map((l) => l.competitionDate.slice(0, 4)))].sort().reverse()}
           />
         }
         aside={
@@ -192,7 +194,7 @@ export function CompetitorPage() {
         <h2 id="results" className="text-small font-bold uppercase tracking-wide text-neutral-900">
           Results
         </h2>
-        <ResultsByCompetition lines={lines} loading={history.isLoading} label="Results" empty={{ title: 'No results yet' }} />
+        <ResultsByCompetition lines={lines} loading={history.isLoading} label="Results" empty={{ title: 'No ranking results yet' }} />
       </section>
     </div>
   )

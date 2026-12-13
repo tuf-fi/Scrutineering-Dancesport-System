@@ -369,6 +369,8 @@ export interface CompetitorHistoryLine {
   placeFrom?: number
   placeTo?: number
   points: number
+  // The event counts towards the standings
+  usesPoints: boolean
 }
 
 export interface PointsRow {

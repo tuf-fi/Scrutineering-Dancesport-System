@@ -87,8 +87,8 @@ function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (va
       <div className="sm:col-span-2">
         <Input label="Executor" hint="Who runs the scoring. Printed on result sheets. Leave empty to use the organizer." value={values.executor} onChange={set('executor')} />
       </div>
-      <NamePicker label="Chief of Adjudicator" value={values.chiefOfAdjudicator} names={choices?.chiefsOfAdjudicator ?? []} onChange={set('chiefOfAdjudicator')} hint="Printed on every event report of this competition. Chosen from the Chairperson of Adjudicators accounts." />
-      <NamePicker label="Scrutineer" value={values.scrutineer} names={choices?.scrutineers ?? []} onChange={set('scrutineer')} hint="Printed on every event report of this competition. Chosen from the Scrutineer accounts." />
+      <NamePicker label="Chief of Adjudicator" value={values.chiefOfAdjudicator} names={choices?.chiefsOfAdjudicator ?? []} onChange={set('chiefOfAdjudicator')} hint="Printed on every event report, result sheet and certificate of this competition. Chosen from the Chairperson of Adjudicators accounts." />
+      <NamePicker label="Scrutineer" value={values.scrutineer} names={choices?.scrutineers ?? []} onChange={set('scrutineer')} hint="Printed on every event report, result sheet and certificate of this competition. Chosen from the Scrutineer accounts." />
       <div className="sm:col-span-2">
         <Input label="Venue" required value={values.venue} onChange={set('venue')} error={errors.venue} />
       </div>

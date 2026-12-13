@@ -2,6 +2,7 @@ import { PIN_LENGTH, Role, checkAgeGroup, checkClass, checkEventKind, freshId, t
 import { and, eq, inArray, isNull, ne, notInArray } from 'drizzle-orm'
 import { randomInt } from 'node:crypto'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
+import { keepCompetitionOfficials, keepMissingOfficials } from './officials.ts'
 import { confirmCascade, impactSummary, removeCascade } from './cascade.ts'
 import { record } from '../core/audit.ts'
 import { hashPassword, temporaryPassword } from '../auth/password.ts'
@@ -104,6 +105,7 @@ export const admin = {
         ...(input.holdResults === true && !before.holdResults ? { resultsRevealedAt: null, programHidden: false } : {}),
       }
       ctx.db.update(t.competitions).set(changes).where(eq(t.competitions.id, id)).run()
+      if (changes.scrutineer !== before.scrutineer || changes.chiefOfAdjudicator !== before.chiefOfAdjudicator) keepCompetitionOfficials(ctx.db, id)
       record(ctx.db, user.id, 'Edited competition', values.name, { before: toCompetition(before), after: { ...changes, ...(image ? { image: 'new photo' } : {}) } })
       return toCompetition({ ...before, ...changes })
     }
@@ -251,6 +253,7 @@ export const admin = {
     if (!name) return fail('Enter a name.')
     const role = staffRole(input.role)
     if (user.role === Role.Admin && role !== Role.Admin && adminCount(ctx) === 1) return fail('There must be at least one admin.', 409)
+    keepMissingOfficials(ctx.db)
     // A missing photo keeps the one already there; an account is never left without one
     const photo = input?.photo === undefined ? user.photo : checkPhoto(input.photo)
     if (!photo) return fail('Add a photo.')
@@ -262,6 +265,7 @@ export const admin = {
   deleteStaffUser(ctx: Ctx, id: string, cascade?: boolean): { id: string } {
     const user = found(ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, id)).get(), 'Staff account')
     confirmCascade(ctx, 'staff', id, cascade)
+    keepMissingOfficials(ctx.db)
     removeCascade(ctx, 'staff', id)
     record(ctx.db, actor(ctx).id, 'Deleted staff account', user.name, { before: { username: user.username, role: user.role } })
     return { id }
@@ -302,16 +306,24 @@ export const admin = {
     return row
   },
 
-  updateAdjudicator(ctx: Ctx, id: string, input: { name: string; photo?: string }): Adjudicator {
+  updateAdjudicator(ctx: Ctx, id: string, input: { name: string; letter?: string; photo?: string }): Adjudicator {
     const adjudicator = found(ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, id)).get(), 'Adjudicator')
     const name = clean(input?.name)
     if (!name) return fail('Enter a name.')
     // A missing photo keeps the one already there; an adjudicator is never left without one
     const photo = input?.photo === undefined ? adjudicator.photo : checkPhoto(input.photo)
     if (!photo) return fail('Add a photo.')
-    ctx.db.update(t.adjudicators).set({ name, photo }).where(eq(t.adjudicators.id, id)).run()
-    record(ctx.db, actor(ctx).id, 'Edited adjudicator', `${adjudicator.letter} ${name}`, { before: { name: adjudicator.name }, after: { name } })
-    return { id, name, letter: adjudicator.letter, photo, retired: false }
+    // Rounds already started keep the letter they recorded, so changing it here leaves their results alone
+    const letter = input?.letter === undefined ? adjudicator.letter : clean(input.letter).toUpperCase()
+    if (letter !== adjudicator.letter) {
+      if (!/^[A-J]$/.test(letter)) return fail('Pick a letter from A to J.')
+      if (ctx.db.select().from(t.adjudicators).where(and(eq(t.adjudicators.letter, letter), isNull(t.adjudicators.retiredAt))).get()) {
+        return fail(`Letter ${letter} is already taken.`, 409)
+      }
+    }
+    ctx.db.update(t.adjudicators).set({ name, letter, photo }).where(eq(t.adjudicators.id, id)).run()
+    record(ctx.db, actor(ctx).id, 'Edited adjudicator', `${letter} ${name}`, { before: { name: adjudicator.name, letter: adjudicator.letter }, after: { name, letter } })
+    return { id, name, letter, photo, retired: false }
   },
 
   deleteAdjudicator(ctx: Ctx, id: string, cascade?: boolean): { id: string } {

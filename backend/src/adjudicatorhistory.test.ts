@@ -95,3 +95,16 @@ describe('deleting an adjudicator who marked', () => {
     expect(app.db.select().from(t.roundAdjudicators).where(eq(t.roundAdjudicators.roundId, 'hist-freeze')).all()).toHaveLength(0)
   })
 })
+
+describe('changing a letter', () => {
+  it('moves to a free letter only, and started rounds keep the old one', async () => {
+    const round = app.db.select().from(t.rounds).where(eq(t.rounds.id, 'hist-round')).get()!
+    const live = (await app.ok<Adjudicator[]>('getAdjudicators', [], admin)).filter((a) => !a.retired)
+    const taken = live.find((a) => a.id !== other.id)!.letter
+    const free = [...'ABCDEFGHIJ'].find((l) => !live.some((a) => a.letter === l))!
+    expect((await app.call('updateAdjudicator', [other.id, { name: other.name, letter: taken }], admin)).status).toBe(409)
+    const moved = await app.ok<Adjudicator>('updateAdjudicator', [other.id, { name: other.name, letter: free }], admin)
+    expect(moved.letter).toBe(free)
+    expect(roundIdentities({ db: app.db } as never, round).get(other.id)?.letter).toBe(other.letter)
+  })
+})

@@ -15,6 +15,7 @@ import { record } from '../core/audit.ts'
 import { actor, fail, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
 import { newId, now } from '../ids.ts'
+import { keepMissingOfficials } from './officials.ts'
 import { recomputeEventPoints } from './ranking.ts'
 import { callbackFor, writeResults } from './scrutiny.ts'
 import { catalogOf, checkPhoto, clean, saveHeats, splitIntoHeats } from './shared.ts'
@@ -474,6 +475,7 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
       recomputeEventPoints(ctx, eventId)
     }
     counts.results += ctx.db.select().from(t.results).where(eq(t.results.eventId, eventId)).all().length
+    keepMissingOfficials(ctx.db)
   })
 }
 

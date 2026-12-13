@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import { record } from '../core/audit.ts'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
+import { pickedSigner, picksOf } from './officials.ts'
 import { MAX_SIGNATURE, PNG_PREFIX } from './shared.ts'
 
 const mine = (ctx: Ctx) => found(ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, actor(ctx).id)).get(), 'Account')
@@ -27,17 +28,35 @@ export const signatures = {
     return signature
   },
 
-  // The scrutineer who approved the event's results, and the chairperson who confirmed its final; with no confirmation
-  // the chairperson who has a signature saved (first by name), so a sheet is not left without one
+  // The names picked on the competition sign. An approved final keeps them; with none picked: the approver if a scrutineer,
+  // and the chairperson who confirmed the final or else has a signature saved (first by name)
   getSheetSignatures(ctx: Ctx, eventId: string): SheetSignatures {
     found(ctx.db.select().from(t.events).where(eq(t.events.id, String(eventId))).get(), 'Event')
+    const picks = picksOf(ctx.db, String(eventId))
+    const picked = (name: string, role: 'scrutineer' | 'chairperson'): SheetSigner => ({ name, signature: pickedSigner(ctx.db, name, role).signature })
     const approvedBy = ctx.db.select({ by: t.results.approvedBy }).from(t.results).where(eq(t.results.eventId, eventId)).get()?.by
     const approver = approvedBy ? ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, approvedBy)).get() : undefined
     const finalRound = ctx.db.select().from(t.rounds).where(and(eq(t.rounds.eventId, eventId), eq(t.rounds.type, 'final'))).get()
+    if (finalRound?.officials && (finalRound.status === 'approved' || finalRound.status === 'published')) {
+      // A signature drawn after the approval still appears, from the same account
+      const kept = (s: t.KeptSigner | null): SheetSigner => ({
+        name: s?.name ?? '',
+        signature: s?.signature ?? (s ? (ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, s.id)).get()?.signature ?? null) : null),
+      })
+      // A round kept under another name than the pick follows the pick
+      const signs = (s: t.KeptSigner | null, pick: string | undefined, role: 'scrutineer' | 'chairperson') => (pick && s?.name !== pick ? picked(pick, role) : kept(s))
+      return {
+        scrutineer: signs(finalRound.officials.scrutineer, picks?.scrutineer, 'scrutineer'),
+        chairperson: signs(finalRound.officials.chairperson, picks?.chairperson, 'chairperson'),
+      }
+    }
     const decision = finalRound ? ctx.db.select().from(t.finalTieDecisions).where(eq(t.finalTieDecisions.roundId, finalRound.id)).get() : undefined
     const confirmer = decision?.confirmedBy ? ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, decision.confirmedBy)).get() : undefined
     const chairs = ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.role, 'chairperson'), eq(t.staffUsers.disabled, false))).orderBy(asc(t.staffUsers.name)).all()
     const chair = confirmer?.role === 'chairperson' ? confirmer : (chairs.find((c) => c.signature) ?? chairs[0])
-    return { scrutineer: signer(approver?.role === 'scrutineer' ? approver : undefined), chairperson: signer(chair) }
+    return {
+      scrutineer: picks?.scrutineer ? picked(picks.scrutineer, 'scrutineer') : signer(approver?.role === 'scrutineer' ? approver : undefined),
+      chairperson: picks?.chairperson ? picked(picks.chairperson, 'chairperson') : signer(chair),
+    }
   },
 }
