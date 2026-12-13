@@ -53,7 +53,7 @@ function OnTheFloor({ row, readOnly }: { row: RoundRow; readOnly: boolean }) {
       <div className="flex items-center justify-between gap-4">
         <p className="text-small text-brown-100">On the floor</p>
         <p className="flex items-center gap-2.5 text-small font-semibold text-white">
-          {!readOnly && <RedanceButton row={row} className="text-brown-100! hover:bg-white/10! hover:text-white!" />}
+          <RedanceButton row={row} className="text-brown-100! hover:bg-white/10! hover:text-white!" />
           <span className="relative flex size-2">
             {row.status === RoundStatus.Marking && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-gold-400 opacity-60 motion-reduce:hidden" />}
             <span aria-hidden className="relative size-2 rounded-full bg-gold-400" />
@@ -288,9 +288,7 @@ export function RoundsPage() {
             { key: 'entries', header: 'Entries', cell: (r) => r.entryCount, mono: true, align: 'center', hideBelow: 'md' },
             { key: 'heats', header: 'Heats', cell: (r) => r.heatCount || '–', mono: true, align: 'center', hideBelow: 'md' },
             { key: 'status', header: 'Status', cell: (r) => <RoundStatusBadge status={r.status} /> },
-            ...(readOnly
-              ? []
-              : [
+            ...[
                   {
                     key: 'start',
                     header: 'Action',
@@ -298,7 +296,7 @@ export function RoundsPage() {
                     detail: false as const,
                     cell: (r: RoundRow) => (
                       <div className="flex items-center justify-end gap-3">
-                        {canStart(r, list) ? (
+                        {readOnly ? null : canStart(r, list) ? (
                           <Button
                             size="sm"
                             disabled={start.isPending}
@@ -311,7 +309,7 @@ export function RoundsPage() {
                           <span className="text-small text-neutral-500">{waitingText(r, list)}</span>
                         )}
                         <RedanceButton row={r} />
-                        {r.status === RoundStatus.Pending && (
+                        {!readOnly && r.status === RoundStatus.Pending && (
                           <Button size="sm" variant="secondary" aria-label={`Change the rounds of ${eventCode({ number: r.eventNumber })}`} onClick={() => setSettingEvent(r.eventId)}>
                             Change rounds
                           </Button>
@@ -319,7 +317,7 @@ export function RoundsPage() {
                       </div>
                     ),
                   },
-                ]),
+                ],
           ]}
         />
       </div>

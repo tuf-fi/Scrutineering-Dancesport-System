@@ -223,13 +223,13 @@ export function LivePage() {
               <StatusDot status={ProgramStatus.Current} className="size-2" />
               Ongoing
             </p>
-            <Board competitionId={competitionId} row={r} canRedance={!readOnly} final={r.recallNumber === null} select={<p className="text-small font-semibold text-brown-100">{ROUND_TYPE_LABEL[r.type]}</p>} />
+            <Board competitionId={competitionId} row={r} canRedance final={r.recallNumber === null} select={<p className="text-small font-semibold text-brown-100">{ROUND_TYPE_LABEL[r.type]}</p>} />
           </div>
         ))
       ) : row ? (
         <div className="flex flex-col gap-4">
           <ExcusePanel eventId={row.eventId} roundId={row.roundId} canExcuse={row.status !== RoundStatus.Approved && row.status !== RoundStatus.Published} />
-          <Board key={roundId} competitionId={competitionId} row={row} canRedance={!readOnly} final={row.recallNumber === null} select={
+          <Board key={roundId} competitionId={competitionId} row={row} canRedance final={row.recallNumber === null} select={
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <RoundSelect inline rounds={list} value={roundId} onChange={setRoundId} />
                 <GoToFloor floorId={floorId} roundId={roundId} onGo={setRoundId} />
