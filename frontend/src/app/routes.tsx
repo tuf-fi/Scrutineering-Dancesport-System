@@ -352,6 +352,7 @@ export const routes: RouteObject[] = [
           { path: 'competitions/:competitionId/events/:eventId', element: <EventResultsPage /> },
           { path: 'results', element: <PublicCompetitionsPage results /> },
           { path: 'results/:competitionId', element: <CompetitionPage resultsOnly /> },
+          { path: 'results/:competitionId/events/:eventId', element: <EventResultsPage /> },
           { path: 'athletes', element: <AthleteDirectoryPage /> },
           { path: 'standings', element: <RankingsPage /> },
           { path: 'rankings', element: <LegacyRankings /> },

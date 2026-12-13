@@ -50,7 +50,9 @@ export function CompetitionPage({ resultsOnly = false }: { resultsOnly?: boolean
   const loading = events.isLoading || withResults.isLoading
   // Teams enter online; someone signed out is asked to sign in first and then lands on the entry page for this competition
   const registerTo = registerPath(c.id, !!user)
-  const canRegister = !resultsOnly && c.date >= todayIso() && (!user || user.role === Role.Team)
+  // Register and Live board are for a competition still to come, not one that is on today or done
+  const upcoming = c.date > todayIso()
+  const canRegister = !resultsOnly && upcoming && (!user || user.role === Role.Team)
 
   return (
     <div className="flex flex-col gap-8">
@@ -71,9 +73,11 @@ export function CompetitionPage({ resultsOnly = false }: { resultsOnly?: boolean
               <ButtonLink to={`/competitions/${competitionId}/program`} variant={canRegister ? 'secondary' : 'primary'}>
                 Program and running order
               </ButtonLink>
-              <ButtonLink to={`/live/${competitionId}`} variant="secondary">
-                Live board
-              </ButtonLink>
+              {upcoming && (
+                <ButtonLink to={`/live/${competitionId}`} variant="secondary">
+                  Live board
+                </ButtonLink>
+              )}
             </div>
           )
         }
@@ -141,7 +145,7 @@ export function CompetitionPage({ resultsOnly = false }: { resultsOnly?: boolean
                     <span className="col-span-2 font-mono text-xs font-medium tabular-nums text-gold-700 lg:col-span-1">{eventCode(e)}</span>
                     <h3 className={cn('font-semibold tracking-[-0.01em] lg:text-[1.0625rem]', published ? 'text-neutral-900' : 'text-neutral-700')}>
                       {published ? (
-                        <Link to={`/competitions/${competitionId}/events/${e.id}`} className="after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-gold-500">
+                        <Link to={`/${resultsOnly ? 'results' : 'competitions'}/${competitionId}/events/${e.id}`} className="after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-gold-500">
                           <span className="sr-only">{eventCode(e)} </span>
                           {ageGroupLabel(e.ageGroup)} <span aria-hidden>/</span> {e.class} <span aria-hidden>/</span> {DISCIPLINE_LABEL[e.discipline]}
                         </Link>

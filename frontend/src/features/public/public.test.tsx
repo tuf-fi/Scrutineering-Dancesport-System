@@ -175,7 +175,7 @@ describe('public site', () => {
   })
 
   it('goes from Results to a competition and then to the results of an event', async () => {
-    renderApp('/results')
+    const router = renderApp('/results')
     expect(await screen.findByRole('heading', { name: 'Results' })).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('link', { name: 'Sorsogon Dancesport Open 2026' }))
     expect(await screen.findByRole('heading', { name: 'Event results' })).toBeInTheDocument()
@@ -184,6 +184,16 @@ describe('public site', () => {
     await userEvent.type(await screen.findByLabelText('Search events'), 'E12')
     await userEvent.click(await screen.findByRole('link', { name: /E12/ }))
     expect(await screen.findByRole('heading', { name: /^E12 .+ · / })).toBeInTheDocument()
+    // It stays in Results: the address, and the back link to the competition
+    expect(router.state.location.pathname).toMatch(/^\/results\/.+\/events\//)
+    expect(document.querySelector('a[href="/results/comp-sorsogon-2026"]')).not.toBeNull()
+  })
+
+  it('shows no Register or Live board button on a competition that is already done', async () => {
+    renderApp('/competitions/comp-sorsogon-2026')
+    expect(await screen.findByRole('link', { name: /Program and running order/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Register' })).not.toBeInTheDocument()
+    expect(document.querySelector('a[href="/live/comp-sorsogon-2026"]')).toBeNull()
   })
 
   it('keeps the old rankings address working by sending it to the standings', async () => {

@@ -1,5 +1,5 @@
 import { RoundStatus } from '@bis/shared'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/index.ts'
 import { useCompetition, useDocumentTitle, useEvent, useRounds, useCatalog } from '../../hooks/index.ts'
 import { eventCode, eventDances, formatDate } from '../../lib/format.ts'
@@ -9,6 +9,8 @@ import { PublicHeader } from './PublicHeader.tsx'
 export function EventResultsPage() {
   const { eventGrade } = useCatalog()
   const { competitionId = '', eventId = '' } = useParams()
+  // Opened from Results, it stays in Results: the nav and the back link
+  const section = useLocation().pathname.startsWith('/results') ? 'results' : 'competitions'
   const event = useEvent(eventId)
   const competition = useCompetition(competitionId)
   const rounds = useRounds(eventId)
@@ -23,7 +25,7 @@ export function EventResultsPage() {
   return (
     <div className="flex flex-col gap-8">
       <PublicHeader
-        back={{ to: `/competitions/${competitionId}`, label: competition.data.name }}
+        back={{ to: `/${section}/${competitionId}`, label: competition.data.name }}
         eyebrow={formatDate(competition.data.date)}
         title={`${eventCode(event.data)} ${eventGrade(event.data)}`}
         description={
