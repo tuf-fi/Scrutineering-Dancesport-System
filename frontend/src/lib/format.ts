@@ -206,7 +206,7 @@ export function formatClock(time: string | null): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-export const PROGRAM_KIND_LABEL = { round: 'Round', break: 'Break', awarding: 'Awarding' } as const
+export const PROGRAM_KIND_LABEL = { round: 'Round', break: 'Break', awarding: 'Awarding', redance: 'Redance' } as const
 
 export const PROGRAM_STATUS_LABEL: Record<ProgramStatus, string> = {
   upcoming: '',
@@ -224,7 +224,7 @@ export const programLineName = (row: ProgramRow) =>
 // What happens to the field in a round: "Select 24" while rounds remain, "Rank 6" in a final, and "HD" (Honor Dance)
 // when only one competitor is in it
 export const programAction = (row: Pick<ProgramRow, 'kind' | 'recallNumber' | 'entryCount'>) =>
-  row.kind !== 'round' ? '' : row.recallNumber !== null ? `Select ${row.recallNumber}` : row.entryCount === 1 ? 'HD' : `Rank ${row.entryCount}`
+  row.kind === 'redance' ? (row.recallNumber === null ? 'Re-rank' : 'Re-mark') : row.kind !== 'round' ? '' : row.recallNumber !== null ? `Select ${row.recallNumber}` : row.entryCount === 1 ? 'HD' : `Rank ${row.entryCount}`
 
 // "10/Oct/2026", as on the paper result sheets
 export function sheetDate(iso: string) {

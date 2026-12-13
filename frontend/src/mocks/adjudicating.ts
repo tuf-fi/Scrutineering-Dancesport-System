@@ -34,6 +34,8 @@ interface SampleRedance {
   doneAt: string | null
   required: Map<string, Partial<Record<Dance, number>>>
   redone: string[]
+  // The couples chosen; the whole heat when null
+  competitorIds: string[] | null
 }
 const redances: SampleRedance[] = []
 const openRedance = (roundId: string) => redances.find((r) => r.roundId === roundId && !r.doneAt)
@@ -98,7 +100,7 @@ export function adjudicatorState(adjudicatorId: string): AdjudicatorState {
   const open = openRedance(task.round.id)
   const counts = open?.required.get(adjudicatorId)
   if (open && counts && !open.redone.includes(adjudicatorId)) {
-    return { status: 'marking', task, redance: { seq: open.seq, heat: open.heat, competitorIds: heatMembers(task.round.id, open.heat), counts } }
+    return { status: 'marking', task, redance: { seq: open.seq, heat: open.heat, competitorIds: open.competitorIds ?? heatMembers(task.round.id, open.heat), counts } }
   }
   return { status: submitted.has(key(adjudicatorId, task.round.id)) ? 'submitted' : 'marking', task }
 }
@@ -141,17 +143,22 @@ export function submitMarks(adjudicatorId: string, roundId: string, submissions:
 export function getSampleRedances(roundId: string): Redance[] {
   return redances
     .filter((r) => r.roundId === roundId)
-    .map((r) => ({ id: r.id, roundId: r.roundId, seq: r.seq, heat: r.heat, reason: r.reason, startedAt: r.startedAt, doneAt: r.doneAt, required: [...r.required.keys()], redone: r.redone, counts: Object.fromEntries(r.required) }))
+    .map((r) => ({ id: r.id, roundId: r.roundId, seq: r.seq, heat: r.heat, competitorIds: r.competitorIds ?? heatMembers(roundId, r.heat), reason: r.reason, startedAt: r.startedAt, doneAt: r.doneAt, required: [...r.required.keys()], redone: r.redone, counts: Object.fromEntries(r.required) }))
 }
 
-export function startSampleRedance(roundId: string, heat: number, reason: string): Redance {
+export function startSampleRedance(roundId: string, heat: number, reason: string, competitorIds?: string[]): Redance {
   const task = taskFor(roundId)
   if (!task) throw new Error('Round not found.')
   const why = reason.trim()
   if (why.length < 3) throw new Error('Give the reason in a few words.')
   if (openRedance(roundId)) throw new Error('A redance is waiting for its marks. Finish it before starting another.')
-  const members = new Set(heatMembers(roundId, heat))
-  if (members.size === 0) throw new Error('That heat does not exist.')
+  const whole = heatMembers(roundId, heat)
+  if (whole.length === 0) throw new Error('That heat does not exist.')
+  const chosen = competitorIds && competitorIds.length > 0 ? [...new Set(competitorIds)] : null
+  if (chosen?.some((id) => !whole.includes(id))) throw new Error(`Choose only couples of heat ${heat}.`)
+  const partial = chosen !== null && chosen.length < whole.length
+  if (partial && task.recallNumber === null) throw new Error('The whole final is danced again.')
+  const members = new Set(partial ? chosen : whole)
   const required = new Map<string, Partial<Record<Dance, number>>>()
   for (const adjudicatorId of panels.find((p) => p.eventId === task.event.id)?.adjudicatorIds ?? []) {
     if (!submitted.has(key(adjudicatorId, roundId))) continue
@@ -162,7 +169,7 @@ export function startSampleRedance(roundId: string, heat: number, reason: string
     submitted.delete(key(adjudicatorId, roundId))
   }
   const seq = redances.filter((r) => r.roundId === roundId).length + 1
-  const made: SampleRedance = { id: `${roundId}:redance${seq}`, roundId, seq, heat, reason: why, startedAt: new Date().toISOString(), doneAt: required.size === 0 ? new Date().toISOString() : null, required, redone: [] }
+  const made: SampleRedance = { id: `${roundId}:redance${seq}`, roundId, seq, heat, reason: why, startedAt: new Date().toISOString(), doneAt: required.size === 0 ? new Date().toISOString() : null, required, redone: [], competitorIds: partial ? chosen : null }
   redances.push(made)
   return getSampleRedances(roundId).find((r) => r.id === made.id)!
 }
@@ -172,7 +179,7 @@ export function submitSampleRedance(adjudicatorId: string, roundId: string, subm
   const counts = open?.required.get(adjudicatorId)
   if (!open || !counts) throw new Error('There is no redance waiting for these marks.')
   if (open.redone.includes(adjudicatorId)) return
-  const members = new Set(heatMembers(roundId, open.heat))
+  const members = new Set(open.competitorIds ?? heatMembers(roundId, open.heat))
   const task = taskFor(roundId)!
   for (const dance of task.dances) {
     const ids = submissions.find((s) => s.dance === dance)?.competitorIds

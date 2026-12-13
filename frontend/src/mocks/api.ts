@@ -1568,9 +1568,9 @@ export const submitAdjudicatorMarks = (adjudicatorId: string, roundId: string, s
   })
 
 export const getRedances = (roundId: string) => reply(getSampleRedances(roundId))
-export const startRedance = (actorId: string, roundId: string, heat: number, reason: string) =>
+export const startRedance = (actorId: string, roundId: string, heat: number, reason: string, competitorIds?: string[], _afterSequence?: number) =>
   settle<Redance>(() => {
-    const made = startSampleRedance(roundId, heat, reason)
+    const made = startSampleRedance(roundId, heat, reason, competitorIds)
     record(actorId, 'Started a redance', `Heat ${heat}`)
     return made
   })

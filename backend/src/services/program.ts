@@ -34,7 +34,7 @@ const ROUND_ORDER: RoundType[] = [RoundType.Round1, RoundType.Round2, RoundType.
 // WDSF rules: music of at most 2 minutes per dance (E.3.1), at most 10 couples in a heat before the final (8.2.5);
 // one minute is added per heat for the couples to leave and enter the floor.
 // Solo events are timed the same way: soloists dance together in heats
-const defaultMinutes = (type: RoundType, dances: number, couples: number) => {
+export const defaultMinutes = (type: RoundType, dances: number, couples: number) => {
   const heats = type === RoundType.Final ? 1 : Math.max(1, Math.ceil(couples / 10))
   return heats * (Math.max(1, dances) * 2 + 1)
 }
@@ -73,7 +73,7 @@ function renumber(ctx: Ctx, ordered: Slot[]) {
 export function syncEventSlots(ctx: Ctx, event: typeof t.events.$inferSelect, types: RoundType[]) {
   const all = slotsOf(ctx, event.competitionId)
   if (all.length === 0) return
-  const stale = all.filter((s) => s.kind === ProgramKind.Round && s.eventId === event.id && !types.includes(s.roundType as RoundType))
+  const stale = all.filter((s) => (s.kind === ProgramKind.Round || s.kind === ProgramKind.Redance) && s.eventId === event.id && !types.includes(s.roundType as RoundType))
   if (stale.length > 0) {
     ctx.db.delete(t.programSlots).where(inArray(t.programSlots.id, stale.map((s) => s.id))).run()
     // A round that is gone takes its set with it
@@ -91,11 +91,28 @@ export function syncEventSlots(ctx: Ctx, event: typeof t.events.$inferSelect, ty
       eventId: event.id,
       roundType: type,
       label: null,
+      redanceId: null,
       minutes: defaultMinutes(type, event.dances.length, couples),
     }))
   if (added.length > 0) ctx.db.insert(t.programSlots).values(added).run()
   const at = beforeAwarding(kept)
   renumber(ctx, [...kept.slice(0, at), ...added, ...kept.slice(at)])
+  changed(ctx)
+}
+
+// A redance joins the program where the chairperson placed it, otherwise right after its round, and can be dragged later.
+// A competition with no program yet has nothing to add to.
+export function addRedanceSlot(ctx: Ctx, round: typeof t.rounds.$inferSelect, redanceId: string, minutes: number, afterSequence?: number | null) {
+  const event = ctx.db.select().from(t.events).where(eq(t.events.id, round.eventId)).get()
+  if (!event) return
+  const all = slotsOf(ctx, event.competitionId)
+  if (all.length === 0) return
+  const after = all.findIndex((s) => s.kind === ProgramKind.Round && s.eventId === round.eventId && s.roundType === round.type)
+  // A round with no line yet: before the awarding
+  const at = Number.isInteger(afterSequence) ? Math.min(Math.max(afterSequence!, 0), all.length) : after >= 0 ? after + 1 : beforeAwarding(all)
+  const added: Slot = { id: newId(), competitionId: event.competitionId, sequence: at + 1, kind: ProgramKind.Redance, eventId: event.id, roundType: round.type, label: null, minutes, redanceId }
+  ctx.db.insert(t.programSlots).values(added).run()
+  renumber(ctx, [...all.slice(0, at), added, ...all.slice(at)])
   changed(ctx)
 }
 
@@ -111,8 +128,12 @@ function lockedLines(ctx: Ctx, competitionId: string) {
   return rows.reduce((n, r, i) => (r.status === ProgramStatus.Completed || r.status === ProgramStatus.Current ? i + 1 : n), 0)
 }
 
-function checkMovable(ctx: Ctx, competitionId: string, from: number, to: number) {
-  if (from === to) return
+// A redance still waiting can be placed anywhere: it is danced whenever the secretariat plans it
+const waitingRedance = (ctx: Ctx, slot: Slot) =>
+  slot.kind === ProgramKind.Redance && !(slot.redanceId && ctx.db.select({ doneAt: t.redances.doneAt }).from(t.redances).where(eq(t.redances.id, slot.redanceId)).get()?.doneAt)
+
+function checkMovable(ctx: Ctx, competitionId: string, from: number, to: number, slot?: Slot) {
+  if (from === to || (slot && waitingRedance(ctx, slot))) return
   const locked = lockedLines(ctx, competitionId)
   if (from < locked) fail('That line has already run, so it stays where it is.', 409)
   if (to < locked) fail('Place it after the last round that has run.', 409)
@@ -195,6 +216,22 @@ function loadProgramData(ctx: Ctx, competitionId: string, eventIds: string[]) {
   return { roundsOf, fieldFor, heatSizes, setLetters, panelLetters: (eventId: string) => panelByEvent.get(eventId) ?? [] }
 }
 
+// "Redance E3 · heat 2 · 2 couples": named from the redance itself, so it stays right
+function redanceLabel(slot: Slot, event: typeof t.events.$inferSelect | undefined, byId: Map<string, typeof t.redances.$inferSelect>, round: typeof t.rounds.$inferSelect | undefined) {
+  const again = slot.redanceId ? byId.get(slot.redanceId) : undefined
+  const parts = [`Redance ${event ? `E${event.number}` : ''}`.trim()]
+  if (again) parts.push(round?.recallNumber === null ? 'final' : `heat ${again.heat}`)
+  if (again?.competitorIds) parts.push(`${again.competitorIds.length} couples`)
+  return parts.join(' · ')
+}
+
+// How many couples a redance dances: the chosen ones, otherwise the whole heat
+function redanceCouples(slot: Slot, byId: Map<string, typeof t.redances.$inferSelect>, round: typeof t.rounds.$inferSelect | undefined, data: ReturnType<typeof loadProgramData>, fallback: number) {
+  const again = slot.redanceId ? byId.get(slot.redanceId) : undefined
+  if (!again) return fallback
+  return again.competitorIds?.length ?? (round && round.type !== RoundType.Final ? data.heatSizes(round)[again.heat - 1] : undefined) ?? fallback
+}
+
 function build(ctx: Ctx, competitionId: string): Program {
   const competition = competitionRow(ctx, competitionId)
   const slots = slotsOf(ctx, competitionId)
@@ -207,10 +244,14 @@ function build(ctx: Ctx, competitionId: string): Program {
     events.size === 0 ? [] : ctx.db.select({ eventId: t.results.eventId }).from(t.results).where(inArray(t.results.eventId, [...events.keys()])).all().map((r) => r.eventId),
   )
 
+  const redanceById = new Map(
+    ctx.db.select().from(t.redances).where(inArray(t.redances.id, slots.flatMap((s) => (s.redanceId ? [s.redanceId] : [])))).all().map((r) => [r.id, r]),
+  )
   const roundOf = (slot: Slot) => (slot.eventId && slot.roundType ? data.roundsOf(slot.eventId).find((r) => r.type === slot.roundType) : undefined)
 
   const states = slots.map((slot) => {
     const round = roundOf(slot)
+    if (slot.kind === ProgramKind.Redance) return slot.redanceId && redanceById.get(slot.redanceId)?.doneAt ? ProgramStatus.Completed : ProgramStatus.Upcoming
     if (slot.kind !== ProgramKind.Round) return null
     if (round && roundAdvanced(round.status)) return ProgramStatus.Completed
     if (!round && slot.eventId && decided.has(slot.eventId)) return ProgramStatus.Completed
@@ -234,7 +275,7 @@ function build(ctx: Ctx, competitionId: string): Program {
       kind: slot.kind,
       startTime: start ? clockTime(start, elapsed) : null,
       minutes: slot.minutes,
-      label: slot.label,
+      label: slot.kind === ProgramKind.Redance ? redanceLabel(slot, event, redanceById, round) : slot.label,
       eventId: event?.id ?? null,
       eventNumber: event?.number ?? null,
       ageGroup: event?.ageGroup ?? null,
@@ -244,8 +285,8 @@ function build(ctx: Ctx, competitionId: string): Program {
       dances: event?.dances ?? [],
       roundType: slot.roundType,
       recallNumber: field?.recallNumber ?? null,
-      entryCount: field?.entryCount ?? 0,
-      heats: round && round.type !== RoundType.Final ? data.heatSizes(round) : [],
+      entryCount: slot.kind === ProgramKind.Redance ? redanceCouples(slot, redanceById, round, data, field?.entryCount ?? 0) : (field?.entryCount ?? 0),
+      heats: round && round.type !== RoundType.Final && slot.kind !== ProgramKind.Redance ? data.heatSizes(round) : [],
       panel: event ? data.panelLetters(event.id) : [],
       adjudicators: set.letters,
       customSet: set.custom,
@@ -397,6 +438,7 @@ export const program = {
       eventId: event.id,
       roundType: type,
       label: null,
+      redanceId: null,
       minutes: defaultMinutes(type, event.dances.length, activeEntryRows(ctx, event.id).length),
     }))
     if (added.length > 0) ctx.db.insert(t.programSlots).values(added).run()
@@ -419,7 +461,7 @@ export const program = {
     const minutes = checkMinutes(input.minutes)
     const slots = slotsOf(ctx, competitionId)
     const at = Number.isInteger(input.afterSequence) ? Math.min(Math.max(input.afterSequence!, 0), slots.length) : slots.length
-    const added: Slot = { id: newId(), competitionId, sequence: at + 1, kind: input.kind, eventId: null, roundType: null, label, minutes }
+    const added: Slot = { id: newId(), competitionId, sequence: at + 1, kind: input.kind, eventId: null, roundType: null, label, minutes, redanceId: null }
     if (slots.length === 0) startDraft(ctx, competitionId)
     ctx.db.insert(t.programSlots).values(added).run()
     renumber(ctx, [...slots.slice(0, at), added, ...slots.slice(at)])
@@ -435,6 +477,7 @@ export const program = {
     if (input?.minutes !== undefined) patch.minutes = checkMinutes(input.minutes)
     if (input?.label !== undefined) {
       if (slot.kind === ProgramKind.Round) return fail('A round is named by its event.')
+      if (slot.kind === ProgramKind.Redance) return fail('A redance is named by its event.')
       const label = String(input.label).trim()
       if (!label) return fail('Give it a name, like Lunch.')
       patch.label = label
@@ -454,7 +497,7 @@ export const program = {
     const from = order.findIndex((s) => s.id === slotId)
     const to = direction === 'up' ? from - 1 : from + 1
     if (to < 0 || to >= order.length) return fail('That line cannot move further.')
-    checkMovable(ctx, slot.competitionId, from, to)
+    checkMovable(ctx, slot.competitionId, from, to, slot)
     ;[order[from], order[to]] = [order[to]!, order[from]!]
     renumber(ctx, order)
     record(ctx.db, actor(ctx).id, 'Moved program line', slot.label ?? `Line ${slot.sequence}`, { before: { sequence: from + 1 }, after: { sequence: to + 1 } })
@@ -469,7 +512,7 @@ export const program = {
     const order = slotsOf(ctx, slot.competitionId)
     const from = order.findIndex((s) => s.id === slotId)
     if (!Number.isInteger(to) || to < 1 || to > order.length) return fail('That place is not in the program.')
-    checkMovable(ctx, slot.competitionId, from, to - 1)
+    checkMovable(ctx, slot.competitionId, from, to - 1, slot)
     if (to - 1 !== from) {
       order.splice(from, 1)
       order.splice(to - 1, 0, slot)

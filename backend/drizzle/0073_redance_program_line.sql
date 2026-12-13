@@ -1,0 +1,1 @@
+ALTER TABLE `program_slots` ADD `redance_id` text REFERENCES redances(id) ON DELETE CASCADE;

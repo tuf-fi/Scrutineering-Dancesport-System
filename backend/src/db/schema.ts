@@ -345,6 +345,8 @@ export const programSlots = sqliteTable(
     // Names a break or the awarding
     label: text('label'),
     minutes: integer('minutes').notNull(),
+    // Set on a redance line: the redance it stands for
+    redanceId: text('redance_id').references(() => redances.id, { onDelete: 'cascade' }),
   },
   (t) => [index('program_slots_order').on(t.competitionId, t.sequence)],
 )
@@ -428,6 +430,8 @@ export const redances = sqliteTable(
     doneAt: text('done_at'),
     required: text('required', { mode: 'json' }).$type<Record<string, Record<string, number>>>().notNull(),
     redone: text('redone', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    // The chosen couples of the heat; null means the whole heat
+    competitorIds: text('competitor_ids', { mode: 'json' }).$type<string[]>(),
   },
   (t) => [uniqueIndex('redances_seq_per_round').on(t.roundId, t.seq)],
 )

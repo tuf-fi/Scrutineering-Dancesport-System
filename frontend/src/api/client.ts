@@ -303,7 +303,8 @@ export const getMarkingTask = (roundId: string) => call<MarkingTask>('getMarking
 export const getSubmissions = (roundId: string) => call<AdjudicatorSubmission[]>('getSubmissions', roundId)
 export const getSignatures = (roundId: string) => call<RoundSignature[]>('getSignatures', roundId)
 export const getRedances = (roundId: string) => call<Redance[]>('getRedances', roundId)
-export const startRedance = (_actorId: string, roundId: string, heat: number, reason: string) => call<Redance>('startRedance', roundId, heat, reason)
+export const startRedance = (_actorId: string, roundId: string, heat: number, reason: string, competitorIds?: string[], afterSequence?: number) =>
+  call<Redance>('startRedance', roundId, heat, reason, competitorIds ?? null, ...(afterSequence !== undefined ? [afterSequence] : []))
 export const submitRedanceMarks = (_adjudicatorId: string, roundId: string, submissions: MarkSubmission[], signature?: string) =>
   call<void>('submitRedanceMarks', roundId, submissions, ...(signature ? [signature] : []))
 export const enterRedanceMarks = (_actorId: string, adjudicatorId: string, roundId: string, submissions: MarkSubmission[]) =>

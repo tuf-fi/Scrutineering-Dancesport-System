@@ -21,6 +21,8 @@ export interface Column<T> {
   // Shown in the header instead of the text, e.g. a select-all checkbox; the text still names the column elsewhere
   headerCell?: ReactNode
   cell: (row: T) => ReactNode
+  // In the row detail panel: how the value reads there, when the table's cell does not fit (for example a centred one)
+  detailCell?: (row: T) => ReactNode
   align?: 'left' | 'right' | 'center'
   // Numbers (back numbers, counts, placings) use the mono face so columns line up
   mono?: boolean
@@ -416,7 +418,7 @@ function DetailColumns<T>({ row, columns }: { row: T; columns: Column<T>[] }) {
   const item = (c: Column<T>) => (
     <div key={c.key} className="grid grid-cols-[8rem_minmax(0,1fr)] items-baseline gap-x-4 border-t border-neutral-100 py-3 first:border-t-0">
       <dt className="text-small text-neutral-500">{c.header}</dt>
-      <dd className={cn('min-w-0 break-words text-small text-neutral-900', c.mono && 'font-mono tabular-nums', c.bold && 'font-bold')}>{c.cell(row)}</dd>
+      <dd className={cn('min-w-0 break-words text-small text-neutral-900', c.mono && 'font-mono tabular-nums', c.bold && 'font-bold')}>{(c.detailCell ?? c.cell)(row)}</dd>
     </div>
   )
   return (

@@ -26,7 +26,8 @@ describe('redance', () => {
   it('is ordered from the Heats page with a reason, and says who still has to re-mark', async () => {
     renderApp('/scrutineer/heats', Role.Scrutineer, scrutineer)
     await userEvent.click(await screen.findByRole('button', { name: 'Redance a heat' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Redance a heat' })
+    const dialog = await screen.findByRole('dialog', { name: /^Redance E\d+$/ })
+    await within(dialog).findAllByRole('checkbox')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Redance' }))
     expect(await within(dialog).findByText('Give the reason in a few words.')).toBeInTheDocument()
 
@@ -66,6 +67,28 @@ describe('redance', () => {
     await userEvent.click(within(signing).getByRole('button', { name: 'Finalize' }))
     expect(await screen.findByRole('heading', { name: 'Submitted' })).toBeInTheDocument()
     await waitFor(async () => expect((await getRedances(redance.seq ? state.task.round.id : ''))[0]?.doneAt).toBeTruthy())
+    cleanup()
+  })
+
+  it('lets the chairperson pick an event on the live board and only some of its couples', async () => {
+    const chair = { id: 'staff-chairperson', name: 'Cecilia Dantes' }
+    renderApp('/scrutineer/live', Role.Chairperson, chair)
+    await userEvent.click(await screen.findByRole('button', { name: /^Redance E\d+$/ }))
+    const dialog = await screen.findByRole('dialog', { name: /^Redance E\d+$/ })
+    const boxes = await within(dialog).findAllByRole('checkbox')
+    expect(boxes.length).toBeGreaterThan(2)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear all' }))
+    expect(within(dialog).getByRole('button', { name: 'Redance' })).toBeDisabled()
+    await userEvent.click(boxes[0]!)
+    await userEvent.click(boxes[1]!)
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Two couples collided')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Redance' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const task = adjudicatorState('adj-d')
+    if (task.status !== 'marking') throw new Error('expected a round to mark')
+    const made = (await getRedances(task.task.round.id)).at(-1)!
+    expect(made.competitorIds).toHaveLength(2)
+    expect(made.reason).toBe('Two couples collided')
     cleanup()
   })
 

@@ -1,0 +1,1 @@
+ALTER TABLE `redances` ADD `competitor_ids` text;

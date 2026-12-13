@@ -779,7 +779,9 @@ function announcements(ctx: Ctx): Announcement[] {
       // A heat danced again is called again
       if (!saved) return
       for (const again of ctx.db.select().from(t.redances).where(and(eq(t.redances.roundId, round.id), eq(t.redances.heat, heat))).orderBy(asc(t.redances.seq)).all()) {
-        call.push({ ...base(toEvent(row), toRound(round)), id: `call:${round.id}:${heat}:redance${again.seq}`, kind: 'call', heat, redance: true, numbers: numbersOf(ids), entries: entriesOf(round.type, ids) })
+        const danced = again.competitorIds ? again.competitorIds.filter((id) => !gone?.has(id)) : ids
+        if (danced.length === 0) continue
+        call.push({ ...base(toEvent(row), toRound(round)), id: `call:${round.id}:${heat}:redance${again.seq}`, kind: 'call', heat, redance: true, numbers: numbersOf(danced), entries: entriesOf(round.type, danced) })
       }
     })
   }

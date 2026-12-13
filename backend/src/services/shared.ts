@@ -390,11 +390,17 @@ export function removedByEvent(ctx: Ctx, eventIds?: string[]): Map<string, Set<s
 
 export const removedFrom = (ctx: Ctx, eventId: string): Set<string> => removedByEvent(ctx, [eventId]).get(eventId) ?? new Set<string>()
 
-export const toRedance = (r: typeof t.redances.$inferSelect): Redance => ({
+// The couples a redance covers: the ones chosen, otherwise the whole heat
+export function redanceMembers(ctx: Ctx, r: typeof t.redances.$inferSelect): string[] {
+  return r.competitorIds ?? heatsOfRound(ctx, r.roundId).find((h) => h.number === r.heat)?.competitorIds ?? []
+}
+
+export const toRedance = (r: typeof t.redances.$inferSelect, competitorIds: string[]): Redance => ({
   id: r.id,
   roundId: r.roundId,
   seq: r.seq,
   heat: r.heat,
+  competitorIds,
   reason: r.reason,
   startedAt: r.startedAt,
   doneAt: r.doneAt,

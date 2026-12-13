@@ -505,6 +505,20 @@
       "when": 1797138102332,
       "tag": "0071_competition_officials",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1797161111312,
+      "tag": "0072_redance_couples",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1797162233742,
+      "tag": "0073_redance_program_line",
+      "breakpoints": true
     }
   ]
 }

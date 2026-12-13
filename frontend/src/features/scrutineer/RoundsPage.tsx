@@ -8,6 +8,7 @@ import { ApiError } from '../../api/http.ts'
 import { useClearFloor, useLiveSubmissions, usePlanRounds, useRedances, useSchedule, useStartRound, useCatalog } from '../../hooks/index.ts'
 import { ROUND_TYPE_LABEL, eventCode, eventDanceNames, eventDances } from '../../lib/format.ts'
 import { EventRoundsDialog } from '../secretariat/EventRoundsDialog.tsx'
+import { RedanceButton } from './RedanceButton.tsx'
 import { useRoundChoice } from './useRoundChoice.ts'
 
 const ROUND_ORDER: RoundType[] = ['round_1', 'round_2', 'quarter_final', 'semi_final', 'final']
@@ -39,14 +40,12 @@ function OnTheFloor({ row, readOnly }: { row: RoundRow; readOnly: boolean }) {
   const submissions = useLiveSubmissions(row.roundId)
   const submitted = submissions.filter((s) => s.status === SubmissionStatus.Submitted).length
   const redance = useRedances(row.roundId).data?.find((x) => !x.doneAt)
-  const canRedance = !readOnly && (row.status === RoundStatus.Marking || row.status === RoundStatus.Review)
 
   const links: Array<[string, string]> = [
     ['Live board', 'live'],
     ['Heats', 'heats'],
     ['Recall', 'recall'],
     ['Results', 'results'],
-    ...(canRedance ? ([['Redance', 'heats']] as Array<[string, string]>) : []),
   ]
 
   return (
@@ -54,6 +53,7 @@ function OnTheFloor({ row, readOnly }: { row: RoundRow; readOnly: boolean }) {
       <div className="flex items-center justify-between gap-4">
         <p className="text-small text-brown-100">On the floor</p>
         <p className="flex items-center gap-2.5 text-small font-semibold text-white">
+          {!readOnly && <RedanceButton row={row} className="text-brown-100! hover:bg-white/10! hover:text-white!" />}
           <span className="relative flex size-2">
             {row.status === RoundStatus.Marking && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-gold-400 opacity-60 motion-reduce:hidden" />}
             <span aria-hidden className="relative size-2 rounded-full bg-gold-400" />
@@ -310,6 +310,7 @@ export function RoundsPage() {
                         ) : (
                           <span className="text-small text-neutral-500">{waitingText(r, list)}</span>
                         )}
+                        <RedanceButton row={r} />
                         {r.status === RoundStatus.Pending && (
                           <Button size="sm" variant="secondary" aria-label={`Change the rounds of ${eventCode({ number: r.eventNumber })}`} onClick={() => setSettingEvent(r.eventId)}>
                             Change rounds

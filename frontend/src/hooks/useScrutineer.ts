@@ -167,7 +167,7 @@ export const useRedances = (roundId: string) => useQuery({ queryKey: ['redances'
 
 // Orders a heat to be danced again; the marks of that heat are cleared for those who had sent them
 export const useStartRedance = () =>
-  useWrite((v: { roundId: string; heat: number; reason: string }) => api.startRedance(actor(), v.roundId, v.heat, v.reason).then(() => undefined), ['redances', 'competition-rounds', 'round', 'rounds', 'live-submissions', 'marks', 'recall', 'skating', 'marking-task'])
+  useWrite((v: { roundId: string; heat: number; reason: string; competitorIds?: string[]; afterSequence?: number }) => api.startRedance(actor(), v.roundId, v.heat, v.reason, v.competitorIds, v.afterSequence).then(() => undefined), ['redances', 'competition-rounds', 'round', 'rounds', 'live-submissions', 'marks', 'recall', 'skating', 'marking-task', 'program'])
 
 // Takes the round off the floor; only possible before any adjudicator has submitted
 export const useClearFloor = () =>

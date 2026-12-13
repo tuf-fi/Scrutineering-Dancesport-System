@@ -32,6 +32,7 @@ import {
   heatsOfRound,
   openRedance,
   owedRedance,
+  redanceMembers,
   freezeRound,
   roundAdjudicatorIds,
   floorRounds,
@@ -313,7 +314,7 @@ export const rounds = {
     if (current.submitted) return { status: 'submitted', task }
     const owed = current.owed
     if (!owed) return { status: 'marking', task }
-    const members = heatsOfRound(ctx, current.round.id).find((h) => h.number === owed.heat)?.competitorIds ?? []
+    const members = redanceMembers(ctx, owed)
     return { status: 'marking', task, redance: { seq: owed.seq, heat: owed.heat, competitorIds: members, counts: owed.required[user.id] ?? {} } }
   },
 

@@ -100,12 +100,13 @@ export function ProgramPrintPage() {
             </thead>
             <tbody>
               {rows.map((r) =>
-                r.kind === ProgramKind.Round && r.eventNumber !== null && r.ageGroup && r.roundType ? (
+                (r.kind === ProgramKind.Round || r.kind === ProgramKind.Redance) && r.eventNumber !== null && r.ageGroup && r.roundType ? (
                   <tr key={r.slotId} className="break-inside-avoid border-b border-neutral-300">
                     <td className={`${td} ${num} ${keep}`}>{r.sequence}</td>
                     <td className={`${td} ${num} ${keep}`}>{formatClock(r.startTime)}</td>
                     <td className={`${td} ${num} ${keep}`}>{eventCode({ number: r.eventNumber })}</td>
                     <td className={td}>
+                      {r.kind === ProgramKind.Redance && <span className="block font-bold">{r.label}</span>}
                       <span className="block font-bold">
                         {ageGroupLabel(r.ageGroup)} · {r.class}
                       </span>

@@ -978,6 +978,8 @@ export interface Redance {
   roundId: Id
   seq: number
   heat: number
+  // The couples danced again: the chosen ones, or the whole heat
+  competitorIds: Id[]
   reason: string
   startedAt: Timestamp
   // Null while it waits for marks

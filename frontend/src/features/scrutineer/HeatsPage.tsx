@@ -1,4 +1,4 @@
-import { Role, RoundStatus, type CompetitorRow } from '@bis/shared'
+import { Role, RoundStatus, type CompetitorRow, type RoundRow } from '@bis/shared'
 import { useMemo, useState, type ReactNode } from 'react'
 import { ROUND_STATUS_LABEL } from '../../components/RoundStatusBadge.tsx'
 import {
@@ -45,6 +45,7 @@ function HeatEditor({
   roundSelect,
   canRedance,
   final,
+  round,
 }: {
   eventId: string
   roundId: string
@@ -56,6 +57,7 @@ function HeatEditor({
   // A heat can be danced again while its round is being marked; the final is one heat
   canRedance: boolean
   final: boolean
+  round?: RoundRow
 }) {
   const people = useEventCompetitorRows(eventId)
   const save = useSaveHeats()
@@ -214,7 +216,7 @@ function HeatEditor({
           </>
         }
       />
-      {canRedance && <RedanceDialog key={redancing} open={redancing > 0} roundId={roundId} heats={heatNumbers} final={final} onClose={() => setRedancing(0)} />}
+      {canRedance && round && redancing > 0 && <RedanceDialog key={redancing} round={round} onClose={() => setRedancing(0)} />}
       <Table<Row>
         loading={people.isLoading}
         rows={rows}
@@ -300,6 +302,7 @@ export function HeatsPage() {
           roundSelect={roundSelect}
           canRedance={role === Role.Scrutineer && row !== undefined && (row.status === RoundStatus.Marking || row.status === RoundStatus.Review)}
           final={row?.recallNumber === null}
+          round={row}
         />
       )}
     </div>

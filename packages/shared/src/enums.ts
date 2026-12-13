@@ -44,6 +44,8 @@ export const ProgramKind = {
   Round: 'round',
   Break: 'break',
   Awarding: 'awarding',
+  // A heat danced again, added when a redance starts; dragged to where it will be danced
+  Redance: 'redance',
 } as const
 export type ProgramKind = (typeof ProgramKind)[keyof typeof ProgramKind]
 

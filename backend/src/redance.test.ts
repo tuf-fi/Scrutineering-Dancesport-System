@@ -175,3 +175,93 @@ describe('a redance of one heat', () => {
     expect((await app.call('startRedance', [semiId, 1, 'Once more'], scrutineer)).status).toBe(200)
   })
 })
+
+describe('a redance of chosen couples', () => {
+  const pair = () => [dancers(5, 6)[0]!, dancers(6, 7)[0]!]
+
+  it('lets the chairperson pick the couples, and only couples of that heat', async () => {
+    // Settle the whole-heat redance left open by the last test: each gives the heat as many X as before
+    await app.ok('enterRedanceMarks', [adjudicatorIds[0], semiId, marks(dancers(0, 4), dancers(0, 3))], scrutineer)
+    await app.ok('enterRedanceMarks', [adjudicatorIds[1], semiId, marks(dancers(0, 3), dancers(0, 4))], scrutineer)
+    await app.ok('enterRedanceMarks', [adjudicatorIds[2], semiId, marks(dancers(0, 3), dancers(0, 3))], scrutineer)
+    const chair = await app.signIn.staff('chairperson', 'pw-chairperson')
+
+    expect((await app.call('startRedance', [semiId, 2, 'Collision', [dancers(0, 1)[0]]], chair)).error).toMatch(/only couples of heat 2/)
+    const made = await app.ok<Redance>('startRedance', [semiId, 2, 'Collision on the floor', pair()], chair)
+    expect(made).toMatchObject({ heat: 2, competitorIds: pair(), doneAt: null })
+    // Only the chosen couples lose their marks; the others of the heat keep them
+    const mine = stored(adjudicatorIds[0]!)
+    expect(mine.filter((m) => pair().includes(m.c))).toHaveLength(0)
+    expect(inHeat(mine, 2).length).toBeGreaterThan(0)
+    expect(made.counts[adjudicatorIds[0]!]).toEqual({ samba: 1, rumba: 1 })
+  })
+
+  it('shows the adjudicator only those couples, and takes marks for only them', async () => {
+    const state = await app.ok<AdjudicatorState>('getAdjudicatorState', [], phones[0])
+    if (state.status !== 'marking') throw new Error('expected marking')
+    expect([...state.redance!.competitorIds].sort()).toEqual([...pair()].sort())
+    expect((await app.call('submitRedanceMarks', [semiId, marks([dancers(7, 8)[0]!], [pair()[0]!])], phones[0])).error).toMatch(/only those/)
+    await app.ok('submitRedanceMarks', [semiId, marks([pair()[1]!], [pair()[0]!])], phones[0])
+    const calls = await app.ok<Array<{ id: string; numbers: unknown[] }>>('getAnnouncements', [], scrutineer)
+    expect(calls.find((x) => x.id === `call:${semiId}:2:redance4`)?.numbers).toHaveLength(2)
+  })
+})
+
+describe('a redance in the program', () => {
+  it('joins the program right after its round and can be dragged elsewhere', async () => {
+    type Program = { rows: Array<{ slotId: string; kind: string; label: string | null; roundType: string | null; status: string; sequence: number; entryCount: number; heats: number[]; adjudicators: string[] }> }
+    await app.ok('generateProgram', [competitionId], admin)
+    // The redance still open from before the program existed has no line; finish it, then the next one gets one
+    const waiting = await app.ok<Redance[]>('getRedances', [semiId], scrutineer)
+    expect(waiting.at(-1)!.doneAt).toBeNull()
+    // (the two couples above had one line already if the program existed; it did not)
+    const both = [dancers(5, 6)[0]!, dancers(6, 7)[0]!]
+    await app.ok('enterRedanceMarks', [adjudicatorIds[1], semiId, marks(both, both)], scrutineer)
+    await app.ok('enterRedanceMarks', [adjudicatorIds[2], semiId, marks(both, both)], scrutineer)
+    const made = await app.ok<Redance>('startRedance', [semiId, 1, 'Judges asked for heat 1', [dancers(0, 1)[0]!, dancers(1, 2)[0]!]], scrutineer)
+    const program = await app.ok<Program>('getProgram', [competitionId], scrutineer)
+    const at = program.rows.findIndex((r) => r.kind === 'redance')
+    expect(program.rows[at - 1]).toMatchObject({ kind: 'round', roundType: 'semi_final' })
+    expect(program.rows[at]).toMatchObject({ label: 'Redance E1 · heat 1 · 2 couples', status: 'next' })
+    // It shows how many couples dance again, in the round's own adjudicator set
+    expect(program.rows[at]).toMatchObject({ entryCount: 2, heats: [], adjudicators: program.rows[at - 1]!.adjudicators })
+    expect(made.doneAt).toBeNull()
+    // It moves like any line, and its name cannot be edited
+    const moved = await app.ok<Program>('moveProgramSlotTo', [program.rows[at]!.slotId, program.rows.length], admin)
+    expect(moved.rows.at(-1)!.kind).toBe('redance')
+    expect((await app.call('updateProgramSlot', [program.rows[at]!.slotId, { label: 'Other' }], admin)).error).toMatch(/named by its event/)
+  })
+})
+
+describe('a redance line above a running round', () => {
+  it('can still be moved, while other locked lines cannot', async () => {
+    type Program = { rows: Array<{ slotId: string; kind: string; sequence: number }> }
+    const program = await app.ok<Program>('getProgram', [competitionId], scrutineer)
+    const line = program.rows.find((r) => r.kind === 'redance')!
+    // Move it to the top, above the round being marked
+    const top = await app.ok<Program>('moveProgramSlotTo', [line.slotId, 1], admin)
+    expect(top.rows[0]!.kind).toBe('redance')
+    const round = top.rows.find((r) => r.kind === 'round')!
+    expect((await app.call('moveProgramSlotTo', [round.slotId, 1], admin)).status).toBe(409)
+  })
+})
+
+describe('placing a redance in the program', () => {
+  it('goes where the chairperson put it', async () => {
+    type Program = { rows: Array<{ kind: string }> }
+    // Settle the open one first
+    const open = (await app.ok<Redance[]>('getRedances', [semiId], scrutineer)).find((r) => !r.doneAt)
+    if (open) {
+      for (const id of open.required.filter((a) => !open.redone.includes(a))) {
+        const counts = open.counts[id] ?? {}
+        const ids = open.competitorIds
+        await app.ok('enterRedanceMarks', [id, semiId, marks(ids.slice(0, counts.samba ?? 0), ids.slice(0, counts.rumba ?? 0))], scrutineer)
+      }
+    }
+    const before = (await app.ok<Program>('getProgram', [competitionId], scrutineer)).rows.length
+    await app.ok('startRedance', [semiId, 1, 'Placed first', null, 0], scrutineer)
+    const rows = (await app.ok<Program>('getProgram', [competitionId], scrutineer)).rows
+    expect(rows).toHaveLength(before + 1)
+    expect(rows[0]!.kind).toBe('redance')
+  })
+})

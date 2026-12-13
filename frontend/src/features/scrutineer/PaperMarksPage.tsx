@@ -102,7 +102,7 @@ function Sheet({ roundId, roundSelect, adjudicatorId, onAdjudicator }: { roundId
           </p>
           <MarkSheet
             key={`${roundId}-${adjudicatorId}-${owed?.seq ?? 0}`}
-            task={owed ? { ...task.data, competitors: task.data.competitors.filter((c) => task.data.recallNumber === null || c.heat === owed.heat) } : task.data}
+            task={owed ? { ...task.data, competitors: task.data.competitors.filter((c) => task.data.recallNumber === null || owed.competitorIds.includes(c.id)) } : task.data}
             counts={owed?.counts[adjudicatorId]}
             heat={owed?.heat}
             compact

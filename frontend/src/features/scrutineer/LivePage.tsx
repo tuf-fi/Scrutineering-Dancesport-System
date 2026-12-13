@@ -11,6 +11,7 @@ import { ExcusePanel } from './ExcusePanel.tsx'
 import { UpNext } from './FloorOverview.tsx'
 import { GoToFloor } from './GoToFloor.tsx'
 import { NoRounds } from './NoRounds.tsx'
+import { RedanceButton } from './RedanceButton.tsx'
 import { RoundSelect } from './RoundSelect.tsx'
 import { useRoundChoice } from './useRoundChoice.ts'
 
@@ -81,7 +82,7 @@ function BackNumbers({ competitionId, row }: { competitionId: string; row: Round
   )
 }
 
-function Board({ row, final, select, competitionId }: { row: RoundRow; final: boolean; select: ReactNode; competitionId: string }) {
+function Board({ row, final, select, competitionId, canRedance }: { row: RoundRow; final: boolean; select: ReactNode; competitionId: string; canRedance: boolean }) {
   const { ageGroupLabel } = useCatalog()
   const roundId = row.roundId
   const submissions = useLiveSubmissions(roundId)
@@ -135,15 +136,18 @@ function Board({ row, final, select, competitionId }: { row: RoundRow; final: bo
             />
           </div>
         </div>
-        {done && (
-          <Link
-            to={`/scrutineer/${final ? 'results' : 'recall'}?round=${roundId}`}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-gold-400 px-4 text-small font-semibold text-black transition-colors hover:bg-gold-300 active:bg-gold-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400"
-          >
-            {final ? 'Review the results' : 'Review the recall'}
-            <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canRedance && <RedanceButton labelled row={row} className="h-10! border-white/25! text-white! hover:bg-white/10!" />}
+          {done && (
+            <Link
+              to={`/scrutineer/${final ? 'results' : 'recall'}?round=${roundId}`}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-gold-400 px-4 text-small font-semibold text-black transition-colors hover:bg-gold-300 active:bg-gold-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400"
+            >
+              {final ? 'Review the results' : 'Review the recall'}
+              <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
+            </Link>
+          )}
+        </div>
       </div>
 
       <BackNumbers competitionId={competitionId} row={row} />
@@ -219,13 +223,13 @@ export function LivePage() {
               <StatusDot status={ProgramStatus.Current} className="size-2" />
               Ongoing
             </p>
-            <Board competitionId={competitionId} row={r} final={r.recallNumber === null} select={<p className="text-small font-semibold text-brown-100">{ROUND_TYPE_LABEL[r.type]}</p>} />
+            <Board competitionId={competitionId} row={r} canRedance={!readOnly} final={r.recallNumber === null} select={<p className="text-small font-semibold text-brown-100">{ROUND_TYPE_LABEL[r.type]}</p>} />
           </div>
         ))
       ) : row ? (
         <div className="flex flex-col gap-4">
           <ExcusePanel eventId={row.eventId} roundId={row.roundId} canExcuse={row.status !== RoundStatus.Approved && row.status !== RoundStatus.Published} />
-          <Board key={roundId} competitionId={competitionId} row={row} final={row.recallNumber === null} select={
+          <Board key={roundId} competitionId={competitionId} row={row} canRedance={!readOnly} final={row.recallNumber === null} select={
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <RoundSelect inline rounds={list} value={roundId} onChange={setRoundId} />
                 <GoToFloor floorId={floorId} roundId={roundId} onGo={setRoundId} />

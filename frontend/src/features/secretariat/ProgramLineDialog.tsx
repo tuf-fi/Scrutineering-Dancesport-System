@@ -24,7 +24,7 @@ function LineForm({
   const [minutes, setMinutes] = useState(String(row?.minutes ?? 15))
   const [after, setAfter] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const isRound = row?.kind === ProgramKind.Round
+  const isRound = row?.kind === ProgramKind.Round || row?.kind === ProgramKind.Redance
 
   function submit(e: FormEvent) {
     e.preventDefault()

@@ -162,7 +162,7 @@ export function ProgramPage() {
                       <h3 className="font-semibold tracking-[-0.01em] text-neutral-900 lg:text-[1.0625rem]">{r.label}</h3>
                     )}
                   </div>
-                  <span className="hidden text-center font-mono text-small tabular-nums text-neutral-700 lg:block">{r.kind === ProgramKind.Round ? r.entryCount : ''}
+                  <span className="hidden text-center font-mono text-small tabular-nums text-neutral-700 lg:block">{r.kind === ProgramKind.Round || r.kind === ProgramKind.Redance ? r.entryCount : ''}
                     <HeatSplit heats={r.heats} className="text-xs" />
                   </span>
                   <p className="col-start-1 text-small text-neutral-600 lg:col-start-auto">

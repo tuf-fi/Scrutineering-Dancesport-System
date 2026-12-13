@@ -39,6 +39,7 @@ import {
   programAction,
   programLineName, todayIso } from "../../lib/format.ts";
 import { programPrintPath } from "../../lib/programFilter.ts";
+import { AddRedanceButton } from "../scrutineer/AddRedanceButton.tsx";
 import { AddEventsDialog } from "./AddEventsDialog.tsx";
 import { MovePositionDialog } from "./MovePositionDialog.tsx";
 import { ProgramLineDialog } from "./ProgramLineDialog.tsx";
@@ -102,10 +103,12 @@ export function ProgramPage() {
     (n, r, i) => (r.status === ProgramStatus.Completed || r.status === ProgramStatus.Current ? i + 2 : n),
     1,
   );
-  const movable = (r: ProgramRow) => r.sequence >= firstOpen;
+  // A redance still waiting goes wherever it will be danced
+  const loose = (r: ProgramRow) => r.kind === ProgramKind.Redance && r.status !== ProgramStatus.Completed;
+  const movable = (r: ProgramRow) => loose(r) || r.sequence >= firstOpen;
 
   const moveTo = (row: ProgramRow, to: number) =>
-    to < firstOpen
+    to < firstOpen && !loose(row)
       ? toast.error("Place it after the last round that has run.")
       : move.mutate(
       { slotId: row.slotId, to },
@@ -207,6 +210,7 @@ export function ProgramPage() {
               Remove program
             </Button>
           )}
+          {!finished && competitionId && rows.length > 0 && <AddRedanceButton competitionId={competitionId} />}
           {!finished && (
             <Button disabled={!competitionId} onClick={() => setEditing("new")}>
               Add break
@@ -276,9 +280,11 @@ export function ProgramPage() {
               ) : (
                 <span className="font-medium text-neutral-900">
                   {r.label}{" "}
-                  <span className="font-normal text-neutral-500">
-                    · {PROGRAM_KIND_LABEL[r.kind]}
-                  </span>
+                  {r.kind !== ProgramKind.Redance && (
+                    <span className="font-normal text-neutral-500">
+                      · {PROGRAM_KIND_LABEL[r.kind]}
+                    </span>
+                  )}
                 </span>
               ),
           },
@@ -293,10 +299,19 @@ export function ProgramPage() {
             key: "entries",
             header: "No. of Entries",
             cell: (r) =>
-              r.kind === ProgramKind.Round ? (
+              r.kind === ProgramKind.Round || r.kind === ProgramKind.Redance ? (
                 <div className="flex flex-col items-center">
                   <span>{r.entryCount}</span>
                   <HeatSplit heats={r.heats} className="text-xs" />
+                </div>
+              ) : (
+                ""
+              ),
+            detailCell: (r) =>
+              r.kind === ProgramKind.Round || r.kind === ProgramKind.Redance ? (
+                <div className="flex flex-col items-start">
+                  <span>{r.entryCount}</span>
+                  <HeatSplit heats={r.heats} align="left" className="text-xs" />
                 </div>
               ) : (
                 ""
@@ -309,7 +324,7 @@ export function ProgramPage() {
             key: "action",
             header: "Action",
             cell: (r) =>
-              r.kind === ProgramKind.Round ? (
+              r.kind === ProgramKind.Round || r.kind === ProgramKind.Redance ? (
                 <span>{programAction(r)}</span>
               ) : (
                 ""
@@ -321,7 +336,7 @@ export function ProgramPage() {
             key: "adj",
             header: "Adjud",
             cell: (r) =>
-              r.kind === ProgramKind.Round ? (
+              r.kind === ProgramKind.Round || r.kind === ProgramKind.Redance ? (
                 <span
                   title={`Adjudicators ${letterRanges(r.adjudicators)}`}
                   className={
@@ -420,7 +435,7 @@ export function ProgramPage() {
       <MovePositionDialog
         title={placing ? programLineName(placing) : null}
         current={placing?.sequence ?? 1}
-        first={firstOpen}
+        first={placing && loose(placing) ? 1 : firstOpen}
         total={rows.length}
         onMove={(to) => placing && moveTo(placing, to)}
         onClose={() => setPlacing(null)}
