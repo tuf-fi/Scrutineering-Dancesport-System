@@ -7,9 +7,9 @@ import { ROUND_TYPE_LABEL, eventDanceNames } from '../../lib/format.ts'
 
 // One round on the floor: how many adjudicators have sent their marks, never the marks themselves
 const LOOK = {
-  solo: { label: 'text-[2.2vmin]', dances: 'text-[7vmin]', grade: 'text-[2.8vmin]', count: 'text-[11vmin]', of: 'text-[3.2vmin]', note: 'text-[2.8vmin]', bar: 'h-[1.3vmin]' },
-  mid: { label: 'text-[2vmin]', dances: 'text-[4.6vmin]', grade: 'text-[2.4vmin]', count: 'text-[7.5vmin]', of: 'text-[2.6vmin]', note: 'text-[2.4vmin]', bar: 'h-[0.9vmin]' },
-  small: { label: 'text-[1.8vmin]', dances: 'text-[3.6vmin]', grade: 'text-[2.1vmin]', count: 'text-[6vmin]', of: 'text-[2.2vmin]', note: 'text-[2.1vmin]', bar: 'h-[0.9vmin]' },
+  solo: { label: 'text-[3.1vmin]', dances: 'text-[7vmin]', grade: 'text-[3.9vmin]', count: 'text-[11vmin]', of: 'text-[4.5vmin]', note: 'text-[3.9vmin]', bar: 'h-[1.3vmin]' },
+  mid: { label: 'text-[2.8vmin]', dances: 'text-[4.6vmin]', grade: 'text-[3.4vmin]', count: 'text-[7.5vmin]', of: 'text-[3.6vmin]', note: 'text-[3.4vmin]', bar: 'h-[0.9vmin]' },
+  small: { label: 'text-[2.5vmin]', dances: 'text-[3.6vmin]', grade: 'text-[2.9vmin]', count: 'text-[6vmin]', of: 'text-[3.1vmin]', note: 'text-[2.9vmin]', bar: 'h-[0.9vmin]' },
 } as const
 type Size = keyof typeof LOOK
 
@@ -75,7 +75,7 @@ export function CompereLive({ competitionId, quiet = false }: { competitionId: s
 
   return (
     <section aria-label="On the floor" className="flex flex-col gap-[2vmin]">
-      <h2 className="flex items-center gap-[1.2vmin] font-mono text-[1.6vmin] font-medium uppercase tracking-[0.12em] text-brown-100">
+      <h2 className="flex items-center gap-[1.2vmin] font-mono text-[2.2vmin] font-medium uppercase tracking-[0.12em] text-brown-100">
         <StatusDot status={ProgramStatus.Current} className="size-[1.5vmin]" />
         On the floor
       </h2>

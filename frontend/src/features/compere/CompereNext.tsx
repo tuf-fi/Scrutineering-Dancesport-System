@@ -13,9 +13,9 @@ const STATE_LABEL: Record<ProgramStatus, string> = {
   [ProgramStatus.Completed]: 'Done',
 }
 
-const LABEL = 'font-mono text-[max(1.1vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
+const LABEL = 'font-mono text-[max(1.5vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
 
-const CHIP = 'rounded-md px-[max(1.2vmin,0.625rem)] py-[max(0.5vmin,0.25rem)] text-[max(1.5vmin,0.75rem)] font-semibold tabular-nums transition-colors'
+const CHIP = 'rounded-md px-[max(1.2vmin,0.625rem)] py-[max(0.5vmin,0.25rem)] text-[max(2.1vmin,0.75rem)] font-semibold tabular-nums transition-colors'
 
 // Every heat of the round on screen, and its recalled slide, so the announcer sees them all and can jump to one
 export function HeatStrip({ item, items, onGo }: { item: Announcement; items: Announcement[]; onGo: (id: string) => void }) {
@@ -43,7 +43,7 @@ export function HeatStrip({ item, items, onGo }: { item: Announcement; items: An
 }
 
 function Numbers({ numbers }: { numbers: number[] }) {
-  return <span className="font-mono text-[max(1.3vmin,0.688rem)] font-medium leading-snug tabular-nums text-white/80">{numbers.map((n) => String(n).padStart(3, '0')).join('  ')}</span>
+  return <span className="font-mono text-[max(1.8vmin,0.688rem)] font-medium leading-snug tabular-nums text-white/80">{numbers.map((n) => String(n).padStart(3, '0')).join('  ')}</span>
 }
 
 function Details({ round, program, onGo }: { round: ShowRound; program: Program | undefined; onGo: (id: string) => void }) {
@@ -54,7 +54,7 @@ function Details({ round, program, onGo }: { round: ShowRound; program: Program 
   const status = row?.status ?? ProgramStatus.Upcoming
   return (
     <div className="flex flex-col gap-[1.4vmin]">
-      <p className="flex items-center gap-[1vmin] text-[max(1.3vmin,0.717rem)] font-medium text-brown-100">
+      <p className="flex items-center gap-[1vmin] text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">
         <StatusDot status={status} className="size-[max(1.1vmin,0.5rem)]" />
         <span className="text-white">{STATE_LABEL[status]}</span>
         {row?.startTime && (
@@ -65,11 +65,11 @@ function Details({ round, program, onGo }: { round: ShowRound; program: Program 
         )}
       </p>
       <p className="flex flex-col gap-[0.5vmin]">
-        <span className="text-[max(1.9vmin,0.922rem)] font-semibold leading-tight text-white">
+        <span className="text-[max(2.7vmin,0.922rem)] font-semibold leading-tight text-white">
           <span className="mr-[1vmin] font-mono font-medium tabular-nums text-gold-400">E{round.eventNumber}</span>
           {eventGrade(sample)}
         </span>
-        <span className="text-[max(1.3vmin,0.717rem)] font-medium text-brown-100">
+        <span className="text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">
           {ROUND_TYPE_LABEL[round.roundType]} · {eventDanceNames(sample)}
           {sample.select !== null && ` · Select ${sample.select}`}
           {row && row.entryCount > 0 && ` · ${row.entryCount} entries`}
@@ -81,17 +81,17 @@ function Details({ round, program, onGo }: { round: ShowRound; program: Program 
             <li key={h.id} className="flex flex-col gap-[0.4vmin] border-t border-white/10 py-[1vmin]">
               <span className="flex items-center justify-between">
                 <span className={LABEL}>{round.heats.length > 1 ? `Heat ${h.heat}` : 'All entries'}</span>
-                <span className="font-mono text-[max(1.2vmin,0.688rem)] tabular-nums text-brown-100">{h.numbers.length}</span>
+                <span className="font-mono text-[max(1.7vmin,0.688rem)] tabular-nums text-brown-100">{h.numbers.length}</span>
               </span>
               <Numbers numbers={h.numbers} />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="border-t border-white/10 pt-[1vmin] text-[max(1.3vmin,0.717rem)] font-medium text-brown-100">Who is in it is set once the round before is approved.</p>
+        <p className="border-t border-white/10 pt-[1vmin] text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">Who is in it is set once the round before is approved.</p>
       )}
       {first && (
-        <button type="button" onClick={() => onGo(first.id)} className="group flex items-center gap-[1vmin] self-start py-[0.5vmin] text-[max(1.3vmin,0.717rem)] font-semibold text-white transition-colors hover:text-gold-400">
+        <button type="button" onClick={() => onGo(first.id)} className="group flex items-center gap-[1vmin] self-start py-[0.5vmin] text-[max(1.8vmin,0.717rem)] font-semibold text-white transition-colors hover:text-gold-400">
           Go to this event
           <ArrowRight aria-hidden className="size-[max(2vmin,1rem)] transition-transform group-hover:translate-x-0.5" />
         </button>
@@ -107,20 +107,20 @@ function NextResults({ next, onGo }: { next: Announcement; onGo: (id: string) =>
   const { eventGrade } = useCatalog()
   return (
     <div className="flex flex-col gap-[1.4vmin]">
-      <p className="flex items-center gap-[1vmin] text-[max(1.3vmin,0.717rem)] font-medium text-white">
+      <p className="flex items-center gap-[1vmin] text-[max(1.8vmin,0.717rem)] font-medium text-white">
         <StatusDot status={ProgramStatus.Next} className="size-[max(1.1vmin,0.5rem)]" />
         {AFTER[next.kind]}
       </p>
       <p className="flex flex-col gap-[0.5vmin]">
-        <span className="text-[max(1.9vmin,0.922rem)] font-semibold leading-tight text-white">
+        <span className="text-[max(2.7vmin,0.922rem)] font-semibold leading-tight text-white">
           <span className="mr-[1vmin] font-mono font-medium tabular-nums text-gold-400">E{next.eventNumber}</span>
           {eventGrade(next)}
         </span>
-        <span className="text-[max(1.3vmin,0.717rem)] font-medium text-brown-100">
+        <span className="text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">
           {ROUND_TYPE_LABEL[next.roundType]} · {eventDanceNames(next)}
         </span>
       </p>
-      <button type="button" onClick={() => onGo(next.id)} className="group flex items-center gap-[1vmin] self-start py-[0.5vmin] text-[max(1.3vmin,0.717rem)] font-semibold text-white transition-colors hover:text-gold-400">
+      <button type="button" onClick={() => onGo(next.id)} className="group flex items-center gap-[1vmin] self-start py-[0.5vmin] text-[max(1.8vmin,0.717rem)] font-semibold text-white transition-colors hover:text-gold-400">
         Go to this event
         <ArrowRight aria-hidden className="size-[max(1.4vmin,0.75rem)] transition-transform group-hover:translate-x-0.5" />
       </button>
@@ -137,14 +137,14 @@ export function NextPanel({ item, items, program, onGo }: { item: Announcement; 
   const here = items.findIndex((a) => a.id === item.id)
   const after = item.kind === 'call' ? undefined : items.slice(here + 1).find((a) => roundKey(a) !== roundKey(item))
   return (
-    <aside aria-label="Up next event" className="flex min-w-0 flex-col gap-[1.6vmin] border-t border-white/15 pt-[2.4vmin] md:fixed md:bottom-0 md:right-0 md:top-14 md:z-20 md:w-[38.5vmin] md:overflow-y-auto md:border-l md:border-t-0 md:bg-brown-950 md:py-[3vmin] md:pl-[2.4vmin] md:pr-[4.5vmin]">
+    <aside aria-label="Up next event" className="flex min-w-0 flex-col gap-[1.6vmin] border-t border-white/15 pt-[2.4vmin] md:fixed md:bottom-0 md:right-0 md:top-14 md:z-20 md:w-[50vmin] md:overflow-y-auto md:border-l md:border-t-0 md:bg-brown-950 md:py-[3vmin] md:pl-[2.4vmin] md:pr-[4.5vmin]">
       <h2 className={LABEL}>Up next</h2>
       {item.kind !== 'call' ? (
-        after ? <NextResults next={after} onGo={onGo} /> : <p className="text-[max(1.4vmin,0.769rem)] font-medium text-white/60">None after this one</p>
+        after ? <NextResults next={after} onGo={onGo} /> : <p className="text-[max(2vmin,0.769rem)] font-medium text-white/60">None after this one</p>
       ) : next ? (
         <Details round={next} program={program} onGo={onGo} />
       ) : (
-        <p className="text-[max(1.4vmin,0.769rem)] font-medium text-white/60">None after this one</p>
+        <p className="text-[max(2vmin,0.769rem)] font-medium text-white/60">None after this one</p>
       )}
     </aside>
   )

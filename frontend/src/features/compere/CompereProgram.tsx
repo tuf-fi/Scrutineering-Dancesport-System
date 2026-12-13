@@ -30,7 +30,7 @@ const detail = (row: ProgramRow) =>
 function Block({ title, status, rows, empty, large }: { title: string; status: ProgramStatus; rows: ProgramRow[]; empty: string; large: boolean }) {
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-[1vmin]">
-      <h2 className="flex items-center gap-[1.2vmin] font-mono text-[1.6vmin] font-medium uppercase tracking-[0.12em] text-brown-100">
+      <h2 className="flex items-center gap-[1.2vmin] font-mono text-[2.2vmin] font-medium uppercase tracking-[0.12em] text-brown-100">
         <StatusDot status={status} className="size-[1.5vmin]" />
         {title}
       </h2>
@@ -41,7 +41,7 @@ function Block({ title, status, rows, empty, large }: { title: string; status: P
               <p className={`text-balance font-semibold leading-[1.1] tracking-[-0.02em] text-white ${large ? 'text-[4.8vmin]' : 'text-[3.6vmin]'}`}>
                 <Name row={row} />
               </p>
-              <p className="flex flex-wrap gap-x-[1.8vmin] text-[2vmin] font-medium text-brown-100">
+              <p className="flex flex-wrap gap-x-[1.8vmin] text-[2.8vmin] font-medium text-brown-100">
                 <span className="font-mono tabular-nums text-white">{formatClock(row.startTime)}</span>
                 {detail(row) && <span>{detail(row)}</span>}
               </p>
@@ -49,7 +49,7 @@ function Block({ title, status, rows, empty, large }: { title: string; status: P
           ))}
         </ul>
       ) : (
-        <p className="text-[3vmin] font-medium text-brown-100">{empty}</p>
+        <p className="text-[4.2vmin] font-medium text-brown-100">{empty}</p>
       )}
     </section>
   )
@@ -80,12 +80,12 @@ function Line({ row, round, open, onToggle }: { row: ProgramRow; round?: ShowRou
   const inner = (
     <>
       <StatusDot status={row.status} className="size-[max(1.4vmin,0.5rem)]" />
-      <span className="whitespace-nowrap font-mono text-[max(1.9vmin,0.8125rem)] font-medium tabular-nums text-brown-100">{formatClock(row.startTime)}</span>
+      <span className="whitespace-nowrap font-mono text-[max(2.7vmin,0.8125rem)] font-medium tabular-nums text-brown-100">{formatClock(row.startTime)}</span>
       <span className="flex min-w-0 flex-col gap-[0.3vmin]">
-        <span className="truncate text-[max(2.5vmin,0.9375rem)] font-semibold leading-tight">
+        <span className="truncate text-[max(3.5vmin,0.9375rem)] font-semibold leading-tight">
           <Name row={row} />
         </span>
-        {meta && <span className="truncate text-[max(1.7vmin,0.75rem)] font-medium text-brown-100">{meta}</span>}
+        {meta && <span className="truncate text-[max(2.4vmin,0.75rem)] font-medium text-brown-100">{meta}</span>}
       </span>
       {round && <ChevronDown aria-hidden className={cn('size-[max(2.4vmin,1rem)] text-brown-100 transition-transform', open && 'rotate-180')} />}
     </>

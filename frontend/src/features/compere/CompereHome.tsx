@@ -113,8 +113,8 @@ function Numbers({ numbers }: { numbers: number[] }) {
 // More numbers, smaller tiles; every size keeps a floor so a phone stays readable
 function sheetSize(count: number) {
   if (count <= 12) return { cell: 'max(15vmin,5.5rem)', text: 'text-[max(3.6vmin,1.435rem)]', pad: 'py-[max(2vmin,0.9rem)]' }
-  if (count <= 24) return { cell: 'max(11vmin,4.5rem)', text: 'text-[max(2.7vmin,1.23rem)]', pad: 'py-[max(1.4vmin,0.7rem)]' }
-  return { cell: 'max(9vmin,4rem)', text: 'text-[max(2.2vmin,1.025rem)]', pad: 'py-[max(1vmin,0.5rem)]' }
+  if (count <= 24) return { cell: 'max(11vmin,4.5rem)', text: 'text-[max(3.8vmin,1.23rem)]', pad: 'py-[max(1.4vmin,0.7rem)]' }
+  return { cell: 'max(9vmin,4rem)', text: 'text-[max(3.1vmin,1.025rem)]', pad: 'py-[max(1vmin,0.5rem)]' }
 }
 
 // What to do with the numbers: the heat, then how many to select (or that it is a final); or how many came through
@@ -125,7 +125,7 @@ function instruction(a: Announcement): { heat: string; word: string; count: stri
   return { heat, word: 'Finalists', count: String(a.numbers.length) }
 }
 
-const SMALL_LABEL = 'font-mono text-[max(1.1vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
+const SMALL_LABEL = 'font-mono text-[max(1.5vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
 
 // The sheet the announcer reads from: the event, what to do, the couples; the next event stays on the right
 function Sheet({ item, items, program, onGo }: { item: Announcement; items: Announcement[]; program: Program | undefined; onGo: (id: string) => void }) {
@@ -134,17 +134,17 @@ function Sheet({ item, items, program, onGo }: { item: Announcement; items: Anno
   const todo = instruction(item)
 
   return (
-    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_34vmin]">
+    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_44vmin]">
       <div className="flex min-w-0 flex-col gap-[max(2.4vmin,1.1rem)]">
         <h1 className="sr-only">{EYEBROW[item.kind]}</h1>
 
         <div className="flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[1.6vmin] border-b border-white/15 pb-[max(2vmin,0.9rem)]">
           <p className="flex min-w-0 flex-col gap-[0.8vmin]">
-            <span className="flex flex-wrap items-baseline gap-x-[1.4vmin] text-[max(2.9vmin,1.23rem)] font-semibold leading-tight tracking-[-0.03em] text-white">
+            <span className="flex flex-wrap items-baseline gap-x-[1.4vmin] text-[max(4.1vmin,1.23rem)] font-semibold leading-tight tracking-[-0.03em] text-white">
               <span className="font-mono font-medium tabular-nums text-gold-400">E{item.eventNumber}</span>
               {eventGrade(item)}
             </span>
-            <span className="text-[max(1.4vmin,0.717rem)] font-medium text-brown-100">
+            <span className="text-[max(2vmin,0.717rem)] font-medium text-brown-100">
               {ROUND_TYPE_LABEL[item.roundType]} <span aria-hidden>·</span> {eventDanceNames(item)}
             </span>
           </p>
@@ -153,16 +153,16 @@ function Sheet({ item, items, program, onGo }: { item: Announcement; items: Anno
             {todo.heat && (
               <span className="flex flex-col gap-[0.6vmin]">
                 <span className={SMALL_LABEL}>{item.kind === 'call' && item.redance ? 'Redance, heat' : 'Heat'}</span>
-                <span className="font-mono text-[max(3vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.heat}</span>
+                <span className="font-mono text-[max(4.2vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.heat}</span>
               </span>
             )}
             {todo.count ? (
               <span className="flex flex-col gap-[0.6vmin]">
                 <span className={SMALL_LABEL}>{todo.word}</span>
-                <span className="font-mono text-[max(3vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.count}</span>
+                <span className="font-mono text-[max(4.2vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.count}</span>
               </span>
             ) : (
-              <span className="text-[max(3vmin,1.435rem)] font-semibold leading-none text-white">{todo.word}</span>
+              <span className="text-[max(4.2vmin,1.435rem)] font-semibold leading-none text-white">{todo.word}</span>
             )}
           </p>
         </div>
@@ -201,11 +201,11 @@ function Heading({ item }: { item: Announcement }) {
         )}
       </h1>
       <div className={cn('flex flex-col gap-x-[2.4vmin] gap-y-[0.8vmin]', centred && 'items-center')}>
-        <p className={cn('flex items-baseline gap-[1.6vmin] font-semibold text-white', centred ? 'text-[2.4vmin]' : 'text-[4vmin]')}>
+        <p className={cn('flex items-baseline gap-[1.6vmin] font-semibold text-white', centred ? 'text-[3.4vmin]' : 'text-[4vmin]')}>
           <span className="font-mono font-medium tabular-nums text-gold-400">E{item.eventNumber}</span>
           {eventGrade(item)}
         </p>
-        <p className={cn('font-medium text-brown-100', centred ? 'text-[1.8vmin]' : 'text-[2.6vmin]')}>
+        <p className={cn('font-medium text-brown-100', centred ? 'text-[2.5vmin]' : 'text-[3.6vmin]')}>
           {ROUND_TYPE_LABEL[item.roundType]} · {eventDanceNames(item)}
         </p>
       </div>
@@ -225,7 +225,7 @@ function View({ item }: { item: Announcement }) {
         <span className="text-[4.4vmin] font-semibold text-white">
           {item.kind === 'call' ? `${item.redance ? 'Redance, heat' : 'Heat'} ${item.heat}` : `${item.numbers.length} competitors`}
         </span>
-        <span className="text-[2.8vmin] font-medium text-brown-100">{NUMBERS_FOR[item.kind]}</span>
+        <span className="text-[3.9vmin] font-medium text-brown-100">{NUMBERS_FOR[item.kind]}</span>
       </p>
       <Numbers numbers={item.numbers} />
     </div>
@@ -336,7 +336,7 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
     <>
       {/* For 1st to 3rd the bars stand on the left and run across to the results list on the right */}
       {podium && (
-        <div className="absolute bottom-0 left-0" style={{ width: 'calc(100% - 48vmin)' }}>
+        <div className="absolute bottom-0 left-0" style={{ width: 'calc(100% - 54vmin)' }}>
           <div ref={chartRef} aria-hidden className="relative animate-fade-in" style={{ height: '40vmin' }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bars} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} barCategoryGap="6%">
@@ -354,7 +354,7 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
         </div>
       )}
 
-    <div className="absolute bottom-0 flex flex-col gap-[1vmin]" style={{ left: '100%', transform: 'translateX(-100%)', width: '44vmin' }}>
+    <div className="absolute bottom-0 flex flex-col gap-[1vmin]" style={{ left: '100%', transform: 'translateX(-100%)', width: '50vmin' }}>
       {host &&
         createPortal(
           <>
@@ -402,7 +402,7 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
           host,
         )}
 
-      <p className="font-mono text-[1.9vmin] font-medium uppercase tracking-[0.12em] text-brown-100">Results</p>
+      <p className="font-mono text-[2.7vmin] font-medium uppercase tracking-[0.12em] text-brown-100">Results</p>
 
       <ol aria-label="Results" className="flex flex-col border-t border-white/15">
         {rows.map((a) => {
@@ -412,14 +412,14 @@ function Board({ item, results, shown, host }: { item: Announcement; results: An
             <li
               key={a.id}
               className={cn(
-                'grid grid-cols-[7vmin_minmax(0,1fr)] items-baseline gap-x-[1.6vmin] overflow-hidden border-b border-white/10 px-[1.6vmin] text-[2.6vmin] transition-[opacity,max-height,padding,border-color,background-color] duration-[1800ms] ease-in-out motion-reduce:transition-none',
+                'grid grid-cols-[7vmin_minmax(0,1fr)] items-baseline gap-x-[1.6vmin] overflow-hidden border-b border-white/10 px-[1.6vmin] text-[3.6vmin] transition-[opacity,max-height,padding,border-color,background-color] duration-[1800ms] ease-in-out motion-reduce:transition-none',
                 podium && a.result!.place <= 3
                   ? 'max-h-0 border-transparent py-0 opacity-0'
                   : 'max-h-[9vmin] py-[1.1vmin]',
                 now ? 'bg-gold-400/10 text-white' : out ? 'text-white/85' : 'text-white/30',
               )}
             >
-              <span className={cn('font-mono text-[2.2vmin] font-medium tabular-nums', now ? 'text-gold-400' : 'text-brown-100')}>{ordinal(a.result!.place)}</span>
+              <span className={cn('font-mono text-[3.1vmin] font-medium tabular-nums', now ? 'text-gold-400' : 'text-brown-100')}>{ordinal(a.result!.place)}</span>
               <span className="font-mono font-semibold tabular-nums">{out ? String(a.result!.backNumber ?? '').padStart(3, '0') : '—'}</span>
             </li>
           )
@@ -626,9 +626,9 @@ export function CompereHome() {
   return (
     <div ref={setHost} className={cn('relative flex flex-1 flex-col gap-[3.5vmin]', !awake && 'cursor-none')}>
       {/* The fixed Up next panel takes the right edge of a sheet, so the name and the count stop at its left edge */}
-      <div className={cn('flex items-center justify-between gap-6', !offSlides && current.kind !== 'result' && current.kind !== 'results' && 'md:pr-[37.5vmin]')}>
+      <div className={cn('flex items-center justify-between gap-6', !offSlides && current.kind !== 'result' && current.kind !== 'results' && 'md:pr-[49vmin]')}>
         <img src={logo} alt="BIS" className="h-[7vmin] w-auto select-none" />
-        <div className="flex items-baseline gap-[3vmin] text-[2.1vmin] font-medium text-brown-100">
+        <div className="flex items-baseline gap-[3vmin] text-[2.9vmin] font-medium text-brown-100">
           <span>{competitionName}</span>
           {(!offSlides || (showEvents && paging.pages > 1)) && (
             <span className="font-mono tabular-nums text-white" role="status">
