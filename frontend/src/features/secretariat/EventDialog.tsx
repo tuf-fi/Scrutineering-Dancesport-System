@@ -1,7 +1,7 @@
 import { DISCIPLINE_DANCES, Discipline, type Event } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, Select, Textarea, toast } from '../../components/ui/index.ts'
-import { useSaveEvent, useCatalog, useCompetitionFees } from '../../hooks/index.ts'
+import { useSaveEvent, useCatalog, useCompetitionFees, useChiefOfAdjudicatorChoices } from '../../hooks/index.ts'
 import { useCompetitions } from '../../hooks/queries.ts'
 import { cn } from '../../lib/cn.ts'
 import { DANCE_LABEL, DISCIPLINE_LABEL, eventCode, formatPeso } from '../../lib/format.ts'
@@ -34,9 +34,13 @@ function EventForm({
   const [kind, setKind] = useState(event?.kind ?? kinds.find((k) => k.id === 'standard')?.id ?? kinds[0]?.id ?? '')
   const [province, setProvince] = useState(event?.province ?? '')
   const [syllabus, setSyllabus] = useState(event?.syllabus ?? '')
+  const [chief, setChief] = useState(event?.chiefOfAdjudicator ?? '')
   const [ranking, setRanking] = useState(event?.usesPoints ?? true)
   const [feeId, setFeeId] = useState(event?.feeId ?? '')
   const fees = useCompetitionFees(competitionId)
+  const chiefChoices = useChiefOfAdjudicatorChoices().data ?? []
+  // A saved name stays on the list even when its account is gone
+  const chiefNames = chief && !chiefChoices.includes(chief) ? [chief, ...chiefChoices] : chiefChoices
   const paid = useCompetitions().data?.find((c) => c.id === competitionId)?.paymentRequired !== false
   const [error, setError] = useState<string | null>(null)
   const picked = kinds.find((k) => k.id === kind)
@@ -70,7 +74,7 @@ function EventForm({
       {
         competitionId,
         id: event?.id,
-        input: { number: Number(n), ageGroup, class: cls, discipline, dances, isSolo: type === 'solo', kind, syllabus: syllabus.trim(), usesPoints: ranking, feeId: feeId || null, ...(closed ? { province: province.trim() } : {}) },
+        input: { number: Number(n), ageGroup, class: cls, discipline, dances, isSolo: type === 'solo', kind, syllabus: syllabus.trim(), chiefOfAdjudicator: chief.trim(), usesPoints: ranking, feeId: feeId || null, ...(closed ? { province: province.trim() } : {}) },
       },
       {
         onSuccess: (saved) => {
@@ -173,6 +177,21 @@ function EventForm({
             Ranking event
           </label>
           <p className="text-small text-neutral-600">Its results earn ranking points. Turn off for an event that does not count towards the rankings.</p>
+        </div>
+        <div className="sm:col-span-2">
+          <Select
+            label="Chief of Adjudicator"
+            hint="Chosen from the Chairperson of Adjudicators accounts. The name is saved with the event, so it stays if the account is removed."
+            value={chief}
+            onChange={(e) => setChief(e.target.value)}
+          >
+            <option value="">Not set</option>
+            {chiefNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
         </div>
         <div className="sm:col-span-2">
           <Textarea

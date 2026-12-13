@@ -86,6 +86,8 @@ export interface Event {
   province?: string
   // What the adjudicators may use in this event, shown under their numbers; empty uses the standard text for the age group
   syllabus?: string
+  // The Chief of Adjudicator on the event report: a Chairperson of Adjudicators name saved as text, so it stays if the account is removed
+  chiefOfAdjudicator?: string
   // Whether its results count towards the rankings; a missing value counts as on
   usesPoints?: boolean
   // The competition fee that prices it; an event without one cannot be entered when payment is required
@@ -1366,6 +1368,7 @@ export interface EventReportRound {
 export interface EventReport {
   competition: { name: string; date: string; venue: string; organizer: string; executor: string }
   scrutineer: string
+  chiefOfAdjudicator: string
   adjudicators: Array<{ letter: string; name: string }>
   // The final first, then each earlier round from the latest back: who was placed or cut in it
   listing: Array<{ roundType: RoundType; isFinal: boolean; rows: EventReportPlaced[] }>

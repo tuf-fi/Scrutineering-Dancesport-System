@@ -491,6 +491,13 @@
       "when": 1797045380974,
       "tag": "0069_excuses",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 1797134316991,
+      "tag": "0070_event_chief_of_adjudicator",
+      "breakpoints": true
     }
   ]
 }

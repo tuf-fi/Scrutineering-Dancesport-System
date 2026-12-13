@@ -73,6 +73,7 @@ export const toEvent = (r: typeof t.events.$inferSelect): Event => ({
   kind: r.kind,
   ...(r.province ? { province: r.province } : {}),
   ...(r.syllabus ? { syllabus: r.syllabus } : {}),
+  ...(r.chiefOfAdjudicator ? { chiefOfAdjudicator: r.chiefOfAdjudicator } : {}),
   usesPoints: r.usesPoints,
   feeId: r.feeId,
 })

@@ -85,6 +85,8 @@ export const events = sqliteTable(
     province: text('province').notNull().default(''),
     // What the adjudicators may use in this event; empty uses the standard text for the age group
     syllabus: text('syllabus').notNull().default(''),
+    // Typed name, not a user link, so it never changes when an account is deleted
+    chiefOfAdjudicator: text('chief_of_adjudicator').notNull().default(''),
     // Whether its results count towards the rankings
     usesPoints: integer('uses_points', { mode: 'boolean' }).notNull().default(true),
     feeId: text('fee_id').references(() => competitionFees.id, { onDelete: 'set null' }),

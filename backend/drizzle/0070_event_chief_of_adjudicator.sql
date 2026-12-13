@@ -1,0 +1,1 @@
+ALTER TABLE `events` ADD `chief_of_adjudicator` text DEFAULT '' NOT NULL;

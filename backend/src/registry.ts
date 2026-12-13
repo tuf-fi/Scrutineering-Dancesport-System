@@ -258,6 +258,7 @@ const access: Record<string, Access> = {
   deleteEntry: ADMIN_OR_SECRETARIAT,
   updateLateEntry: ADMIN_OR_SECRETARIAT,
   saveEvent: ADMIN_OR_SECRETARIAT,
+  getChiefOfAdjudicatorChoices: ADMIN_OR_SECRETARIAT,
   getCoaches: [...OFFICIALS, Role.Athlete, Role.Coach],
   saveTeam: ADMIN_OR_SECRETARIAT,
   deleteTeam: ADMIN_OR_SECRETARIAT,

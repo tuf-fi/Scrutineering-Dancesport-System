@@ -1516,6 +1516,7 @@ function checkEvent(competitionId: string, input: EventInput, id?: string) {
   if (kind.closedToProvince && !input.province?.trim()) throw new Error('Enter the province this event is closed to.')
 }
 
+export const getChiefOfAdjudicatorChoices = () => reply(staffUsers.filter((s) => s.role === Role.Chairperson).map((s) => s.name).sort())
 export const saveEvent = (actorId: string, competitionId: string, input: EventInput, id?: string) =>
   settle<Event>(() => {
     found(competitions.find((c) => c.id === competitionId), 'Competition')

@@ -121,6 +121,7 @@ function Officials({ report }: { report: EventReport }) {
     ['Organizer', report.competition.organizer],
     ['Executor', report.competition.executor],
     ['Scrutineer', report.scrutineer || '–'],
+    ['Chief of Adjudicator', report.chiefOfAdjudicator || '–'],
   ]
   return (
     <dl className="border-b border-neutral-200 text-small">

@@ -552,6 +552,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
     // The scrutineer who sent the final to the chairperson; whoever approved it when no one did
     scrutineer: staffName(ctx, rounds.find((r) => r.recallNumber === null)?.approvalRequestedBy ?? results[0]?.approvedBy ?? null) ?? '',
+    chiefOfAdjudicator: event.chiefOfAdjudicator,
     // Everyone who marked any round of the event
     adjudicators: eventAdjudicators(ctx, eventId, rounds, identities),
     listing: finalOut ? built.listing : [],

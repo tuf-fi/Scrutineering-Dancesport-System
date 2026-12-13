@@ -277,6 +277,7 @@ export const deleteLateEntry = (_actorId: string, entryId: string) => call<void>
 export const deleteEntry = (_actorId: string, entryId: string) => call<void>('deleteEntry', entryId)
 export const updateLateEntry = (_actorId: string, entryId: string, input: { eventId: string; paidInCash: boolean }) =>
   call<LateEntryRow>('updateLateEntry', entryId, input)
+export const getChiefOfAdjudicatorChoices = () => call<string[]>('getChiefOfAdjudicatorChoices')
 export const saveEvent = (_actorId: string, competitionId: string, input: EventInput, id?: string) =>
   call<Event>('saveEvent', competitionId, input, id)
 export const deleteEvent = (_actorId: string, id: string, cascade?: boolean) => call<void>('deleteEvent', id, cascade)

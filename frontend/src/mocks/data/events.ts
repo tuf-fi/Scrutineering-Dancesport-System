@@ -40,7 +40,7 @@ function buildEvents(competitionId: string, ageGroups: number): Event[] {
   let number = 1
   for (const ageGroup of AGE_ORDER.slice(0, ageGroups)) {
     for (const spec of BLOCK) {
-      out.push({ id: `${competitionId}:e${number}`, competitionId, number, ageGroup, ...spec })
+      out.push({ id: `${competitionId}:e${number}`, competitionId, number, ageGroup, ...spec, chiefOfAdjudicator: 'Gregorio Almazan' })
       number++
     }
   }
