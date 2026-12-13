@@ -77,6 +77,19 @@ function staffName(ctx: Ctx, id: string | null): string | null {
   return ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(eq(t.staffUsers.id, id)).get()?.name ?? null
 }
 
+// The Scrutineer on the event report is always a Scrutineer account, never the admin or chairperson who sent or approved a round:
+// the one who sent the final, else one who sent an earlier round, else the only Scrutineer account there is
+function eventScrutineer(ctx: Ctx, rounds: Array<{ recallNumber: number | null; approvalRequestedBy: string | null }>): string {
+  const scrutineers = ctx.db.select({ id: t.staffUsers.id, name: t.staffUsers.name, disabled: t.staffUsers.disabled }).from(t.staffUsers).where(eq(t.staffUsers.role, 'scrutineer')).all()
+  const senders = [...rounds].sort((a, b) => Number(b.recallNumber === null) - Number(a.recallNumber === null)).map((r) => r.approvalRequestedBy)
+  for (const id of senders) {
+    const sender = scrutineers.find((u) => u.id === id)
+    if (sender) return sender.name
+  }
+  const active = scrutineers.filter((u) => !u.disabled)
+  return active.length === 1 ? active[0]!.name : ''
+}
+
 // Couples the chairperson took out of a recall or put into it
 function overridesOf(ctx: Ctx, roundId: string) {
   return new Map(ctx.db.select().from(t.recallOverrides).where(eq(t.recallOverrides.roundId, roundId)).all().map((o) => [o.competitorId, o]))
@@ -550,8 +563,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
 
   return {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
-    // The scrutineer who sent the final to the chairperson; whoever approved it when no one did
-    scrutineer: staffName(ctx, rounds.find((r) => r.recallNumber === null)?.approvalRequestedBy ?? results[0]?.approvedBy ?? null) ?? '',
+    scrutineer: eventScrutineer(ctx, rounds),
     chiefOfAdjudicator: event.chiefOfAdjudicator,
     // Everyone who marked any round of the event
     adjudicators: eventAdjudicators(ctx, eventId, rounds, identities),

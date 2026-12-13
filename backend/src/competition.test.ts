@@ -337,6 +337,9 @@ describe('the final', () => {
     // Typed text: it can be filled in after the event has started
     await app.ok('saveEvent', [competitionId, { ...solo, chiefOfAdjudicator: 'Ana Reyes' }, eventId], admin)
     expect((await app.ok<EventReport>('getEventReport', [eventId])).chiefOfAdjudicator).toBe('Ana Reyes')
+    // The Scrutineer is always a Scrutineer account: a chairperson who sent the rounds is not printed there
+    app.sqlite.prepare('UPDATE rounds SET approval_requested_by = ? WHERE event_id = ?').run('staff-chair', eventId)
+    expect((await app.ok<EventReport>('getEventReport', [eventId])).scrutineer).toBe('Scrutineer One')
     expect(report.rounds.map((r) => [r.roundType, r.isFinal, r.rows.length])).toEqual([['final', true, 7], ['semi_final', false, 10]])
     expect(report.rounds[0]!.rows.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(report.rounds[0]!.rows[0]!.perDance[0]!.marks).toHaveLength(5)
