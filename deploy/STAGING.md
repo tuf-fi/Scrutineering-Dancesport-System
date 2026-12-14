@@ -87,7 +87,7 @@ For something to look at, load the **test data** instead. It adds fake rows only
 docker compose exec app node_modules/.bin/tsx src/db/testdata-cli.ts --yes
 ```
 
-It adds 5 teams, 5 coaches, 20 athletes (an account and a dancer each, with photos), up to 10 adjudicators (letters A to J are all there are), 3 finished competitions with results and 5 upcoming ones, 6 events each. Running it again adds nothing. Never run it on production.
+It adds 5 teams, 5 coaches, 20 athletes (an account and a dancer each, with photos), 15 adjudicators, 3 finished competitions with results and 5 upcoming ones, 6 events each. Running it again adds nothing. Never run it on production.
 
 ### Test logins
 

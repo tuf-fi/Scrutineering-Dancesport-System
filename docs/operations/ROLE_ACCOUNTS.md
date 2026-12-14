@@ -58,7 +58,7 @@ Fill this in and keep it with the Admin. Do not write passwords in it.
 
 ## 3. Adjudicators
 
-The Admin adds each adjudicator and a letter (A to J), then generates the PINs for the competition on **Adjudicators and panels**. A new PIN signs the old phone out. Print the PIN cards, hand each to its adjudicator at the venue, and collect or destroy them after the competition.
+The Admin adds each adjudicator and a letter (A to Z, then AA, AB and so on; there is no limit on how many), then generates the PINs for the competition on **Adjudicators and panels**. A new PIN signs the old phone out. Print the PIN cards, hand each to its adjudicator at the venue, and collect or destroy them after the competition.
 
 ## Rules
 

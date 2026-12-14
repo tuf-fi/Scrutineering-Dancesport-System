@@ -21,7 +21,10 @@ import {
   toRankingPoint,
   toResult,
   toRound,
-  toStaff, registrationsOf, teamNamesIn
+  toStaff,
+  registrationsOf,
+  teamNamesIn,
+  byLetter,
 } from './shared.ts'
 
 export const reads = {
@@ -78,7 +81,7 @@ export const reads = {
     ctx.db
       .select()
       .from(t.adjudicators)
-      .orderBy(asc(t.adjudicators.letter))
+      .orderBy(...byLetter(t.adjudicators.letter))
       .all()
       .map((a) => ({ id: a.id, name: a.name, letter: a.letter, photo: a.photo ?? null, retired: a.retiredAt !== null })),
 

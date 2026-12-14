@@ -9,6 +9,11 @@ import {
   type PastRow,
   type PastSheet,
   type PastWorkbook,
+  compareLetters,
+  freeLetters,
+  isAdjudicatorLetter,
+  ROUND_ORDER,
+  NUMBERED_ROUNDS,
 } from '@bis/shared'
 import { and, eq, isNull } from 'drizzle-orm'
 import { record } from '../core/audit.ts'
@@ -20,8 +25,6 @@ import { recomputeEventPoints } from './ranking.ts'
 import { callbackFor, writeResults } from './scrutiny.ts'
 import { catalogOf, checkPhoto, clean, saveHeats, splitIntoHeats } from './shared.ts'
 
-const ORDER: RoundType[] = [RoundType.Round1, RoundType.Round2, RoundType.QuarterFinal, RoundType.SemiFinal, RoundType.Final]
-const LETTERS = 'ABCDEFGHIJ'.split('')
 const MAX_ROWS = 50_000
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -29,8 +32,9 @@ const plain = (s: string) => s.toLowerCase().replace(/[.,]/g, '').replace(/\s+/g
 const whole = (s: string | undefined) => (s && /^\d+$/.test(s) ? Number(s) : null)
 
 const ROUND_NAMES: Record<string, RoundType> = {
-  round1: RoundType.Round1, r1: RoundType.Round1, firstround: RoundType.Round1,
-  round2: RoundType.Round2, r2: RoundType.Round2, secondround: RoundType.Round2,
+  ...Object.fromEntries(NUMBERED_ROUNDS.flatMap((type, i) => [[`round${i + 1}`, type], [`r${i + 1}`, type]])),
+  firstround: RoundType.Round1,
+  secondround: RoundType.Round2,
   quarterfinal: RoundType.QuarterFinal, quarterfinals: RoundType.QuarterFinal, qf: RoundType.QuarterFinal,
   semifinal: RoundType.SemiFinal, semifinals: RoundType.SemiFinal, sf: RoundType.SemiFinal,
   final: RoundType.Final, f: RoundType.Final,
@@ -160,9 +164,8 @@ function buildPlan(ctx: Ctx, book: PastWorkbook, errors: PastIssue[]): Plan | nu
   for (const a of adjudicators) {
     if (a.id) continue
     // The letter on the sheet when it is free, otherwise the next free one; letters belong to the system, not the competition
-    const free = [a.letter, ...LETTERS].find((l) => LETTERS.includes(l) && !taken.has(l) && !claimed.has(l))
-    if (!free) err('Adjudicators', 0, `There is no free adjudicator letter left for ${a.name}. Use the name of an adjudicator already in the system.`)
-    else claimed.add(free)
+    const free = isAdjudicatorLetter(a.letter) && !taken.has(a.letter) && !claimed.has(a.letter) ? a.letter : freeLetters([...taken, ...claimed], 1)[0]!
+    claimed.add(free)
   }
 
   // ---- Competitors ----
@@ -234,7 +237,7 @@ function buildPlan(ctx: Ctx, book: PastWorkbook, errors: PastIssue[]): Plan | nu
     const e = eventOf('Rounds', row, r)
     const bn = bnOf('Rounds', row, r)
     const type = ROUND_NAMES[squash(r.round ?? '')]
-    if (!type) return err('Rounds', row, `"${r.round ?? ''}" is not a round. Use round_1, round_2, quarter_final, semi_final or final.`)
+    if (!type) return err('Rounds', row, `"${r.round ?? ''}" is not a round. Use round_1, round_2 and so on up to round_8, quarter_final, semi_final or final.`)
     if (!e || bn === null) return
     const byType = fields.get(e) ?? new Map<RoundType, Set<number>>()
     fields.set(e, byType)
@@ -282,7 +285,7 @@ function buildPlan(ctx: Ctx, book: PastWorkbook, errors: PastIssue[]): Plan | nu
     const byType = fields.get(e)
     if (e.marks.length > 0) {
       if (byType) {
-        for (const type of ORDER) if (byType.has(type)) e.rounds.push({ type, field: byType.get(type)!, recall: null })
+        for (const type of ROUND_ORDER) if (byType.has(type)) e.rounds.push({ type, field: byType.get(type)!, recall: null })
       } else if (e.marks.every((m) => m.round === RoundType.Final)) {
         e.rounds.push({ type: RoundType.Final, field: new Set(e.marks.map((m) => m.bn)), recall: null })
       } else {
@@ -330,7 +333,7 @@ function checkRounds(e: EventPlan, err: (sheet: PastSheet, row: number, message:
       continue
     }
     const dances = [...new Set(lines.map((m) => m.dance))]
-    const panel = [...new Set(lines.map((m) => m.letter))].sort()
+    const panel = [...new Set(lines.map((m) => m.letter))].sort(compareLetters)
     const counts: number[] = []
     for (const letter of panel) {
       for (const dance of dances) {
@@ -371,7 +374,7 @@ function write(ctx: Ctx, plan: Plan, report: PastImportReport) {
       adjudicatorIds.set(a.letter, a.id)
       continue
     }
-    const letter = [a.letter, ...LETTERS].find((l) => LETTERS.includes(l) && !used.has(l))!
+    const letter = isAdjudicatorLetter(a.letter) && !used.has(a.letter) ? a.letter : freeLetters(used, 1)[0]!
     used.add(letter)
     const id = newId()
     ctx.db.insert(t.adjudicators).values({ id, name: a.name, letter }).run()

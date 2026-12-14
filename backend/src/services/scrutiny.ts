@@ -23,6 +23,7 @@ import {
   type SkatingRow,
   type SkatingTable,
   type TieDecision,
+  compareLetters,
 } from '@bis/shared'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
@@ -549,7 +550,7 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
       adjudicators: roundAdjudicatorIds(ctx, round)
         .filter((id) => markedBy.has(id))
         .map((id) => ({ id, letter: identities.get(round.id)?.get(id)?.letter ?? '?' }))
-        .sort((a, b) => a.letter.localeCompare(b.letter)),
+        .sort((a, b) => compareLetters(a.letter, b.letter)),
       field: (isFinal ? [...new Set(marks.map((m) => m.competitorId))] : fieldOf(ctx, round)).filter((id) => !removed.has(id)),
       marks: marks.filter((m) => !removed.has(m.competitorId)).map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance, kind: m.kind, placing: m.kind === 'placing' ? m.placing : null })),
     }
@@ -835,5 +836,5 @@ function eventAdjudicators(ctx: Ctx, eventId: string, published: { id: string; e
     const who = identities.get(round.id) ?? roundIdentities(ctx, round)
     for (const id of roundAdjudicatorIds(ctx, round)) if (who.has(id) && !found.has(id)) found.set(id, who.get(id)!)
   }
-  return [...found.values()].sort((a, b) => a.letter.localeCompare(b.letter) || a.name.localeCompare(b.name))
+  return [...found.values()].sort((a, b) => compareLetters(a.letter, b.letter) || a.name.localeCompare(b.name))
 }

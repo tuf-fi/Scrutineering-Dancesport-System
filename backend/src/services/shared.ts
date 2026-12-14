@@ -35,12 +35,15 @@ import {
   type StaffUser,
 } from '@bis/shared'
 import { crc32 } from 'node:zlib'
-import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, sql, type AnyColumn } from 'drizzle-orm'
 import { fail, found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
 
 // Pictures are kept as data URLs but sent as an address of their own, so a list of competitions or the home page does not
 // carry every photo. The version changes with the picture, so a browser keeps it until it changes.
+// A to Z, then AA: the shorter letter first
+export const byLetter = (column: AnyColumn) => [sql`length(${column})`, asc(column)]
+
 export const pictureVersion = (data: string) => `${data.length.toString(36)}${crc32(data).toString(36)}`
 export const COMPETITION_IMAGE_PATH = '/api/competition-image/'
 export const SITE_IMAGE_PATH = '/api/site-image/'
@@ -309,13 +312,13 @@ export const panelAdjudicatorIds = (ctx: Ctx, eventId: string): string[] =>
     .innerJoin(t.panelMembers, eq(t.panelMembers.panelId, t.panels.id))
     .innerJoin(t.adjudicators, eq(t.adjudicators.id, t.panelMembers.adjudicatorId))
     .where(eq(t.panels.eventId, eventId))
-    .orderBy(asc(t.adjudicators.letter))
+    .orderBy(...byLetter(t.adjudicators.letter))
     .all()
     .map((r) => r.id)
 
 // What a round recorded about who marks it: the frozen list once it has started
 const frozenOf = (ctx: Ctx, roundId: string) =>
-  ctx.db.select().from(t.roundAdjudicators).where(eq(t.roundAdjudicators.roundId, roundId)).orderBy(asc(t.roundAdjudicators.letter)).all()
+  ctx.db.select().from(t.roundAdjudicators).where(eq(t.roundAdjudicators.roundId, roundId)).orderBy(...byLetter(t.roundAdjudicators.letter)).all()
 
 // Who marks a round: the list frozen when it started, otherwise its set, otherwise the whole panel of the event
 export function roundAdjudicatorIds(ctx: Ctx, round: { id?: string; eventId: string; type: string }): string[] {
@@ -328,7 +331,7 @@ export function roundAdjudicatorIds(ctx: Ctx, round: { id?: string; eventId: str
     .from(t.roundSets)
     .innerJoin(t.adjudicators, eq(t.adjudicators.id, t.roundSets.adjudicatorId))
     .where(and(eq(t.roundSets.eventId, round.eventId), eq(t.roundSets.roundType, round.type as never)))
-    .orderBy(asc(t.adjudicators.letter))
+    .orderBy(...byLetter(t.adjudicators.letter))
     .all()
     .map((r) => r.id)
   return set.length > 0 ? set : panelAdjudicatorIds(ctx, round.eventId)

@@ -268,7 +268,7 @@ export interface PaymentDetail extends Payment {
 export interface Adjudicator {
   id: Id
   name: string
-  // A to J
+  // A to Z, then AA, AB and so on
   letter: string
   // A picture of the adjudicator; a new adjudicator always has one
   photo?: string | null

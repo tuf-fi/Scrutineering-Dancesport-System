@@ -10,7 +10,6 @@ import {
   Table,
   Toolbar,
   ToolbarActions,
-  Tooltip,
   toast,
 } from '../../components/ui/index.ts'
 import { BulkDeleteDialog, type BulkTarget } from '../../components/BulkDeleteDialog.tsx'
@@ -25,7 +24,6 @@ import { AdjudicatorAssignments } from './AdjudicatorAssignments.tsx'
 import { AdjudicatorDialog } from './AdjudicatorDialog.tsx'
 import { SignOutDialog, type SignOutTarget } from './SignOutDialog.tsx'
 import { CompetitionSelect } from '../../components/CompetitionSelect.tsx'
-import { LETTERS } from './constants.ts'
 
 interface TabProps {
   competitionId: string
@@ -57,7 +55,6 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
   const missing = pinsKnown ? all.filter((a) => !pinOf(a.id)).length : 0
   const needle = query.trim().toLowerCase()
   const visible = all.filter((a) => !needle || a.name.toLowerCase().includes(needle) || a.letter.toLowerCase() === needle)
-  const lettersFree = LETTERS.some((l) => !all.some((a) => a.letter === l))
 
   function run(adjudicatorId?: string) {
     generate.mutate(
@@ -81,11 +78,7 @@ export function AdjudicatorsTab({ competitionId, competitions, onCompetitionChan
               Generate {missing} missing
             </Button>
           )}
-          <Tooltip label={lettersFree ? undefined : 'All ten letters, A to J, are in use'}>
-            <Button disabled={!lettersFree} onClick={() => setEditing('new')}>
-              Add adjudicator
-            </Button>
-          </Tooltip>
+          <Button onClick={() => setEditing('new')}>Add adjudicator</Button>
         </ToolbarActions>
       </Toolbar>
 

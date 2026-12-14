@@ -39,7 +39,7 @@ export async function pastTemplate(): Promise<Blob> {
         [],
         ...PAST_SHEETS.map((name) => [{ value: name, ...bold }, { value: PAST_HELP[name] }]),
         [],
-        [{ value: 'Rounds', ...bold }, { value: 'round_1, round_2, quarter_final, semi_final, final' }],
+        [{ value: 'Rounds', ...bold }, { value: 'round_1, round_2 (up to round_8), quarter_final, semi_final, final' }],
         [{ value: 'Dances', ...bold }, { value: 'samba, cha_cha_cha, rumba, paso_doble, jive, waltz, tango, viennese_waltz, foxtrot, quickstep' }],
       ],
       columns: [{ width: 16 }, { width: 120 }],

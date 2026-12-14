@@ -1,9 +1,8 @@
-import type { Adjudicator } from '@bis/shared'
+import { compareLetters, freeLetters as openLetters, type Adjudicator } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, Select, toast } from '../../components/ui/index.ts'
 import { useCreateAdjudicator, useUpdateAdjudicator } from '../../hooks/index.ts'
 import { PhotoInput } from '../../components/PhotoInput.tsx'
-import { LETTERS } from './constants.ts'
 
 const FORM_ID = 'adjudicator-form'
 
@@ -21,7 +20,7 @@ function AdjudicatorForm({
   const [photoError, setPhotoError] = useState<string | undefined>()
   const [picked, setPicked] = useState(adjudicator?.letter ?? '')
   const [error, setError] = useState<string | undefined>()
-  const letters = adjudicator ? [...freeLetters, adjudicator.letter].sort() : freeLetters
+  const letters = adjudicator ? [...freeLetters, adjudicator.letter].sort(compareLetters) : freeLetters
   // The letter shown is always one that is open to them right now, even if the list changed while the form was open
   const letter = letters.includes(picked) ? picked : (letters[0] ?? '')
 
@@ -116,7 +115,7 @@ export function AdjudicatorDialog({
       <AdjudicatorForm
         key={adjudicator?.id ?? 'new'}
         adjudicator={adjudicator}
-        freeLetters={LETTERS.filter((l) => !takenLetters.includes(l))}
+        freeLetters={openLetters(takenLetters)}
         onSubmit={submit}
       />
       {failure && (

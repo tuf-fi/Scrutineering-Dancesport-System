@@ -1,6 +1,7 @@
 import { GripVertical, IdCard, type LucideIcon } from 'lucide-react'
 import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { usePagination } from '../../hooks/usePagination.ts'
+import { useSidewaysScroll } from '../../hooks/useSidewaysScroll.ts'
 import { cn } from '../../lib/cn.ts'
 import { Drawer } from './Drawer.tsx'
 import { EmptyState } from './EmptyState.tsx'
@@ -107,6 +108,8 @@ const hide = {
   '2xl': 'hidden 2xl:table-cell',
 } as const
 
+const edge = 'after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-neutral-200'
+
 // Shows 10 rows at a time with a pager underneath
 export function Table<T>({
   columns,
@@ -144,6 +147,14 @@ export function Table<T>({
     })
   const toggleAllPicked = () => setPicked(allPicked ? new Set() : new Set(selectable.map(rowKey)))
   // Go back to the first page whenever the rows change because of a filter or a search
+  // The row handle, the checkbox and the first column stay put when the table scrolls sideways
+  const lead = (onReorder ? 1 : 0) + (bulk ? 1 : 0) + 1
+  const { attach, overflows, lefts } = useSidewaysScroll(lead)
+  const frozen = (i: number) => lefts !== null && i < lead
+  const left = (i: number) => (frozen(i) ? { left: lefts![i] } : undefined)
+  const pin = (i: number) => frozen(i) && cn('sticky z-[5] bg-inherit bg-clip-padding', i === lead - 1 && edge)
+  const pinHead = (i: number) => frozen(i) && cn('z-20', i === lead - 1 && edge)
+  const first = lead - 1
   const resetKey = `${rows.length}|${rows[0] ? rowKey(rows[0]) : ''}|${rows.length ? rowKey(rows[rows.length - 1]) : ''}`
   const { page, setPage, pageSize, total, pageItems } = usePagination(rows, resetKey)
   const [detail, setDetail] = useState<T | null>(null)
@@ -232,17 +243,17 @@ export function Table<T>({
         </div>
       )}
       <div className={cn(!plain && 'overflow-hidden rounded-2xl border border-neutral-200 bg-white')}>
-      <div className={cn('no-scrollbar overflow-auto', className)}>
+      <div ref={attach} className={cn('overflow-auto', overflows ? '[scrollbar-width:thin]' : 'no-scrollbar', className)}>
         <table className={cn('w-full border-collapse text-small', minWidthClass)}>
           <thead>
             <tr>
               {onReorder && (
-                <th scope="col" className="sticky top-0 z-10 w-10 border-b border-neutral-200 bg-neutral-50 pl-4">
+                <th scope="col" style={left(0)} className={cn('sticky top-0 z-10 w-10 border-b border-neutral-200 bg-neutral-50 pl-4', pinHead(0))}>
                   <span className="sr-only">Reorder</span>
                 </th>
               )}
               {bulk && (
-                <th scope="col" className="sticky top-0 z-10 w-12 border-b border-neutral-200 bg-neutral-50 pl-6 text-left">
+                <th scope="col" style={left(first - 1)} className={cn('sticky top-0 z-10 w-12 border-b border-neutral-200 bg-neutral-50 pl-6 text-left', pinHead(first - 1))}>
                   <input
                     type="checkbox"
                     aria-label={`Select every ${bulk.noun} in the list`}
@@ -256,14 +267,16 @@ export function Table<T>({
                   />
                 </th>
               )}
-              {visible.map((c) => (
+              {visible.map((c, i) => (
                 <th
                   key={c.key}
                   scope="col"
+                  style={left(first + i)}
                   className={cn(
                     'sticky top-0 z-10 whitespace-nowrap border-b border-neutral-200',
                     plain ? 'bg-white px-3 py-3 font-mono text-xs font-normal uppercase text-neutral-500' : cn('bg-neutral-50 text-xs font-medium uppercase tracking-wider text-neutral-500', dense ? 'px-2.5 py-3 first:pl-4 last:pr-4' : 'px-4 py-3.5 first:pl-6 last:pr-6'),
                     c.bold && 'font-bold text-neutral-900',
+                    pinHead(first + i),
                     align[c.align ?? 'left'],
                     c.hideBelow && hide[c.hideBelow],
                     c.widthClass,
@@ -310,6 +323,7 @@ export function Table<T>({
                     data-row-key={rowKey(row)}
                     className={cn(
                       plain ? 'transition-colors hover:bg-gold-50 focus-visible:bg-gold-50' : 'transition-colors hover:bg-neutral-50 focus-visible:bg-neutral-50',
+                      lefts !== null && 'bg-white',
                       open && 'cursor-pointer',
                       dragKey === rowKey(row) && 'opacity-40',
                       // A gold line marks where the row will land: under the target when moving down, above it when moving up
@@ -320,7 +334,7 @@ export function Table<T>({
                     )}
                   >
                     {onReorder && (
-                      <td className="w-10 pl-4 pr-0">
+                      <td style={left(0)} className={cn('w-10 pl-4 pr-0', pin(0))}>
                         <button
                           type="button"
                           disabled={canReorder?.(row) === false}
@@ -337,7 +351,7 @@ export function Table<T>({
                       </td>
                     )}
                     {bulk && (
-                      <td className="w-12 pl-6 pr-0">
+                      <td style={left(first - 1)} className={cn('w-12 pl-6 pr-0', pin(first - 1))}>
                         <input
                           type="checkbox"
                           aria-label={`Select ${detailTitle ? detailTitle(row) : rowKey(row)}`}
@@ -348,10 +362,12 @@ export function Table<T>({
                         />
                       </td>
                     )}
-                    {visible.map((c) => (
+                    {visible.map((c, i) => (
                       <td
                         key={c.key}
+                        style={left(first + i)}
                         className={cn(
+                          pin(first + i),
                           plain ? 'px-3 py-4' : dense ? 'px-2.5 py-3 first:pl-4 last:pr-4' : 'px-4 py-4 first:pl-6 last:pr-6',
                           alignTop && 'align-top',
                           c.truncate && 'max-w-60 truncate',
@@ -371,13 +387,15 @@ export function Table<T>({
           </tbody>
           {!loading && visible.some((c) => c.footer !== undefined) && (
             <tfoot className="border-t-2 border-neutral-900">
-              <tr>
-                {onReorder && <td />}
-                {bulk && <td />}
-                {visible.map((c) => (
+              <tr className="bg-white">
+                {onReorder && <td style={left(0)} className={cn(pin(0))} />}
+                {bulk && <td style={left(first - 1)} className={cn(pin(first - 1))} />}
+                {visible.map((c, i) => (
                   <td
                     key={c.key}
+                    style={left(first + i)}
                     className={cn(
+                      pin(first + i),
                       plain ? 'px-3 py-4' : dense ? 'px-2.5 py-3 first:pl-4 last:pr-4' : 'px-4 py-4 first:pl-6 last:pr-6',
                       'font-bold text-neutral-900',
                       align[c.align ?? 'left'],

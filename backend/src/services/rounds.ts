@@ -49,6 +49,7 @@ import {
   unpaidEntries,
   MAX_SIGNATURE,
   PNG_PREFIX,
+  byLetter,
 } from './shared.ts'
 
 
@@ -232,7 +233,7 @@ export const rounds = {
       const submitted = new Set(ctx.db.select().from(t.submissions).where(eq(t.submissions.roundId, other.round.id)).all().map((s) => s.adjudicatorId))
       const busy = roundAdjudicatorIds(ctx, other.round).filter((id) => panel.includes(id) && !submitted.has(id))
       if (busy.length === 0) continue
-      const letters = ctx.db.select().from(t.adjudicators).where(inArray(t.adjudicators.id, busy)).orderBy(asc(t.adjudicators.letter)).all().map((a) => a.letter)
+      const letters = ctx.db.select().from(t.adjudicators).where(inArray(t.adjudicators.id, busy)).orderBy(...byLetter(t.adjudicators.letter)).all().map((a) => a.letter)
       const where = `E${getEventRow(ctx, other.round.eventId).number} ${other.round.type.replace(/_/g, ' ')}`
       return fail(
         `${letters.length === 1 ? `Adjudicator ${letters[0]} is` : `Adjudicators ${letters.join(', ')} are`} still marking ${where}. Wait until they finish, or take that round off the floor.`,

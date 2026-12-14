@@ -15,20 +15,20 @@ import {
   type ProgramAddition,
   type ProgramRow,
   type ProgramSlotInput,
+  ROUND_ORDER,
 } from '@bis/shared'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
 import { record } from '../core/audit.ts'
 import * as t from '../db/schema.ts'
 import { newId } from '../ids.ts'
-import { activeEntryRows, advancementOf, currentCompetition, fieldOf, heatsOfRound, planFor, reconcileHeats, removedByEvent, roundAdvanced, roundsOfEvent, registrationsOf } from './shared.ts'
+import { activeEntryRows, advancementOf, currentCompetition, fieldOf, heatsOfRound, planFor, reconcileHeats, removedByEvent, roundAdvanced, roundsOfEvent, registrationsOf, byLetter } from './shared.ts'
 
 type Slot = typeof t.programSlots.$inferSelect
 
 const MAX_MINUTES = 600
 
 // Rounds of the same kind are danced together across events, so a new program starts in this order
-const ROUND_ORDER: RoundType[] = [RoundType.Round1, RoundType.Round2, RoundType.QuarterFinal, RoundType.SemiFinal, RoundType.Final]
 
 // A starting guess for how long a round takes; the secretariat edits it on the program screen.
 // WDSF rules: music of at most 2 minutes per dance (E.3.1), at most 10 couples in a heat before the final (8.2.5);
@@ -168,7 +168,7 @@ function loadProgramData(ctx: Ctx, competitionId: string, eventIds: string[]) {
       .innerJoin(t.panelMembers, eq(t.panelMembers.panelId, t.panels.id))
       .innerJoin(t.adjudicators, eq(t.adjudicators.id, t.panelMembers.adjudicatorId))
       .where(inArray(t.panels.eventId, eventIds))
-      .orderBy(asc(t.adjudicators.letter))
+      .orderBy(...byLetter(t.adjudicators.letter))
       .all()) {
       panelByEvent.set(r.eventId, [...(panelByEvent.get(r.eventId) ?? []), r.letter])
     }
@@ -177,7 +177,7 @@ function loadProgramData(ctx: Ctx, competitionId: string, eventIds: string[]) {
       .from(t.roundSets)
       .innerJoin(t.adjudicators, eq(t.adjudicators.id, t.roundSets.adjudicatorId))
       .where(inArray(t.roundSets.eventId, eventIds))
-      .orderBy(asc(t.adjudicators.letter))
+      .orderBy(...byLetter(t.adjudicators.letter))
       .all()) {
       const key = `${r.eventId}:${r.roundType}`
       setByKey.set(key, [...(setByKey.get(key) ?? []), r.letter])

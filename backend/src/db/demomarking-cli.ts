@@ -1,3 +1,4 @@
+import { compareLetters } from '@bis/shared'
 import type { AdjudicatorState, MarkSubmission } from '@bis/shared'
 import { io } from 'socket.io-client'
 import { loadConfig } from '../config.ts'
@@ -50,7 +51,7 @@ if (phones.length === 0) {
   console.error(`No adjudicator has a round to mark at ${url}. Start a round first, and check the server is running.`)
   process.exit(1)
 }
-phones.sort((a, b) => a.letter.localeCompare(b.letter))
+phones.sort((a, b) => compareLetters(a.letter, b.letter))
 
 const live: Array<() => void> = []
 phones.forEach(({ letter, cookie, state }, i) => {

@@ -10,6 +10,8 @@ import {
   type ProgramAddition,
   type ProgramRow,
   type ProgramSlotInput,
+  compareLetters,
+  ROUND_ORDER,
 } from '@bis/shared'
 import { adjudicators, panels } from './data/adjudicators.ts'
 import { entries } from './data/entries.ts'
@@ -30,7 +32,6 @@ interface Slot {
 const slots = new Map<string, Slot[]>()
 const starts = new Map<string, string | null>()
 
-const ROUND_ORDER: RoundType[] = [RoundType.Round1, RoundType.Round2, RoundType.QuarterFinal, RoundType.SemiFinal, RoundType.Final]
 // WDSF rules: at most 2 minutes of music per dance and 10 couples a heat before the final, plus a minute per heat
 const defaultMinutes = (type: RoundType, dances: number, couples: number) =>
   (type === RoundType.Final ? 1 : Math.max(1, Math.ceil(couples / 10))) * (Math.max(1, dances) * 2 + 1)
@@ -59,7 +60,7 @@ function fieldFor(eventId: string, type: RoundType) {
 // The sample's round sets, by event and round type; no entry means the whole panel
 const roundSets = new Map<string, string[]>()
 const setKey = (eventId: string, roundType: string) => `${eventId}:${roundType}`
-const poolOf = (eventId: string) => adjudicators.filter((a) => (panels.find((p) => p.eventId === eventId)?.adjudicatorIds ?? []).includes(a.id)).sort((a, b) => a.letter.localeCompare(b.letter))
+const poolOf = (eventId: string) => adjudicators.filter((a) => (panels.find((p) => p.eventId === eventId)?.adjudicatorIds ?? []).includes(a.id)).sort((a, b) => compareLetters(a.letter, b.letter))
 const setOf = (eventId: string, roundType: string | null) => {
   const chosen = roundType ? roundSets.get(setKey(eventId, roundType)) : undefined
   return chosen ? poolOf(eventId).filter((a) => chosen.includes(a.id)) : poolOf(eventId)
@@ -139,7 +140,7 @@ export function programOf(competitionId: string): Program {
       recallNumber: field?.recallNumber ?? null,
       entryCount: field?.entryCount ?? 0,
       heats: [],
-      panel: adjudicators.filter((a) => panel.includes(a.id)).map((a) => a.letter).sort(),
+      panel: adjudicators.filter((a) => panel.includes(a.id)).map((a) => a.letter).sort(compareLetters),
       adjudicators: event ? setOf(event.id, slot.roundType).map((a) => a.letter) : [],
       customSet: Boolean(event && slot.roundType && roundSets.has(setKey(event.id, slot.roundType))),
       status: status[i]!,

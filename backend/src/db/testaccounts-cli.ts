@@ -1,4 +1,4 @@
-import { PIN_LENGTH, samplePhoto } from '@bis/shared'
+import { PIN_LENGTH, samplePhoto, compareLetters } from '@bis/shared'
 import { and, eq } from 'drizzle-orm'
 import { existsSync, writeFileSync } from 'node:fs'
 import { randomInt } from 'node:crypto'
@@ -93,7 +93,7 @@ for (const [who, id, role, linkedId] of staffOnly
 }
 
 // ---- A PIN for every adjudicator, for the first upcoming competition
-const adjudicators = staffOnly ? [] : db.select().from(t.adjudicators).all().sort((a, b) => a.letter.localeCompare(b.letter))
+const adjudicators = staffOnly ? [] : db.select().from(t.adjudicators).all().sort((a, b) => compareLetters(a.letter, b.letter))
 // A PIN works for the competition the server's clock calls current, so every test competition gets the same PINs
 const testCompetitions = db.select().from(t.competitions).all().filter((c) => c.id.startsWith('td-'))
 // One random PIN for each adjudicator, the same in every test competition; a PIN already made is kept

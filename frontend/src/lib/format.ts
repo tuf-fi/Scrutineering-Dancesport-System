@@ -1,4 +1,4 @@
-import { DEFAULT_AGE_GROUPS, DISCIPLINE_DANCES, ageGroupName } from '@bis/shared'
+import { DEFAULT_AGE_GROUPS, DISCIPLINE_DANCES, ageGroupName, compareLetters, letterNumber } from '@bis/shared'
 import type {
   Dance,
   Discipline,
@@ -54,6 +54,12 @@ export const DANCE_CODE: Record<Dance, string> = {
 export const ROUND_TYPE_LABEL: Record<RoundType, string> = {
   round_1: 'Round 1',
   round_2: 'Round 2',
+  round_3: 'Round 3',
+  round_4: 'Round 4',
+  round_5: 'Round 5',
+  round_6: 'Round 6',
+  round_7: 'Round 7',
+  round_8: 'Round 8',
   quarter_final: 'Quarter-final',
   semi_final: 'Semi-final',
   final: 'Final',
@@ -107,11 +113,11 @@ export function dateParts(iso: string) {
 
 // ["A","B","C","E"] -> "A–C, E": a panel's letters as compact ranges
 export function letterRanges(letters: string[]): string {
-  const sorted = [...letters].sort()
+  const sorted = [...letters].sort(compareLetters)
   const groups: string[][] = []
   for (const letter of sorted) {
     const last = groups[groups.length - 1]
-    if (last && letter.charCodeAt(0) === last[last.length - 1].charCodeAt(0) + 1) last.push(letter)
+    if (last && letterNumber(letter) === letterNumber(last[last.length - 1]) + 1) last.push(letter)
     else groups.push([letter])
   }
   return groups
@@ -123,10 +129,10 @@ export function letterRanges(letters: string[]): string {
 export function adjudicatorSets(rows: Array<{ adjudicators: string[] }>): (letters: string[]) => string {
   const names = new Map<string, string>()
   for (const r of rows) {
-    const key = [...r.adjudicators].sort().join('')
+    const key = [...r.adjudicators].sort(compareLetters).join()
     if (key && !names.has(key)) names.set(key, `Set ${names.size < 26 ? String.fromCharCode(65 + names.size) : names.size + 1}`)
   }
-  return (letters) => names.get([...letters].sort().join('')) ?? ''
+  return (letters) => names.get([...letters].sort(compareLetters).join()) ?? ''
 }
 
 // "₱1,300"

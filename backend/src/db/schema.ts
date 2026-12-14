@@ -220,7 +220,7 @@ export const adjudicators = sqliteTable(
   {
     id: id(),
     name: text('name').notNull(),
-    // A to J
+    // A to Z, then AA, AB and so on
     letter: text('letter').notNull(),
     // A picture of the adjudicator, as a data URL
     photo: text('photo'),

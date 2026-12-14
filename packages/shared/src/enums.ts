@@ -25,6 +25,12 @@ export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus]
 export const RoundType = {
   Round1: 'round_1',
   Round2: 'round_2',
+  Round3: 'round_3',
+  Round4: 'round_4',
+  Round5: 'round_5',
+  Round6: 'round_6',
+  Round7: 'round_7',
+  Round8: 'round_8',
   QuarterFinal: 'quarter_final',
   SemiFinal: 'semi_final',
   Final: 'final',

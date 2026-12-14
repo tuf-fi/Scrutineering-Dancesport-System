@@ -1,4 +1,4 @@
-import { RoundStatus, SubmissionStatus, type RoundRow, type RoundType } from '@bis/shared'
+import { RoundStatus, SubmissionStatus, type RoundRow, ROUND_ORDER } from '@bis/shared'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
@@ -11,7 +11,6 @@ import { EventRoundsDialog } from '../secretariat/EventRoundsDialog.tsx'
 import { RedanceButton } from './RedanceButton.tsx'
 import { useRoundChoice } from './useRoundChoice.ts'
 
-const ROUND_ORDER: RoundType[] = ['round_1', 'round_2', 'quarter_final', 'semi_final', 'final']
 
 // The round before this one in the same event
 function earlierRound(row: RoundRow, all: RoundRow[]): RoundRow | undefined {

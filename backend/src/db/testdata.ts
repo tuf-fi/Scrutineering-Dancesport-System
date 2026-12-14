@@ -1,4 +1,4 @@
-import { ageGroupForBirthYears, samplePhoto, type AgeGroup, type Dance, type Discipline } from '@bis/shared'
+import { ageGroupForBirthYears, samplePhoto, type AgeGroup, type Dance, type Discipline, compareLetters, freeLetters } from '@bis/shared'
 import { eq } from 'drizzle-orm'
 import { randomBytes } from 'node:crypto'
 import { hashPassword } from '../auth/password.ts'
@@ -29,7 +29,6 @@ const ADJUDICATORS = [
   'Jaime D. Uy', 'Karina E. Vergara', 'Leandro F. Yap', 'Mirasol G. Zamora', 'Narciso H. Abad',
   'Odessa I. Bernal', 'Prudencio J. Castillo', 'Querubin K. Dela Peña', 'Rosalinda L. Evangelista', 'Silvestre M. Fabella',
 ]
-const LETTERS = 'ABCDEFGHIJ'
 
 const PAST = [
   { name: 'Naga Dancesport Open 2026', date: '2026-03-14', venue: 'Naga City Coliseum, Naga City', organizer: 'Camarines Sur Dancesport Association' },
@@ -64,7 +63,6 @@ export interface TestDataReport {
   coaches: number
   athletes: number
   adjudicators: number
-  adjudicatorsSkipped: number
   pastCompetitions: number
   upcomingCompetitions: number
 }
@@ -120,18 +118,17 @@ export function addTestData(db: Db): TestDataReport {
     competitors.push({ id, ageGroup, teamId: teamIds[team]!, name })
   })
 
-  // ---- Adjudicators: letters A to J are all there are, so only the free ones are used
+  // ---- Adjudicators, each on the next free letter
   const taken = new Set(db.select({ l: t.adjudicators.letter }).from(t.adjudicators).all().map((a) => a.l))
-  const freeLetters = [...LETTERS].filter((l) => !taken.has(l))
   let added = 0
   for (const [i, name] of ADJUDICATORS.entries()) {
-    const letter = freeLetters[added]
-    if (!letter) break
     if (db.select().from(t.adjudicators).where(eq(t.adjudicators.id, `td-adjudicator-${i + 1}`)).get()) continue
+    const letter = freeLetters(taken, 1)[0]!
+    taken.add(letter)
     db.insert(t.adjudicators).values({ id: `td-adjudicator-${i + 1}`, name, letter, photo: samplePhoto(name) }).run()
     added++
   }
-  const panel = db.select().from(t.adjudicators).all().sort((a, b) => a.letter.localeCompare(b.letter)).slice(0, 7)
+  const panel = db.select().from(t.adjudicators).all().sort((a, b) => compareLetters(a.letter, b.letter)).slice(0, 7)
 
   // ---- Competitions: three finished, with results and points, and five coming up
   const points = db.select().from(t.pointsTable).all().filter((p) => p.place !== null).sort((a, b) => (a.place ?? 0) - (b.place ?? 0)).map((p) => p.points)
@@ -239,7 +236,6 @@ export function addTestData(db: Db): TestDataReport {
     coaches: COACHES.length,
     athletes: ATHLETES.length,
     adjudicators: added,
-    adjudicatorsSkipped: ADJUDICATORS.length - added,
     pastCompetitions: PAST.length,
     upcomingCompetitions: UPCOMING.length,
   }

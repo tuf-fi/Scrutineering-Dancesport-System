@@ -22,7 +22,7 @@ import type {
   RoundType,
   StaffUser,
 } from '@bis/shared'
-import { DEFAULT_MEMBERSHIP_FEES, ageGroupForBirthYears, registrationFee, samplePhoto } from '@bis/shared'
+import { DEFAULT_MEMBERSHIP_FEES, ageGroupForBirthYears, registrationFee, samplePhoto, compareLetters } from '@bis/shared'
 import { eq } from 'drizzle-orm'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -501,7 +501,7 @@ export function addSampleCompetitorData(db: Db) {
 // Puts adjudicators on the panel of every event that has none yet, so each adjudicator's record shows more than one competition.
 // Seven of the adjudicators, rotating, per event. Safe to run again: events with a panel are left alone.
 export function addSamplePanels(db: Db) {
-  const adjudicators = db.select().from(t.adjudicators).all().sort((a, b) => a.letter.localeCompare(b.letter))
+  const adjudicators = db.select().from(t.adjudicators).all().sort((a, b) => compareLetters(a.letter, b.letter))
   if (adjudicators.length < 3) return
   const size = Math.min(7, adjudicators.length)
   const hasPanel = new Set(db.select().from(t.panels).all().map((p) => p.eventId))

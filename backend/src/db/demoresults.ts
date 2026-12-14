@@ -1,3 +1,4 @@
+import { byLetter } from '../services/shared.ts'
 import { ageGroupForBirthYears, pickCurrentCompetition } from '@bis/shared'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Ctx } from '../core/context.ts'
@@ -57,7 +58,7 @@ export function addResultsDemo(db: Db, sqlite: Sqlite, competitionId?: string): 
   if (!competition) return { competitionId: null, events: [], problem: 'No competition found.' }
 
   const seen = new Set<string>()
-  const fallback = db.select().from(t.adjudicators).orderBy(asc(t.adjudicators.letter)).all().filter((a) => !seen.has(a.letter) && seen.add(a.letter)).slice(0, PANEL_SIZE)
+  const fallback = db.select().from(t.adjudicators).orderBy(...byLetter(t.adjudicators.letter)).all().filter((a) => !seen.has(a.letter) && seen.add(a.letter)).slice(0, PANEL_SIZE)
   if (fallback.length < 3) return { competitionId: competition.id, events: [], problem: 'Add at least three adjudicators first.' }
 
   // Events nobody has entered and no round has started, so nothing real is touched

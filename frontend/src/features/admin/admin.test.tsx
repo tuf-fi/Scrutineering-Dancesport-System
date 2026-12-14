@@ -374,7 +374,7 @@ describe('adjudicators and panels', () => {
     await userEvent.upload(within(dialog).getByLabelText('Photo'), new File(['x'], 'me.png', { type: 'image/png' }))
     expect(await within(dialog).findByRole('button', { name: 'Change photo' })).toBeInTheDocument()
     const letter = within(dialog).getByLabelText('Letter')
-    expect(within(letter).getAllByRole('option').map((o) => o.textContent)).toEqual(['J'])
+    expect(letter).toHaveValue('J')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add adjudicator' }))
     expect(await screen.findByText('Added adjudicator J')).toBeInTheDocument()
 

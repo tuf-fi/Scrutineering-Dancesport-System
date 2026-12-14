@@ -13,6 +13,7 @@ import {
   type SkatingRow,
   type SkatingTable,
   type TieDecision,
+  compareLetters,
 } from '@bis/shared'
 import { roundField } from './adjudicating.ts'
 import { adjudicators, panels } from './data/adjudicators.ts'
@@ -386,7 +387,7 @@ export function eventReport(eventId: string): EventReport {
         adjudicators: panelOf(round)
           .filter((id) => markedBy.has(id))
           .map((id) => ({ id, letter: adjudicators.find((a) => a.id === id)?.letter ?? '?' }))
-          .sort((a, b) => a.letter.localeCompare(b.letter)),
+          .sort((a, b) => compareLetters(a.letter, b.letter)),
         field: isFinal ? [...new Set(list.map((m) => m.competitorId))] : roundField(round.id).map((c) => c.id),
         marks: list.map((m) => ({ adjudicatorId: m.adjudicatorId, competitorId: m.competitorId, dance: m.dance, kind: m.kind, placing: m.kind === 'placing' ? m.placing : null })),
       }
@@ -412,7 +413,7 @@ export function eventReport(eventId: string): EventReport {
     adjudicators: panelOf(published.at(-1)!)
       .flatMap((id) => adjudicators.filter((a) => a.id === id))
       .map((a) => ({ letter: a.letter, name: a.name }))
-      .sort((a, b) => a.letter.localeCompare(b.letter)),
+      .sort((a, b) => compareLetters(a.letter, b.letter)),
     listing: finalOut ? built.listing : [],
     ranking: finalOut ? built.ranking : [],
     rounds: built.rounds.filter((r) => shown.has(r.roundType)),

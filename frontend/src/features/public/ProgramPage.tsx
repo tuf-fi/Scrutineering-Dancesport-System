@@ -1,4 +1,4 @@
-import { ProgramKind, ProgramStatus, RoundType } from '@bis/shared'
+import { ProgramKind, ProgramStatus, numberedIn, roundColumns } from '@bis/shared'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { ProgramStatusBadge } from '../../components/ProgramStatusBadge.tsx'
@@ -80,7 +80,7 @@ export function ProgramPage() {
         <SearchField className="col-span-2 sm:col-span-1" label="Search program" value={query} onChange={setQuery} />
         <Select label="Round" value={round} onChange={(e) => setRound(e.target.value)}>
           <option value="all">All rounds</option>
-          {Object.values(RoundType).map((t) => (
+          {roundColumns(numberedIn(all.flatMap((r) => r.roundType ?? []))).map((t) => (
             <option key={t} value={t}>
               {ROUND_TYPE_LABEL[t]}
             </option>

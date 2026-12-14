@@ -1,11 +1,10 @@
-import { RoundStatus, RoundType, checkRoundPlan, type RoundPlanInput, type ScheduleItem } from '@bis/shared'
+import { RoundStatus, RoundType, checkRoundPlan, type RoundPlanInput, type ScheduleItem, NUMBERED_ROUNDS, numberedIn, roundColumns } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, toast } from '../../components/ui/index.ts'
 import { useSetEventRounds } from '../../hooks/index.ts'
 import { ROUND_TYPE_LABEL, eventCode, eventDances } from '../../lib/format.ts'
 
 const FORM_ID = 'event-rounds-form'
-const TYPES = [RoundType.Round1, RoundType.Round2, RoundType.QuarterFinal, RoundType.SemiFinal, RoundType.Final]
 // A starting number when a round is switched on
 const START: Record<string, string> = { round_1: '48', round_2: '24', quarter_final: '12', semi_final: '6' }
 
@@ -19,11 +18,13 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
   const suggestion = item.suggested
   const [picked, setPicked] = useState<Picked>(() => toPicked(item.rounds.length > 0 ? item.rounds.map((r) => ({ type: r.type, recall: r.recall })) : suggestion))
   const [error, setError] = useState<string | null>(null)
+  const [numbered, setNumbered] = useState(() => numberedIn([...Object.keys(picked), ...suggestion.map((p) => p.type)] as RoundType[]))
+  const types = roundColumns(numbered)
   // Rounds that have started stay as they are; the ones after them can change
   const locked = new Set(item.rounds.filter((r) => r.status !== RoundStatus.Pending).map((r) => r.type))
 
   const plan = (): RoundPlanInput[] =>
-    TYPES.filter((type) => picked[type] !== undefined).map((type) => ({ type, recall: type === RoundType.Final ? null : Number(picked[type]) }))
+    types.filter((type) => picked[type] !== undefined).map((type) => ({ type, recall: type === RoundType.Final ? null : Number(picked[type]) }))
 
   function toggle(type: RoundType, on: boolean) {
     setPicked((p) => {
@@ -61,7 +62,7 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
         <fieldset className="flex flex-col">
           <legend className="mb-1 text-small font-medium text-neutral-600">Rounds</legend>
           <ul className="border-y border-neutral-200">
-            {TYPES.map((type) => {
+            {types.map((type) => {
               const on = picked[type] !== undefined
               const final = type === RoundType.Final
               return (
@@ -88,6 +89,20 @@ function RoundsForm({ item, onDone }: { item: ScheduleItem; onDone: () => void }
             })}
           </ul>
         </fieldset>
+        {numbered < NUMBERED_ROUNDS.length && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="self-start"
+            onClick={() => {
+              setNumbered(numbered + 1)
+              toggle(NUMBERED_ROUNDS[numbered]!, true)
+            }}
+          >
+            Add round
+          </Button>
+        )}
         {locked.size > 0 && <p className="text-small text-neutral-600">Rounds that have started cannot change. The ones after them can.</p>}
         {locked.size === 0 && (
           <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setPicked(toPicked(suggestion))}>

@@ -121,7 +121,7 @@ function underEvents(ctx: Ctx, events: string[], withEvents = false): DeleteImpa
     ),
     ...listed(
       'Adjudicators taken off the panel (they stay)',
-      panelRows.flatMap((p) => column(ctx, `SELECT ${ADJUDICATOR_LABEL} FROM panel_members m JOIN adjudicators a ON a.id = m.adjudicator_id WHERE m.panel_id = ? ORDER BY a.letter`, String(p.id)).map((who) => `${who}, ${names.of(p.event_id)}`)),
+      panelRows.flatMap((p) => column(ctx, `SELECT ${ADJUDICATOR_LABEL} FROM panel_members m JOIN adjudicators a ON a.id = m.adjudicator_id WHERE m.panel_id = ? ORDER BY length(a.letter), a.letter`, String(p.id)).map((who) => `${who}, ${names.of(p.event_id)}`)),
       'change',
     ),
   ]
@@ -274,7 +274,7 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
       items: [
         ...underEvents(ctx, eventIdsOf(ctx, kind, id), true),
         ...listed('Payments', paymentLines(ctx, 'p.competition_id = ?', id)),
-        ...listed('Adjudicator PINs for this competition (the adjudicators stay)', column(ctx, `SELECT ${ADJUDICATOR_LABEL} FROM adjudicator_pins p JOIN adjudicators a ON a.id = p.adjudicator_id WHERE p.competition_id = ? ORDER BY a.letter`, id), 'change'),
+        ...listed('Adjudicator PINs for this competition (the adjudicators stay)', column(ctx, `SELECT ${ADJUDICATOR_LABEL} FROM adjudicator_pins p JOIN adjudicators a ON a.id = p.adjudicator_id WHERE p.competition_id = ? ORDER BY length(a.letter), a.letter`, id), 'change'),
         ...listed('Entry requests', column(ctx, 'SELECT requester_name FROM entry_requests WHERE competition_id = ?', id)),
       ],
     }

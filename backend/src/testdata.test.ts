@@ -19,7 +19,7 @@ afterAll(() => app.close())
 describe('test data', () => {
   it('adds the teams, coaches, athletes, adjudicators and competitions, each with what it needs', () => {
     const report = addTestData(app.db)
-    expect(report).toMatchObject({ teams: 5, coaches: 5, athletes: 20, adjudicators: 10, adjudicatorsSkipped: 5, pastCompetitions: 3, upcomingCompetitions: 5 })
+    expect(report).toMatchObject({ teams: 5, coaches: 5, athletes: 20, adjudicators: 15, pastCompetitions: 3, upcomingCompetitions: 5 })
 
     expect(app.db.select().from(t.teams).all()).toHaveLength(5)
     expect(app.db.select().from(t.coaches).all()).toHaveLength(5)
@@ -29,7 +29,7 @@ describe('test data', () => {
     expect(app.db.select().from(t.competitors).all()).toHaveLength(20)
 
     const adjudicators = app.db.select().from(t.adjudicators).all()
-    expect(adjudicators.map((a) => a.letter).sort().join('')).toBe('ABCDEFGHIJ')
+    expect(adjudicators.map((a) => a.letter).sort().join('')).toBe('ABCDEFGHIJKLMNO')
     expect(adjudicators.every((a) => a.photo)).toBe(true)
 
     const competitions = app.db.select().from(t.competitions).all()
@@ -49,7 +49,7 @@ describe('test data', () => {
     addTestData(app.db)
     expect(app.db.select().from(t.athletes).all()).toHaveLength(20)
     expect(app.db.select().from(t.competitions).all()).toHaveLength(8)
-    expect(app.db.select().from(t.adjudicators).all()).toHaveLength(10)
+    expect(app.db.select().from(t.adjudicators).all()).toHaveLength(15)
     expect(app.db.select().from(t.entries).all()).toHaveLength(8 * 6 * 5)
   })
 

@@ -9,6 +9,7 @@ import {
   type IncidentStep,
   type PlaceChange,
   type RemovalPreview,
+  compareLetters,
 } from '@bis/shared'
 import { and, eq, inArray } from 'drizzle-orm'
 import { record } from '../core/audit.ts'
@@ -100,7 +101,7 @@ function marksGiven(ctx: Ctx, eventId: string, competitorId: string): IncidentMa
         dance: m.dance,
         placing: m.placing,
       }))
-      .sort((a, b) => a.letter.localeCompare(b.letter))
+      .sort((a, b) => compareLetters(a.letter, b.letter))
     )
   })
 }

@@ -1,3 +1,4 @@
+import { compareLetters } from '@bis/shared'
 import { useParams, useSearchParams } from 'react-router'
 import { QrCode } from '../../components/QrCode.tsx'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/index.ts'
@@ -22,7 +23,7 @@ export function PinCardsPage() {
 
   const cards = adjudicators.data
     .filter((a) => !a.retired)
-    .sort((a, b) => a.letter.localeCompare(b.letter))
+    .sort((a, b) => compareLetters(a.letter, b.letter))
     .filter((a) => chosen.size === 0 || chosen.has(a.id))
     .flatMap((a) => {
       const pin = pins.data.find((p) => p.adjudicatorId === a.id)?.pin

@@ -31,7 +31,13 @@ export interface RoundPlanInput {
   recall: number | null
 }
 
-const ROUND_ORDER: RoundType[] = [RoundType.Round1, RoundType.Round2, RoundType.QuarterFinal, RoundType.SemiFinal, RoundType.Final]
+// The numbered rounds come first; most events need only the first two
+export const NUMBERED_ROUNDS: RoundType[] = [RoundType.Round1, RoundType.Round2, RoundType.Round3, RoundType.Round4, RoundType.Round5, RoundType.Round6, RoundType.Round7, RoundType.Round8]
+export const ROUND_ORDER: RoundType[] = [...NUMBERED_ROUNDS, RoundType.QuarterFinal, RoundType.SemiFinal, RoundType.Final]
+
+// How many numbered rounds to offer on screen: two, or as many as are in use
+export const numberedIn = (types: RoundType[]) => Math.max(2, ...types.map((t) => NUMBERED_ROUNDS.indexOf(t) + 1))
+export const roundColumns = (numbered: number): RoundType[] => ROUND_ORDER.filter((t) => NUMBERED_ROUNDS.indexOf(t) < numbered)
 
 // From this many entries up (until the next row), an event is danced in these rounds
 export interface AdvancementRule {
@@ -86,7 +92,7 @@ export function checkRoundPlan(input: unknown): Checked<RoundPlanInput[]> {
   for (const item of input as Array<Partial<RoundPlanInput>>) {
     const at = ROUND_ORDER.indexOf(item?.type as RoundType)
     if (at < 0) return { error: 'Choose a valid round.', status: 400 }
-    if (at <= last) return { error: 'Rounds come in order, each one once: Round 1, Round 2, Quarter-final, Semi-final, Final.', status: 400 }
+    if (at <= last) return { error: 'Rounds come in order, each one once: Round 1, Round 2 and so on, Quarter-final, Semi-final, Final.', status: 400 }
     last = at
     if (item.type === RoundType.Final) {
       plan.push({ type: RoundType.Final, recall: null })

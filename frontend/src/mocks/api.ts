@@ -133,6 +133,8 @@ import {
   type OfficialChoices,
   type MedalAward,
   type LivePick,
+  compareLetters,
+  isAdjudicatorLetter,
 } from '@bis/shared'
 import { adjudicatorPins, adjudicators, panels } from './data/adjudicators.ts'
 import { teams } from './data/teams.ts'
@@ -497,12 +499,12 @@ export const updateAdjudicator = (actorId: string, id: string, input: { name: st
     const photo = input.photo === undefined ? adjudicator.photo : input.photo
     if (!photo) throw new Error('Add a photo.')
     const letter = input.letter?.toUpperCase() ?? adjudicator.letter
-    if (!/^[A-J]$/.test(letter)) throw new Error('Pick a letter from A to J.')
+    if (!isAdjudicatorLetter(letter)) throw new Error('Use a letter from A to Z, or two or three such as AA.')
     if (adjudicators.some((a) => a.id !== id && a.letter === letter)) throw new Error(`Letter ${letter} is already taken.`)
     adjudicator.name = name
     adjudicator.letter = letter
     adjudicator.photo = photo
-    adjudicators.sort((a, b) => a.letter.localeCompare(b.letter))
+    adjudicators.sort((a, b) => compareLetters(a.letter, b.letter))
     record(actorId, 'Edited adjudicator', `${adjudicator.letter} ${name}`)
     return adjudicator
   })
@@ -540,12 +542,12 @@ export const createAdjudicator = (actorId: string, input: { name: string; letter
     const letter = input.letter.toUpperCase()
     const name = input.name.trim()
     if (!name) throw new Error('Enter a name.')
-    if (!/^[A-J]$/.test(letter)) throw new Error('Pick a letter from A to J.')
+    if (!isAdjudicatorLetter(letter)) throw new Error('Use a letter from A to Z, or two or three such as AA.')
     if (!input.photo) throw new Error('Add a photo.')
     if (adjudicators.some((a) => a.letter === letter)) throw new Error(`Letter ${letter} is already taken.`)
     const adjudicator: Adjudicator = { id: `adj-${letter.toLowerCase()}`, name, letter, photo: input.photo }
     adjudicators.push(adjudicator)
-    adjudicators.sort((a, b) => a.letter.localeCompare(b.letter))
+    adjudicators.sort((a, b) => compareLetters(a.letter, b.letter))
     record(actorId, 'Added adjudicator', `${letter} ${name}`)
     return adjudicator
   })

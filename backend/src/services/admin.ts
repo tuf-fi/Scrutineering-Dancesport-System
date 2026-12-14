@@ -1,4 +1,4 @@
-import { PIN_LENGTH, Role, checkAgeGroup, checkClass, checkEventKind, freshId, type AccountKind, type Adjudicator, type AdjudicatorPin, type AgeGroupDef, type AgeGroupInput, type ClassDef, type ClassInput, type Competition, type CompetitionInput, type OfficialChoices, type Panel, type PanelsResult, type EventKindDef, type EventKindInput, type PointsRow, type StaffUser } from '@bis/shared'
+import { PIN_LENGTH, Role, checkAgeGroup, checkClass, checkEventKind, freshId, type AccountKind, type Adjudicator, type AdjudicatorPin, type AgeGroupDef, type AgeGroupInput, type ClassDef, type ClassInput, type Competition, type CompetitionInput, type OfficialChoices, type Panel, type PanelsResult, type EventKindDef, type EventKindInput, type PointsRow, type StaffUser, isAdjudicatorLetter } from '@bis/shared'
 import { and, eq, inArray, isNull, ne, notInArray } from 'drizzle-orm'
 import { randomInt } from 'node:crypto'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
@@ -295,7 +295,7 @@ export const admin = {
     const letter = clean(input?.letter).toUpperCase()
     const name = clean(input?.name)
     if (!name) return fail('Enter a name.')
-    if (!/^[A-J]$/.test(letter)) return fail('Pick a letter from A to J.')
+    if (!isAdjudicatorLetter(letter)) return fail('Use a letter from A to Z, or two or three such as AA.')
     const photo = checkPhoto(input?.photo)
     if (ctx.db.select().from(t.adjudicators).where(and(eq(t.adjudicators.letter, letter), isNull(t.adjudicators.retiredAt))).get()) {
       return fail(`Letter ${letter} is already taken.`, 409)
@@ -316,7 +316,7 @@ export const admin = {
     // Rounds already started keep the letter they recorded, so changing it here leaves their results alone
     const letter = input?.letter === undefined ? adjudicator.letter : clean(input.letter).toUpperCase()
     if (letter !== adjudicator.letter) {
-      if (!/^[A-J]$/.test(letter)) return fail('Pick a letter from A to J.')
+      if (!isAdjudicatorLetter(letter)) return fail('Use a letter from A to Z, or two or three such as AA.')
       if (ctx.db.select().from(t.adjudicators).where(and(eq(t.adjudicators.letter, letter), isNull(t.adjudicators.retiredAt))).get()) {
         return fail(`Letter ${letter} is already taken.`, 409)
       }

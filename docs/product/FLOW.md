@@ -39,7 +39,7 @@ Staff sign in at `/staff-access`, which is not linked from the public site. Ever
 | Step | Where | What happens |
 | --- | --- | --- |
 | New competition | `/admin/competitions` → **New competition** | Name, date, organizer, venue, optional **Entries close** and **Fees due**, and a **card photo** (required). It appears on the home page and in `/competitions` |
-| Adjudicators and panels | `/admin/adjudicators` | Add each adjudicator with a letter A to J, choose each event's panel |
+| Adjudicators and panels | `/admin/adjudicators` | Add each adjudicator with a letter (A to Z, then AA, AB…), choose each event's panel |
 
 ### 1.3 Build the events and records (Secretariat)
 

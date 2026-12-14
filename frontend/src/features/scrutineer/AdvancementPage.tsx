@@ -1,21 +1,22 @@
-import { DEFAULT_ADVANCEMENT, RoundType, checkAdvancementRules, type AdvancementRule } from '@bis/shared'
+import { DEFAULT_ADVANCEMENT, RoundType, checkAdvancementRules, type AdvancementRule, NUMBERED_ROUNDS, numberedIn, roundColumns, ROUND_ORDER } from '@bis/shared'
 import { ArrowRight, Check, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Button, ErrorState, PageHeader, SkeletonList, toast } from '../../components/ui/index.ts'
 import { useAdvancementRules, useSetAdvancementRules } from '../../hooks/index.ts'
 import { useCompetitionChoice } from '../../hooks/useCompetitionChoice.ts'
 import { cn } from '../../lib/cn.ts'
 import { ROUND_TYPE_LABEL } from '../../lib/format.ts'
 
-const EARLY = [RoundType.Round1, RoundType.Round2, RoundType.QuarterFinal, RoundType.SemiFinal]
-const COLUMNS = [...EARLY, RoundType.Final]
-
 const TEXT = 'font-mono text-body tabular-nums text-neutral-900'
 
-const GRID = 'grid-cols-[repeat(6,minmax(0,1fr))_3.5rem]'
+// Columns keep a readable width; past what fits, the table scrolls sideways with "From entries" held in place
+const gridOf = (rounds: number) => ({ gridTemplateColumns: `repeat(${rounds + 1}, minmax(8rem, 1fr)) 3.5rem` })
+const HELD = 'sticky left-0 z-10'
 
-function Cell({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 items-center border-l border-neutral-200 px-4 py-3 first:border-l-0">{children}</div>
+const numberedOf = (rules: AdvancementRule[]) => numberedIn(rules.flatMap((r) => r.rounds.map((round) => round.type)))
+
+function Cell({ children, held }: { children: ReactNode; held?: boolean }) {
+  return <div className={cn('flex min-w-0 items-center border-l border-neutral-200 px-4 py-3 first:border-l-0', held && cn(HELD, 'border-r bg-white'))}>{children}</div>
 }
 
 // One fixed-size control per cell; a round that is off fades back
@@ -118,7 +119,7 @@ const toRows = (rules: AdvancementRule[]): Row[] =>
 
 const toRules = (rows: Row[]): AdvancementRule[] =>
   rows.map((r) => {
-    const types = [...EARLY.filter((t) => r.on[t]), RoundType.Final]
+    const types = ROUND_ORDER.filter((t) => t === RoundType.Final || r.on[t])
     return {
       from: Number(r.from),
       rounds: types.map((type, k) => {
@@ -133,6 +134,9 @@ function Table({ competitionId, initial }: { competitionId: string; initial: Adv
   const save = useSetAdvancementRules(competitionId)
   const [rows, setRows] = useState<Row[]>(() => toRows(initial))
   const [error, setError] = useState<string | null>(null)
+  const [numbered, setNumbered] = useState(() => numberedOf(initial))
+  const COLUMNS = roundColumns(numbered)
+  const EARLY = COLUMNS.filter((t) => t !== RoundType.Final)
 
   const patch = (i: number, fn: (r: Row) => Row) => setRows((all) => all.map((r, at) => (at === i ? fn(r) : r)))
 
@@ -150,10 +154,11 @@ function Table({ competitionId, initial }: { competitionId: string; initial: Adv
     <div className="flex flex-col gap-6">
       <Legend />
 
-      <div className="overflow-hidden rounded-lg border border-neutral-200">
-        <div className={cn(GRID, 'hidden border-b border-neutral-200 bg-neutral-50 text-xs font-semibold uppercase tracking-wider text-neutral-500 lg:grid')}>
+      <div className="overflow-hidden rounded-lg border border-neutral-200 lg:overflow-x-auto lg:[scrollbar-width:thin]">
+        <div style={{ '--table': `${(COLUMNS.length + 1) * 8 + 3.5}rem` } as CSSProperties} className="lg:min-w-(--table)">
+        <div style={gridOf(COLUMNS.length)} className="hidden border-b border-neutral-200 bg-neutral-50 text-xs font-semibold uppercase tracking-wider text-neutral-500 lg:grid">
           {['From entries', ...COLUMNS.map((t) => ROUND_TYPE_LABEL[t])].map((label, k) => (
-            <span key={label} className={cn('px-4 py-3', k > 0 && 'border-l border-neutral-200')}>
+            <span key={label} className={cn('px-4 py-3', k > 0 ? 'border-l border-neutral-200' : cn(HELD, 'border-r border-neutral-200 bg-neutral-50'))}>
               {label}
             </span>
           ))}
@@ -247,8 +252,8 @@ function Table({ competitionId, initial }: { competitionId: string; initial: Adv
                 </div>
 
                 {/* Laptop: a table row */}
-                <div className={cn(GRID, 'hidden lg:grid')}>
-                  <Cell>
+                <div style={gridOf(COLUMNS.length)} className="hidden lg:grid">
+                  <Cell held>
                     <Slot>{from}</Slot>
                   </Cell>
                   {COLUMNS.map((type) => (
@@ -266,6 +271,7 @@ function Table({ competitionId, initial }: { competitionId: string; initial: Adv
             )
           })}
         </ul>
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-small text-danger">
@@ -277,7 +283,16 @@ function Table({ competitionId, initial }: { competitionId: string; initial: Adv
           <Button variant="secondary" onClick={() => setRows((all) => [...all, { from: String((Number(all.at(-1)?.from) || 0) + 1), on: {}, size: {} }])}>
             Add row
           </Button>
-          <Button variant="secondary" onClick={() => setRows(toRows(DEFAULT_ADVANCEMENT))}>
+          <Button variant="secondary" disabled={numbered >= NUMBERED_ROUNDS.length} onClick={() => setNumbered(numbered + 1)}>
+            Add round
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setRows(toRows(DEFAULT_ADVANCEMENT))
+              setNumbered(numberedOf(DEFAULT_ADVANCEMENT))
+            }}
+          >
             Use the standard table
           </Button>
         </div>
