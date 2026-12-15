@@ -580,9 +580,10 @@ export function CompereHome() {
   const controls = (
   <nav
     aria-label="Announcer controls"
-    className="fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-3 whitespace-nowrap border-b border-white/10 bg-brown-950 px-[4.5vmin] text-small text-brown-100"
+    className="fixed inset-x-0 top-0 z-30 flex h-14 items-center md:h-20 justify-between gap-3 whitespace-nowrap border-b border-white/10 bg-brown-950 px-[4.5vmin] text-small text-brown-100"
   >
     <div className="flex shrink-0 items-center gap-1">
+      <Brand image={latest?.image} height="h-16" className="mr-[3vmin] hidden md:flex" />
       {TABS.map((x) => {
         const active = x.view === 'floor' ? showFloor : x.view === 'program' ? showEvents : !offSlides
         return (
@@ -653,9 +654,9 @@ export function CompereHome() {
   return (
     <div ref={setHost} className={cn('relative flex flex-1 flex-col gap-[3.5vmin]', !awake && 'cursor-none')}>
       {/* The fixed Up next panel takes the right edge of a sheet, so the name and the count stop at its left edge */}
-      <div className={cn('flex items-center justify-between gap-6', (offSlides ? showFloor && programRows.length > 0 : current.kind !== 'result' && current.kind !== 'results') && 'md:pr-[65vmin]')}>
-        <img src={logo} alt="BIS" className="h-[11vmin] w-auto select-none mix-blend-lighten" />
-        <div className="flex items-baseline gap-[3vmin] text-[2.9vmin] font-medium text-brown-100">
+      <div className={cn('flex items-center justify-between gap-6 md:justify-start', (offSlides ? showFloor && programRows.length > 0 : current.kind !== 'result' && current.kind !== 'results') && 'md:pr-[65vmin]')}>
+        <Brand image={latest?.image} height="h-[11vmin]" className="md:hidden" />
+        <div className="flex items-center gap-[3vmin] text-[2.9vmin] font-medium text-brown-100">
           <span>{competitionName}</span>
           {(!offSlides || (showEvents && paging.pages > 1)) && (
             <span className="whitespace-nowrap font-mono tabular-nums text-white" role="status">
@@ -700,6 +701,16 @@ export function CompereHome() {
       )}
 
       {controls}
+    </div>
+  )
+}
+
+// The logo and the competition's photo, the same size, in the navbar (and above the sheet on a phone)
+function Brand({ image, height, className }: { image?: string | null; height: string; className: string }) {
+  return (
+    <div className={cn('items-center gap-[1.6vmin]', className.includes('hidden') ? className : cn('flex', className))}>
+      <img src={logo} alt="BIS" className={cn(height, 'w-auto select-none mix-blend-lighten')} />
+      {image && <img src={image} alt="" className={cn(height, 'w-auto select-none')} />}
     </div>
   )
 }
