@@ -1,9 +1,10 @@
-import { ArrowRight } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { ProgramKind, ProgramStatus, type Announcement, type Program } from '@bis/shared'
 import { StatusDot } from '../../components/StatusDot.tsx'
 import { useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
 import { ROUND_TYPE_LABEL, eventDanceNames, formatClock } from '../../lib/format.ts'
+import { FitNumbers } from './FitNumbers.tsx'
 import { roundKey, showRounds, type ShowRound } from './rounds.ts'
 
 const STATE_LABEL: Record<ProgramStatus, string> = {
@@ -13,9 +14,7 @@ const STATE_LABEL: Record<ProgramStatus, string> = {
   [ProgramStatus.Completed]: 'Done',
 }
 
-const LABEL = 'font-mono text-[max(1.5vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
-
-const CHIP = 'rounded-md px-[max(1.2vmin,0.625rem)] py-[max(0.5vmin,0.25rem)] text-[max(2.1vmin,0.75rem)] font-semibold tabular-nums transition-colors'
+const CHIP = 'rounded-md px-[max(2.4vmin,0.625rem)] py-[max(1vmin,0.25rem)] text-[max(3.6vmin,0.875rem)] font-semibold tabular-nums transition-colors'
 
 // Every heat of the round on screen, and its recalled slide, so the announcer sees them all and can jump to one
 export function HeatStrip({ item, items, onGo }: { item: Announcement; items: Announcement[]; onGo: (id: string) => void }) {
@@ -42,109 +41,105 @@ export function HeatStrip({ item, items, onGo }: { item: Announcement; items: An
   )
 }
 
-function Numbers({ numbers }: { numbers: number[] }) {
-  return <span className="font-mono text-[max(1.8vmin,0.688rem)] font-medium leading-snug tabular-nums text-white/80">{numbers.map((n) => String(n).padStart(3, '0')).join('  ')}</span>
+const TEXT = 'text-[max(3.4vmin,0.875rem)] font-medium text-brown-100'
+
+// One event coming up: what it is, who is in it, and the way to it
+function Upcoming({ status, state, event, meta, note, children }: { status: ProgramStatus; state: ReactNode; event: Announcement; meta: string; note?: string; children: ReactNode }) {
+  const { eventGrade } = useCatalog()
+  return (
+    <div className="flex flex-col gap-[2.6vmin] md:min-h-0 md:flex-1">
+      <div className="flex flex-col gap-[1vmin]">
+        <p className={cn('flex items-center gap-[1.2vmin]', TEXT)}>
+          <StatusDot status={status} className="size-[max(1.2vmin,0.5rem)] ring-2 ring-white/80" />
+          {state}
+        </p>
+        <p className="text-balance text-[max(5vmin,1.25rem)] font-bold leading-[1.1] tracking-[-0.02em] text-white">
+          <span className="mr-[1.6vmin] font-mono tracking-normal tabular-nums text-gold-400">E{event.eventNumber}</span>
+          {eventGrade(event)}
+        </p>
+        <p className={TEXT}>{meta}</p>
+        {note && <p className={TEXT}>{note}</p>}
+      </div>
+      {children}
+    </div>
+  )
 }
 
-function Details({ round, program, onGo }: { round: ShowRound; program: Program | undefined; onGo: (id: string) => void }) {
-  const { eventGrade } = useCatalog()
+function Details({ round, program }: { round: ShowRound; program: Program | undefined }) {
   const row = program?.rows.find((r) => r.kind === ProgramKind.Round && r.eventNumber === round.eventNumber && r.roundType === round.roundType)
-  const first = round.heats[0]
   const sample = round.sample
   const status = row?.status ?? ProgramStatus.Upcoming
+  const note = [sample.select !== null && `Select ${sample.select}`, row && row.entryCount > 0 && `${row.entryCount} entries`].filter(Boolean).join(' · ')
   return (
-    <div className="flex flex-col gap-[1.4vmin]">
-      <p className="flex items-center gap-[1vmin] text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">
-        <StatusDot status={status} className="size-[max(1.1vmin,0.5rem)]" />
-        <span className="text-white">{STATE_LABEL[status]}</span>
-        {row?.startTime && (
-          <>
-            <span aria-hidden>·</span>
-            <span className="font-mono tabular-nums">{formatClock(row.startTime)}</span>
-          </>
-        )}
-      </p>
-      <p className="flex flex-col gap-[0.5vmin]">
-        <span className="text-[max(2.7vmin,0.922rem)] font-semibold leading-tight text-white">
-          <span className="mr-[1vmin] font-mono font-medium tabular-nums text-gold-400">E{round.eventNumber}</span>
-          {eventGrade(sample)}
-        </span>
-        <span className="text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">
-          {ROUND_TYPE_LABEL[round.roundType]} · {eventDanceNames(sample)}
-          {sample.select !== null && ` · Select ${sample.select}`}
-          {row && row.entryCount > 0 && ` · ${row.entryCount} entries`}
-        </span>
-      </p>
+    <Upcoming
+      status={status}
+      state={
+        <>
+          <span>{STATE_LABEL[status]}</span>
+          {row?.startTime && (
+            <>
+              <span aria-hidden>·</span>
+              <span className="font-mono tabular-nums">{formatClock(row.startTime)}</span>
+            </>
+          )}
+        </>
+      }
+      event={sample}
+      meta={`${ROUND_TYPE_LABEL[round.roundType]} · ${eventDanceNames(sample)}`}
+      note={note}
+    >
       {round.heats.length > 0 ? (
-        <ul aria-label="Heats of the next event" className="flex flex-col">
+        <ul aria-label="Heats of the next event" className="flex flex-col gap-[2vmin] md:min-h-0 md:flex-1">
           {round.heats.map((h) => (
-            <li key={h.id} className="flex flex-col gap-[0.4vmin] border-t border-white/10 py-[1vmin]">
-              <span className="flex items-center justify-between">
-                <span className={LABEL}>{round.heats.length > 1 ? `Heat ${h.heat}` : 'All entries'}</span>
-                <span className="font-mono text-[max(1.7vmin,0.688rem)] tabular-nums text-brown-100">{h.numbers.length}</span>
-              </span>
-              <Numbers numbers={h.numbers} />
+            <li key={h.id} style={{ flexGrow: h.numbers.length }} className="flex flex-col gap-[1vmin] md:basis-0">
+              <p className="flex items-center gap-[1.6vmin] font-mono text-[max(3.2vmin,0.75rem)] font-semibold uppercase tracking-[0.14em] text-brown-100">
+                {round.heats.length > 1 ? `Heat ${h.heat}` : 'All entries'}
+                <span aria-hidden className="h-px flex-1 bg-white/15" />
+              </p>
+              <FitNumbers label={`Back numbers, heat ${h.heat}`} numbers={h.numbers} />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="border-t border-white/10 pt-[1vmin] text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">Who is in it is set once the round before is approved.</p>
+        <p className={cn('border-t border-white/15 pt-[1.6vmin]', TEXT)}>Who is in it is set once the round before is approved.</p>
       )}
-      {first && (
-        <button type="button" onClick={() => onGo(first.id)} className="group flex items-center gap-[1vmin] self-start py-[0.5vmin] text-[max(1.8vmin,0.717rem)] font-semibold text-white transition-colors hover:text-gold-400">
-          Go to this event
-          <ArrowRight aria-hidden className="size-[max(2vmin,1rem)] transition-transform group-hover:translate-x-0.5" />
-        </button>
-      )}
-    </div>
+    </Upcoming>
   )
 }
 
 const AFTER: Partial<Record<Announcement['kind'], string>> = { recall: 'Recalled', finalists: 'Finalists', results: 'Results', result: 'Results' }
 
 // Past the calls the next one is a slide of another event, never a round still to dance
-function NextResults({ next, onGo }: { next: Announcement; onGo: (id: string) => void }) {
-  const { eventGrade } = useCatalog()
+function NextResults({ next }: { next: Announcement }) {
   return (
-    <div className="flex flex-col gap-[1.4vmin]">
-      <p className="flex items-center gap-[1vmin] text-[max(1.8vmin,0.717rem)] font-medium text-white">
-        <StatusDot status={ProgramStatus.Next} className="size-[max(1.1vmin,0.5rem)]" />
-        {AFTER[next.kind]}
-      </p>
-      <p className="flex flex-col gap-[0.5vmin]">
-        <span className="text-[max(2.7vmin,0.922rem)] font-semibold leading-tight text-white">
-          <span className="mr-[1vmin] font-mono font-medium tabular-nums text-gold-400">E{next.eventNumber}</span>
-          {eventGrade(next)}
-        </span>
-        <span className="text-[max(1.8vmin,0.717rem)] font-medium text-brown-100">
-          {ROUND_TYPE_LABEL[next.roundType]} · {eventDanceNames(next)}
-        </span>
-      </p>
-      <button type="button" onClick={() => onGo(next.id)} className="group flex items-center gap-[1vmin] self-start py-[0.5vmin] text-[max(1.8vmin,0.717rem)] font-semibold text-white transition-colors hover:text-gold-400">
-        Go to this event
-        <ArrowRight aria-hidden className="size-[max(1.4vmin,0.75rem)] transition-transform group-hover:translate-x-0.5" />
-      </button>
-    </div>
+    <Upcoming status={ProgramStatus.Next} state={AFTER[next.kind]} event={next} meta={`${ROUND_TYPE_LABEL[next.roundType]} · ${eventDanceNames(next)}`}>
+      {next.numbers.length > 0 && <FitNumbers label="Back numbers up next" numbers={next.numbers} className="border-t border-white/15 pt-[1.6vmin]" />}
+    </Upcoming>
   )
 }
 
-// The event after this one, with all its details, kept on the right so it is there on a tablet too
-export function NextPanel({ item, items, program, onGo }: { item: Announcement; items: Announcement[]; program: Program | undefined; onGo: (id: string) => void }) {
+// The event after this one, on the right so it is there on a tablet too. Always under the red band.
+export function NextPanel({ item, items, program }: { item: Announcement; items: Announcement[]; program: Program | undefined }) {
   const rounds = showRounds(items).filter((r) => r.heats.length > 0 || r.sample.kind === 'call')
   const at = rounds.findIndex((r) => r.key === roundKey(item))
-  const next = rounds[at + 1]
   // Past the calls: the first later slide of another event or round
   const here = items.findIndex((a) => a.id === item.id)
+  const next = item.kind === 'call' ? rounds[at + 1] : undefined
   const after = item.kind === 'call' ? undefined : items.slice(here + 1).find((a) => roundKey(a) !== roundKey(item))
   return (
-    <aside aria-label="Up next event" className="flex min-w-0 flex-col gap-[1.6vmin] border-t border-white/15 pt-[2.4vmin] md:fixed md:bottom-0 md:right-0 md:top-14 md:z-20 md:w-[50vmin] md:overflow-y-auto md:border-l md:border-t-0 md:bg-brown-950 md:py-[3vmin] md:pl-[2.4vmin] md:pr-[4.5vmin]">
-      <h2 className={LABEL}>Up next</h2>
-      {item.kind !== 'call' ? (
-        after ? <NextResults next={after} onGo={onGo} /> : <p className="text-[max(2vmin,0.769rem)] font-medium text-white/60">None after this one</p>
-      ) : next ? (
-        <Details round={next} program={program} onGo={onGo} />
+    <aside
+      aria-label="Up next event"
+      className="flex min-w-0 flex-col gap-[2.6vmin] overflow-hidden rounded-[1.6vmin] border border-white/15 bg-brown-900 p-[max(3vmin,1rem)] shadow-overlay md:fixed md:bottom-0 md:right-0 md:top-14 md:z-20 md:w-[65vmin] md:overflow-y-auto md:rounded-none md:border-y-0 md:border-r-0 md:px-[4.5vmin] md:pb-[4.5vmin] md:pt-[4vmin]"
+    >
+      <h2 className="-mx-[max(3vmin,1rem)] -mt-[max(3vmin,1rem)] shrink-0 bg-crimson px-[max(3vmin,1rem)] py-[max(2.6vmin,0.875rem)] text-[max(5vmin,1.25rem)] font-bold uppercase leading-none tracking-[0.04em] text-white md:-mx-[4.5vmin] md:-mt-[4vmin] md:px-[4.5vmin]">
+        Up next
+      </h2>
+      {next ? (
+        <Details round={next} program={program} />
+      ) : after ? (
+        <NextResults next={after} />
       ) : (
-        <p className="text-[max(2vmin,0.769rem)] font-medium text-white/60">None after this one</p>
+        <p className="text-balance text-[max(5vmin,1.25rem)] font-medium leading-[1.2] text-white/70">None after this one</p>
       )}
     </aside>
   )

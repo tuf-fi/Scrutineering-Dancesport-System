@@ -16,9 +16,10 @@ import { useSignOut } from '../../app/useSignOut.ts'
 import { useAuth } from '../../stores/auth.ts'
 import { CompereLive } from './CompereLive.tsx'
 import { HeatStrip, NextPanel } from './CompereNext.tsx'
+import { FitNumbers } from './FitNumbers.tsx'
 import { usePaging } from './Pager.tsx'
 import { CompereProgram } from './CompereProgram.tsx'
-import { firstOpenCall, showRounds } from './rounds.ts'
+import { firstOpenCall, roundKey, showRounds } from './rounds.ts'
 
 // Built for an LED wall: every size is in vmin so it holds on 16:9 and ultra-wide, a deep brown ground with
 // white type, no grey below brown-100 at half strength, and nothing thinner than a medium weight.
@@ -71,7 +72,12 @@ const SCREEN: Record<Announcement['kind'], string> = {
   results: 'Results',
   result: 'Result',
 }
-const screenName = (a: Announcement) => (a.kind === 'result' ? `${ordinal(a.result!.place)} place` : SCREEN[a.kind])
+const screenName = (a: Announcement, now?: Announcement) => {
+  if (a.kind === 'result') return `${ordinal(a.result!.place)} place`
+  // Another heat of the round on screen is named by its heat, not as a new event
+  if (a.kind === 'call' && now && roundKey(a) === roundKey(now)) return `Heat ${a.heat}`
+  return SCREEN[a.kind]
+}
 
 // 3rd to 1st place: the podium slides
 const isPodium = (item: Announcement) => item.kind === 'result' && item.result!.place <= 3
@@ -110,13 +116,6 @@ function Numbers({ numbers }: { numbers: number[] }) {
   )
 }
 
-// More numbers, smaller tiles; every size keeps a floor so a phone stays readable
-function sheetSize(count: number) {
-  if (count <= 12) return { cell: 'max(15vmin,5.5rem)', text: 'text-[max(3.6vmin,1.435rem)]', pad: 'py-[max(2vmin,0.9rem)]' }
-  if (count <= 24) return { cell: 'max(11vmin,4.5rem)', text: 'text-[max(3.8vmin,1.23rem)]', pad: 'py-[max(1.4vmin,0.7rem)]' }
-  return { cell: 'max(9vmin,4rem)', text: 'text-[max(3.1vmin,1.025rem)]', pad: 'py-[max(1vmin,0.5rem)]' }
-}
-
 // What to do with the numbers: the heat, then how many to select (or that it is a final); or how many came through
 function instruction(a: Announcement): { heat: string; word: string; count: string } {
   const heat = a.kind === 'call' && a.heat ? String(a.heat) : ''
@@ -125,26 +124,25 @@ function instruction(a: Announcement): { heat: string; word: string; count: stri
   return { heat, word: 'Finalists', count: String(a.numbers.length) }
 }
 
-const SMALL_LABEL = 'font-mono text-[max(1.5vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
+const SMALL_LABEL = 'font-mono text-[max(2.4vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
 
 // The sheet the announcer reads from: the event, what to do, the couples; the next event stays on the right
 function Sheet({ item, items, program, onGo }: { item: Announcement; items: Announcement[]; program: Program | undefined; onGo: (id: string) => void }) {
   const { eventGrade } = useCatalog()
-  const size = sheetSize(item.numbers.length)
   const todo = instruction(item)
 
   return (
-    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_44vmin]">
+    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_60vmin] md:content-stretch">
       <div className="flex min-w-0 flex-col gap-[max(2.4vmin,1.1rem)]">
         <h1 className="sr-only">{EYEBROW[item.kind]}</h1>
 
         <div className="flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[1.6vmin] border-b border-white/15 pb-[max(2vmin,0.9rem)]">
           <p className="flex min-w-0 flex-col gap-[0.8vmin]">
-            <span className="flex flex-wrap items-baseline gap-x-[1.4vmin] text-[max(4.1vmin,1.23rem)] font-semibold leading-tight tracking-[-0.03em] text-white">
+            <span className="flex flex-wrap items-baseline gap-x-[1.4vmin] text-[max(6.2vmin,1.23rem)] font-semibold leading-tight tracking-[-0.03em] text-white">
               <span className="font-mono font-medium tabular-nums text-gold-400">E{item.eventNumber}</span>
               {eventGrade(item)}
             </span>
-            <span className="text-[max(2vmin,0.717rem)] font-medium text-brown-100">
+            <span className="text-[max(3.4vmin,0.875rem)] font-medium text-brown-100">
               {ROUND_TYPE_LABEL[item.roundType]} <span aria-hidden>·</span> {eventDanceNames(item)}
             </span>
           </p>
@@ -153,16 +151,16 @@ function Sheet({ item, items, program, onGo }: { item: Announcement; items: Anno
             {todo.heat && (
               <span className="flex flex-col gap-[0.6vmin]">
                 <span className={SMALL_LABEL}>{item.kind === 'call' && item.redance ? 'Redance, heat' : 'Heat'}</span>
-                <span className="font-mono text-[max(4.2vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.heat}</span>
+                <span className="font-mono text-[max(8vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.heat}</span>
               </span>
             )}
             {todo.count ? (
               <span className="flex flex-col gap-[0.6vmin]">
                 <span className={SMALL_LABEL}>{todo.word}</span>
-                <span className="font-mono text-[max(4.2vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.count}</span>
+                <span className="font-mono text-[max(8vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.count}</span>
               </span>
             ) : (
-              <span className="text-[max(4.2vmin,1.435rem)] font-semibold leading-none text-white">{todo.word}</span>
+              <span className="text-[max(8vmin,1.435rem)] font-semibold leading-none text-white">{todo.word}</span>
             )}
           </p>
         </div>
@@ -171,15 +169,9 @@ function Sheet({ item, items, program, onGo }: { item: Announcement; items: Anno
           <HeatStrip item={item} items={items} onGo={onGo} />
         </div>
 
-        <ul aria-label="Back numbers" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size.cell}, 1fr))` }} className="grid gap-[max(1.2vmin,0.5rem)]">
-          {item.numbers.map((n) => (
-            <li key={n} className={cn('rounded-[1vmin] bg-white/[0.06] text-center font-mono font-medium leading-none tabular-nums text-white', size.text, size.pad)}>
-              {String(n).padStart(3, '0')}
-            </li>
-          ))}
-        </ul>
+        <FitNumbers label="Back numbers" numbers={item.numbers} />
       </div>
-      <NextPanel item={item} items={items} program={program} onGo={onGo} />
+      <NextPanel item={item} items={items} program={program} />
     </div>
   )
 }
@@ -575,11 +567,11 @@ export function CompereHome() {
     </div>
     <div className="flex shrink-0 items-center gap-1">
       {!offSlides && (
-        <p aria-label="Up next" className="mr-3 hidden items-baseline gap-2 border-r md:flex border-white/10 pr-4 text-small">
-          <span className="font-mono text-xs uppercase tracking-[0.12em] text-brown-100">Up next</span>
+        <p aria-label="Next slide" className="mr-3 hidden items-baseline gap-2 border-r md:flex border-white/10 pr-4 text-small">
+          <span className="font-mono text-xs uppercase tracking-[0.12em] text-brown-100">Next slide</span>
           {items[index + 1] ? (
             <span className="font-semibold text-white">
-              {screenName(items[index + 1]!)}
+              {screenName(items[index + 1]!, current)}
               <span className="ml-2 font-mono text-xs font-medium tabular-nums text-gold-400">E{items[index + 1]!.eventNumber}</span>
             </span>
           ) : (
@@ -626,12 +618,12 @@ export function CompereHome() {
   return (
     <div ref={setHost} className={cn('relative flex flex-1 flex-col gap-[3.5vmin]', !awake && 'cursor-none')}>
       {/* The fixed Up next panel takes the right edge of a sheet, so the name and the count stop at its left edge */}
-      <div className={cn('flex items-center justify-between gap-6', !offSlides && current.kind !== 'result' && current.kind !== 'results' && 'md:pr-[49vmin]')}>
-        <img src={logo} alt="BIS" className="h-[7vmin] w-auto select-none" />
+      <div className={cn('flex items-center justify-between gap-6', !offSlides && current.kind !== 'result' && current.kind !== 'results' && 'md:pr-[65vmin]')}>
+        <img src={logo} alt="BIS" className="h-[11vmin] w-auto select-none mix-blend-lighten" />
         <div className="flex items-baseline gap-[3vmin] text-[2.9vmin] font-medium text-brown-100">
           <span>{competitionName}</span>
           {(!offSlides || (showEvents && paging.pages > 1)) && (
-            <span className="font-mono tabular-nums text-white" role="status">
+            <span className="whitespace-nowrap font-mono tabular-nums text-white" role="status">
               {showEvents ? `${paging.page + 1} / ${paging.pages}` : `${index + 1} / ${items.length}`}
             </span>
           )}
