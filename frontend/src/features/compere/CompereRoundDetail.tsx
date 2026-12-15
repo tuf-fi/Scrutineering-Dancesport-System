@@ -6,9 +6,9 @@ const pad = (n: number) => String(n).padStart(3, '0')
 
 function Open({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="group ml-auto flex items-center gap-[0.8vmin] text-[max(1.7vmin,0.8125rem)] font-semibold text-brown-100 transition-colors hover:text-gold-400">
+    <button type="button" onClick={onClick} className="group ml-auto flex items-center gap-[0.8vmin] text-[max(3.8vmin,0.8125rem)] font-semibold text-brown-100 transition-colors hover:text-gold-400">
       {label}
-      <ArrowRight aria-hidden className="size-[max(1.8vmin,0.875rem)] transition-transform group-hover:translate-x-0.5" />
+      <ArrowRight aria-hidden className="size-[max(3.8vmin,0.875rem)] transition-transform group-hover:translate-x-0.5" />
     </button>
   )
 }
@@ -16,9 +16,9 @@ function Open({ label, onClick }: { label: string; onClick: () => void }) {
 function Group({ title, count, action, children }: { title: string; count?: number; action: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-[max(1.2vmin,0.5rem)]">
-      <h3 className="flex items-baseline gap-[1.2vmin] text-[max(1.8vmin,0.875rem)] font-semibold text-white">
+      <h3 className="flex items-baseline gap-[1.2vmin] text-[max(4.8vmin,0.875rem)] font-semibold text-white">
         {title}
-        {count !== undefined && <span className="font-mono text-[max(1.5vmin,0.75rem)] font-medium tabular-nums text-brown-100">{count} entries</span>}
+        {count !== undefined && <span className="font-mono text-[max(3.6vmin,0.75rem)] font-medium tabular-nums text-brown-100">{count} entries</span>}
         {action}
       </h3>
       {children}
@@ -28,9 +28,9 @@ function Group({ title, count, action, children }: { title: string; count?: numb
 
 function Chips({ numbers }: { numbers: number[] }) {
   return (
-    <ul className="flex flex-wrap gap-[max(0.8vmin,0.375rem)]">
+    <ul className="flex flex-wrap gap-[max(1.4vmin,0.375rem)]">
       {numbers.map((n) => (
-        <li key={n} className="rounded-[0.8vmin] bg-white/[0.04] px-[max(1.2vmin,0.5rem)] py-[max(0.6vmin,0.25rem)] font-mono text-[max(2vmin,0.875rem)] font-medium tabular-nums text-white">
+        <li key={n} className="rounded-[0.8vmin] bg-white/[0.04] px-[max(2.2vmin,0.5rem)] py-[max(1.2vmin,0.25rem)] font-mono text-[max(6.4vmin,0.875rem)] font-semibold tabular-nums text-white">
           {pad(n)}
         </li>
       ))}
@@ -62,15 +62,15 @@ export function RoundDetail({ round, onGo }: { round: ShowRound; onGo: (id: stri
         <Group title="Results" action={<Open label="Open results" onClick={() => onGo(round.finalists?.id ?? placed[0]!.id)} />}>
           <ol className="grid grid-cols-1 gap-x-[3vmin] md:grid-cols-2">
             {placed.map((r) => (
-              <li key={r.id} className="flex items-baseline gap-[max(1.6vmin,0.75rem)] border-b border-white/10 py-[max(0.7vmin,0.35rem)] text-[max(1.9vmin,0.875rem)] font-medium text-white">
-                <span className="w-[5vmin] font-mono tabular-nums text-gold-400">{r.result!.place}</span>
+              <li key={r.id} className="flex items-baseline gap-[max(1.6vmin,0.75rem)] border-b border-white/10 py-[max(0.7vmin,0.35rem)] text-[max(5vmin,0.875rem)] font-medium text-white">
+                <span className="w-[11vmin] font-mono tabular-nums text-gold-400">{r.result!.place}</span>
                 <span className="font-mono font-semibold tabular-nums">{r.result!.backNumber === null ? '—' : pad(r.result!.backNumber)}</span>
               </li>
             ))}
           </ol>
         </Group>
       )}
-      {round.heats.length === 0 && !round.recall && placed.length === 0 && <p className="text-[max(1.8vmin,0.875rem)] font-medium text-brown-100">Nothing to announce yet.</p>}
+      {round.heats.length === 0 && !round.recall && placed.length === 0 && <p className="text-[max(3vmin,0.875rem)] font-medium text-brown-100">Nothing to announce yet.</p>}
     </div>
   )
 }

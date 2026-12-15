@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import { Bar, BarChart, Cell, ResponsiveContainer, XAxis, YAxis, usePlotArea } from 'recharts'
 import logo from '../../assets/logo.png'
 import { ErrorState, toast } from '../../components/ui/index.ts'
-import { useAnnouncements, useCompetitions, useProgram, useCatalog } from '../../hooks/index.ts'
+import { useAnnouncements, useCompetitions, useCompetitionRounds, useProgram, useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
 import { ROUND_TYPE_LABEL, eventDanceNames, ordinal } from '../../lib/format.ts'
 import { AccountMenu } from '../../app/layouts/AccountMenu.tsx'
@@ -15,7 +15,7 @@ import { NotificationBell } from '../../app/layouts/NotificationBell.tsx'
 import { useSignOut } from '../../app/useSignOut.ts'
 import { useAuth } from '../../stores/auth.ts'
 import { CompereLive } from './CompereLive.tsx'
-import { HeatStrip, NextPanel } from './CompereNext.tsx'
+import { FloorNext, HeatStrip, NextPanel } from './CompereNext.tsx'
 import { FitNumbers } from './FitNumbers.tsx'
 import { usePaging } from './Pager.tsx'
 import { CompereProgram } from './CompereProgram.tsx'
@@ -126,52 +126,69 @@ function instruction(a: Announcement): { heat: string; word: string; count: stri
 
 const SMALL_LABEL = 'font-mono text-[max(2.4vmin,0.688rem)] font-medium uppercase tracking-[0.12em] text-brown-100'
 
-// The sheet the announcer reads from: the event, what to do, the couples; the next event stays on the right
-function Sheet({ item, items, program, onGo }: { item: Announcement; items: Announcement[]; program: Program | undefined; onGo: (id: string) => void }) {
+// One event on the sheet: its name, what to do, its heats and the couples
+function Band({ item, items, onGo, compact = false }: { item: Announcement; items: Announcement[]; onGo: (id: string) => void; compact?: boolean }) {
   const { eventGrade } = useCatalog()
   const todo = instruction(item)
+  const figure = compact ? 'text-[max(5.4vmin,1.435rem)]' : 'text-[max(8vmin,1.435rem)]'
 
   return (
-    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_60vmin] md:content-stretch">
-      <div className="flex min-w-0 flex-col gap-[max(2.4vmin,1.1rem)]">
-        <h1 className="sr-only">{EYEBROW[item.kind]}</h1>
+    <>
+      <div className={cn('flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[1.6vmin] border-b border-white/15', compact ? 'pb-[max(1.2vmin,0.625rem)]' : 'pb-[max(2vmin,0.9rem)]')}>
+        <p className="flex min-w-0 flex-col gap-[0.8vmin]">
+          <span className={cn('flex flex-wrap items-baseline gap-x-[1.4vmin] font-semibold leading-tight tracking-[-0.03em] text-white', compact ? 'text-[max(4.4vmin,1.23rem)]' : 'text-[max(6.2vmin,1.23rem)]')}>
+            <span className="font-mono font-medium tabular-nums text-gold-400">E{item.eventNumber}</span>
+            {eventGrade(item)}
+          </span>
+          <span className={cn('font-medium text-brown-100', compact ? 'text-[max(2.8vmin,0.875rem)]' : 'text-[max(3.4vmin,0.875rem)]')}>
+            {ROUND_TYPE_LABEL[item.roundType]} <span aria-hidden>·</span> {eventDanceNames(item)}
+          </span>
+        </p>
 
-        <div className="flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[1.6vmin] border-b border-white/15 pb-[max(2vmin,0.9rem)]">
-          <p className="flex min-w-0 flex-col gap-[0.8vmin]">
-            <span className="flex flex-wrap items-baseline gap-x-[1.4vmin] text-[max(6.2vmin,1.23rem)] font-semibold leading-tight tracking-[-0.03em] text-white">
-              <span className="font-mono font-medium tabular-nums text-gold-400">E{item.eventNumber}</span>
-              {eventGrade(item)}
+        <p aria-label={compact ? `What to do, E${item.eventNumber}` : 'What to do'} className="flex items-end gap-x-[max(4vmin,1.5rem)]">
+          {todo.heat && (
+            <span className="flex flex-col gap-[0.6vmin]">
+              <span className={SMALL_LABEL}>{item.kind === 'call' && item.redance ? 'Redance, heat' : 'Heat'}</span>
+              <span className={cn('font-mono font-semibold leading-none tabular-nums text-white', figure)}>{todo.heat}</span>
             </span>
-            <span className="text-[max(3.4vmin,0.875rem)] font-medium text-brown-100">
-              {ROUND_TYPE_LABEL[item.roundType]} <span aria-hidden>·</span> {eventDanceNames(item)}
+          )}
+          {todo.count ? (
+            <span className="flex flex-col gap-[0.6vmin]">
+              <span className={SMALL_LABEL}>{todo.word}</span>
+              <span className={cn('font-mono font-semibold leading-none tabular-nums text-white', figure)}>{todo.count}</span>
             </span>
-          </p>
-
-          <p aria-label="What to do" className="flex items-end gap-x-[max(4vmin,1.5rem)]">
-            {todo.heat && (
-              <span className="flex flex-col gap-[0.6vmin]">
-                <span className={SMALL_LABEL}>{item.kind === 'call' && item.redance ? 'Redance, heat' : 'Heat'}</span>
-                <span className="font-mono text-[max(8vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.heat}</span>
-              </span>
-            )}
-            {todo.count ? (
-              <span className="flex flex-col gap-[0.6vmin]">
-                <span className={SMALL_LABEL}>{todo.word}</span>
-                <span className="font-mono text-[max(8vmin,1.435rem)] font-semibold leading-none tabular-nums text-white">{todo.count}</span>
-              </span>
-            ) : (
-              <span className="text-[max(8vmin,1.435rem)] font-semibold leading-none text-white">{todo.word}</span>
-            )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-x-[3vmin] gap-y-[1.4vmin] empty:hidden">
-          <HeatStrip item={item} items={items} onGo={onGo} />
-        </div>
-
-        <FitNumbers label="Back numbers" numbers={item.numbers} />
+          ) : (
+            <span className={cn('font-semibold leading-none text-white', figure)}>{todo.word}</span>
+          )}
+        </p>
       </div>
-      <NextPanel item={item} items={items} program={program} />
+
+      <div className="flex flex-wrap items-center justify-between gap-x-[3vmin] gap-y-[1.4vmin] empty:hidden">
+        <HeatStrip item={item} items={items} onGo={onGo} compact={compact} />
+      </div>
+
+      <FitNumbers label={compact ? `Back numbers, E${item.eventNumber}` : 'Back numbers'} numbers={item.numbers} />
+    </>
+  )
+}
+
+// The sheet the announcer reads from. Events on the floor together are stacked; the next event stays on the right.
+function Sheet({ item, together, items, program, onGo }: { item: Announcement; together: Announcement[]; items: Announcement[]; program: Program | undefined; onGo: (id: string) => void }) {
+  return (
+    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_60vmin] md:content-stretch">
+      <div className={cn('flex min-w-0 flex-col', together.length > 1 ? 'gap-[max(3vmin,1.25rem)]' : 'gap-[max(2.4vmin,1.1rem)]')}>
+        <h1 className="sr-only">{EYEBROW[item.kind]}</h1>
+        {together.length > 1 ? (
+          together.map((a) => (
+            <section key={a.roundId} aria-label={`E${a.eventNumber} on the floor`} className="flex flex-1 flex-col gap-[max(1.4vmin,0.75rem)]">
+              <Band item={a} items={items} onGo={onGo} compact />
+            </section>
+          ))
+        ) : (
+          <Band item={item} items={items} onGo={onGo} />
+        )}
+      </div>
+      <NextPanel item={item} items={items} program={program} floor={together.map((a) => a.roundId)} />
     </div>
   )
 }
@@ -470,11 +487,29 @@ export function CompereHome() {
     }
   }, [data, items, view])
 
-  const open = useCallback((id: string) => {
-    setView('show')
-    setPinned(id)
-    savePlace(id)
-  }, [])
+  // Events on the floor together share the sheet, each at the heat last opened
+  const onFloor = (useCompetitionRounds(latest?.id ?? '').data ?? []).filter((r) => r.onFloor).sort((a, b) => a.eventNumber - b.eventNumber)
+  const [heatAt, setHeatAt] = useState<Record<string, string>>({})
+  const together =
+    current?.kind === 'call' && onFloor.some((r) => r.roundId === current.roundId)
+      ? onFloor.flatMap((r) => {
+          if (r.roundId === current.roundId) return [current]
+          const calls = items.filter((a) => a.kind === 'call' && a.roundId === r.roundId)
+          return calls.find((a) => a.id === heatAt[r.roundId]) ?? calls[0] ?? []
+        })
+      : []
+
+  const open = useCallback(
+    (id: string) => {
+      setView('show')
+      setPinned(id)
+      savePlace(id)
+      // The slide left behind and the one opened both keep their place
+      const kept = [current, items.find((a) => a.id === id)].flatMap((a) => (a?.kind === 'call' ? [[a.roundId, a.id]] : []))
+      if (kept.length > 0) setHeatAt((at) => ({ ...at, ...Object.fromEntries(kept) }))
+    },
+    [current, items, setHeatAt],
+  )
   const go = useCallback(
     (to: number) => {
       const target = items[Math.max(0, Math.min(items.length - 1, to))]
@@ -618,7 +653,7 @@ export function CompereHome() {
   return (
     <div ref={setHost} className={cn('relative flex flex-1 flex-col gap-[3.5vmin]', !awake && 'cursor-none')}>
       {/* The fixed Up next panel takes the right edge of a sheet, so the name and the count stop at its left edge */}
-      <div className={cn('flex items-center justify-between gap-6', !offSlides && current.kind !== 'result' && current.kind !== 'results' && 'md:pr-[65vmin]')}>
+      <div className={cn('flex items-center justify-between gap-6', (offSlides ? showFloor && programRows.length > 0 : current.kind !== 'result' && current.kind !== 'results') && 'md:pr-[65vmin]')}>
         <img src={logo} alt="BIS" className="h-[11vmin] w-auto select-none mix-blend-lighten" />
         <div className="flex items-baseline gap-[3vmin] text-[2.9vmin] font-medium text-brown-100">
           <span>{competitionName}</span>
@@ -635,9 +670,12 @@ export function CompereHome() {
 <CompereProgram full program={program.data} error={program.isError} rounds={rounds} paging={paging} onGo={open} />
         </div>
       ) : showFloor || !current ? (
-        <div key="floor" className="flex flex-1 animate-fade-in flex-col gap-[4vmin]">
-          <CompereLive competitionId={latest?.id ?? ''} quiet />
-          <CompereProgram program={program.data} error={program.isError} />
+        <div key="floor" className={cn('grid flex-1 animate-fade-in grid-cols-1 gap-x-[3.5vmin] gap-y-[5vmin]', programRows.length > 0 && 'md:grid-cols-[minmax(0,1fr)_60vmin]')}>
+          <div className="flex min-w-0 flex-col gap-[4vmin]">
+            <CompereLive competitionId={latest?.id ?? ''} />
+            <CompereProgram program={program.data} error={program.isError} />
+          </div>
+          {program.data && programRows.length > 0 && <FloorNext items={items} program={program.data} />}
         </div>
       ) : (
         <>
@@ -653,7 +691,7 @@ export function CompereHome() {
                 <View item={current} />
               </>
             ) : (
-              <Sheet item={current} items={items} program={program.data} onGo={open} />
+              <Sheet item={current} together={together} items={items} program={program.data} onGo={open} />
             )}
           </div>
 

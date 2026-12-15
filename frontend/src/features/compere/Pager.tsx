@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
-const PAGE = 10
+const PAGE = 6
 
-// Ten lines to a page, opening on the page of `startAt`. The arrow keys turn the pages (the count sits by the
+// Six lines to a page, opening on the page of `startAt`. The arrow keys turn the pages (the count sits by the
 // competition name); this listens before the
 // slide keys, which skip a key that is already handled.
 export function usePaging(total: number, startAt = 0, enabled = true) {

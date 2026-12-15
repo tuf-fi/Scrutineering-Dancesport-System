@@ -3,7 +3,8 @@ import { ProgramKind, ProgramStatus, type Announcement, type Program } from '@bi
 import { StatusDot } from '../../components/StatusDot.tsx'
 import { useCatalog } from '../../hooks/index.ts'
 import { cn } from '../../lib/cn.ts'
-import { ROUND_TYPE_LABEL, eventDanceNames, formatClock } from '../../lib/format.ts'
+import { ROUND_TYPE_LABEL, eventDanceNames, formatClock, programDetail } from '../../lib/format.ts'
+import { Name } from './CompereProgramLine.tsx'
 import { FitNumbers } from './FitNumbers.tsx'
 import { roundKey, showRounds, type ShowRound } from './rounds.ts'
 
@@ -17,7 +18,8 @@ const STATE_LABEL: Record<ProgramStatus, string> = {
 const CHIP = 'rounded-md px-[max(2.4vmin,0.625rem)] py-[max(1vmin,0.25rem)] text-[max(3.6vmin,0.875rem)] font-semibold tabular-nums transition-colors'
 
 // Every heat of the round on screen, and its recalled slide, so the announcer sees them all and can jump to one
-export function HeatStrip({ item, items, onGo }: { item: Announcement; items: Announcement[]; onGo: (id: string) => void }) {
+export function HeatStrip({ item, items, onGo, compact = false }: { item: Announcement; items: Announcement[]; onGo: (id: string) => void; compact?: boolean }) {
+  const chip = cn(CHIP, compact && 'py-[max(0.6vmin,0.25rem)] text-[max(2.6vmin,0.875rem)]')
   const round = showRounds(items).find((r) => r.key === roundKey(item))
   const heats = round?.heats ?? []
   const recall = round?.recall
@@ -27,13 +29,13 @@ export function HeatStrip({ item, items, onGo }: { item: Announcement; items: An
       {heats.map((h) => {
         const here = item.kind === 'call' && h.heat === item.heat
         return (
-          <button key={h.id} type="button" aria-current={here ? 'true' : undefined} onClick={() => onGo(h.id)} className={cn(CHIP, here ? 'bg-gold-400 text-brown-950' : 'bg-white/[0.07] text-white hover:bg-white/15')}>
+          <button key={h.id} type="button" aria-current={here ? 'true' : undefined} onClick={() => onGo(h.id)} className={cn(chip, here ? 'bg-gold-400 text-brown-950' : 'bg-white/[0.07] text-white hover:bg-white/15')}>
             Heat {h.heat}
           </button>
         )
       })}
       {recall && (
-        <button type="button" aria-current={item.kind === 'recall' ? 'true' : undefined} onClick={() => onGo(recall.id)} className={cn(CHIP, item.kind === 'recall' ? 'bg-gold-400 text-brown-950' : 'bg-white/[0.07] text-white hover:bg-white/15')}>
+        <button type="button" aria-current={item.kind === 'recall' ? 'true' : undefined} onClick={() => onGo(recall.id)} className={cn(chip, item.kind === 'recall' ? 'bg-gold-400 text-brown-950' : 'bg-white/[0.07] text-white hover:bg-white/15')}>
           Recalled
         </button>
       )}
@@ -44,8 +46,7 @@ export function HeatStrip({ item, items, onGo }: { item: Announcement; items: An
 const TEXT = 'text-[max(3.4vmin,0.875rem)] font-medium text-brown-100'
 
 // One event coming up: what it is, who is in it, and the way to it
-function Upcoming({ status, state, event, meta, note, children }: { status: ProgramStatus; state: ReactNode; event: Announcement; meta: string; note?: string; children: ReactNode }) {
-  const { eventGrade } = useCatalog()
+function Upcoming({ status, state, title, meta, note, children }: { status: ProgramStatus; state: ReactNode; title: ReactNode; meta?: string; note?: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-[2.6vmin] md:min-h-0 md:flex-1">
       <div className="flex flex-col gap-[1vmin]">
@@ -54,16 +55,42 @@ function Upcoming({ status, state, event, meta, note, children }: { status: Prog
           {state}
         </p>
         <p className="text-balance text-[max(5vmin,1.25rem)] font-bold leading-[1.1] tracking-[-0.02em] text-white">
-          <span className="mr-[1.6vmin] font-mono tracking-normal tabular-nums text-gold-400">E{event.eventNumber}</span>
-          {eventGrade(event)}
+          {title}
         </p>
-        <p className={TEXT}>{meta}</p>
+        {meta && <p className={TEXT}>{meta}</p>}
         {note && <p className={TEXT}>{note}</p>}
       </div>
       {children}
     </div>
   )
 }
+
+function EventTitle({ event }: { event: Announcement }) {
+  const { eventGrade } = useCatalog()
+  return (
+    <>
+      <span className="mr-[1.6vmin] font-mono tracking-normal tabular-nums text-gold-400">E{event.eventNumber}</span>
+      {eventGrade(event)}
+    </>
+  )
+}
+
+// The status of a line in the program, with its start time
+function State({ status, at }: { status: ProgramStatus; at?: string | null }) {
+  return (
+    <>
+      <span>{STATE_LABEL[status]}</span>
+      {at && (
+        <>
+          <span aria-hidden>·</span>
+          <span className="font-mono tabular-nums">{formatClock(at)}</span>
+        </>
+      )}
+    </>
+  )
+}
+
+const WAITING = 'Who is in it is set once the round before is approved.'
 
 function Details({ round, program }: { round: ShowRound; program: Program | undefined }) {
   const row = program?.rows.find((r) => r.kind === ProgramKind.Round && r.eventNumber === round.eventNumber && r.roundType === round.roundType)
@@ -73,18 +100,8 @@ function Details({ round, program }: { round: ShowRound; program: Program | unde
   return (
     <Upcoming
       status={status}
-      state={
-        <>
-          <span>{STATE_LABEL[status]}</span>
-          {row?.startTime && (
-            <>
-              <span aria-hidden>·</span>
-              <span className="font-mono tabular-nums">{formatClock(row.startTime)}</span>
-            </>
-          )}
-        </>
-      }
-      event={sample}
+      state={<State status={status} at={row?.startTime} />}
+      title={<EventTitle event={sample} />}
       meta={`${ROUND_TYPE_LABEL[round.roundType]} · ${eventDanceNames(sample)}`}
       note={note}
     >
@@ -101,7 +118,7 @@ function Details({ round, program }: { round: ShowRound; program: Program | unde
           ))}
         </ul>
       ) : (
-        <p className={cn('border-t border-white/15 pt-[1.6vmin]', TEXT)}>Who is in it is set once the round before is approved.</p>
+        <p className={cn('border-t border-white/15 pt-[1.6vmin]', TEXT)}>{WAITING}</p>
       )}
     </Upcoming>
   )
@@ -112,20 +129,14 @@ const AFTER: Partial<Record<Announcement['kind'], string>> = { recall: 'Recalled
 // Past the calls the next one is a slide of another event, never a round still to dance
 function NextResults({ next }: { next: Announcement }) {
   return (
-    <Upcoming status={ProgramStatus.Next} state={AFTER[next.kind]} event={next} meta={`${ROUND_TYPE_LABEL[next.roundType]} · ${eventDanceNames(next)}`}>
+    <Upcoming status={ProgramStatus.Next} state={AFTER[next.kind]} title={<EventTitle event={next} />} meta={`${ROUND_TYPE_LABEL[next.roundType]} · ${eventDanceNames(next)}`}>
       {next.numbers.length > 0 && <FitNumbers label="Back numbers up next" numbers={next.numbers} className="border-t border-white/15 pt-[1.6vmin]" />}
     </Upcoming>
   )
 }
 
-// The event after this one, on the right so it is there on a tablet too. Always under the red band.
-export function NextPanel({ item, items, program }: { item: Announcement; items: Announcement[]; program: Program | undefined }) {
-  const rounds = showRounds(items).filter((r) => r.heats.length > 0 || r.sample.kind === 'call')
-  const at = rounds.findIndex((r) => r.key === roundKey(item))
-  // Past the calls: the first later slide of another event or round
-  const here = items.findIndex((a) => a.id === item.id)
-  const next = item.kind === 'call' ? rounds[at + 1] : undefined
-  const after = item.kind === 'call' ? undefined : items.slice(here + 1).find((a) => roundKey(a) !== roundKey(item))
+// The column on the right, always under the red band
+function Panel({ children }: { children: ReactNode }) {
   return (
     <aside
       aria-label="Up next event"
@@ -134,13 +145,47 @@ export function NextPanel({ item, items, program }: { item: Announcement; items:
       <h2 className="-mx-[max(3vmin,1rem)] -mt-[max(3vmin,1rem)] shrink-0 bg-crimson px-[max(3vmin,1rem)] py-[max(2.6vmin,0.875rem)] text-[max(5vmin,1.25rem)] font-bold uppercase leading-none tracking-[0.04em] text-white md:-mx-[4.5vmin] md:-mt-[4vmin] md:px-[4.5vmin]">
         Up next
       </h2>
-      {next ? (
-        <Details round={next} program={program} />
-      ) : after ? (
-        <NextResults next={after} />
-      ) : (
-        <p className="text-balance text-[max(5vmin,1.25rem)] font-medium leading-[1.2] text-white/70">None after this one</p>
-      )}
+      {children}
     </aside>
+  )
+}
+
+function Nothing({ children = 'None after this one' }: { children?: ReactNode }) {
+  return <p className="text-balance text-[max(5vmin,1.25rem)] font-medium leading-[1.2] text-white/70">{children}</p>
+}
+
+// The event after the one on screen
+export function NextPanel({ item, items, program, floor = [] }: { item: Announcement; items: Announcement[]; program: Program | undefined; floor?: string[] }) {
+  const rounds = showRounds(items).filter((r) => r.heats.length > 0 || r.sample.kind === 'call')
+  const at = rounds.findIndex((r) => r.key === roundKey(item))
+  // Past the calls: the first later slide of another event or round
+  const here = items.findIndex((a) => a.id === item.id)
+  // Rounds already on the floor with this one are on the sheet, so they are not up next
+  const next = item.kind === 'call' ? rounds.slice(at + 1).find((r) => !floor.includes(r.sample.roundId)) : undefined
+  const after = item.kind === 'call' ? undefined : items.slice(here + 1).find((a) => roundKey(a) !== roundKey(item))
+  return (
+    <Panel>
+      {next ? <Details round={next} program={program} /> : after ? <NextResults next={after} /> : <Nothing />}
+    </Panel>
+  )
+}
+
+// On the floor view the next one is the program's next line, which can be a break
+export function FloorNext({ items, program }: { items: Announcement[]; program: Program }) {
+  const row = program.rows.find((r) => r.status === ProgramStatus.Next)
+  const round = row?.kind === ProgramKind.Round ? showRounds(items).find((r) => r.eventNumber === row.eventNumber && r.roundType === row.roundType) : undefined
+  const finished = program.rows.every((r) => r.status === ProgramStatus.Completed)
+  return (
+    <Panel>
+      {round ? (
+        <Details round={round} program={program} />
+      ) : row ? (
+        <Upcoming status={row.status} state={<State status={row.status} at={row.startTime} />} title={<Name row={row} />} meta={programDetail(row)}>
+          {row.kind === ProgramKind.Round && <p className={cn('border-t border-white/15 pt-[1.6vmin]', TEXT)}>{WAITING}</p>}
+        </Upcoming>
+      ) : (
+        <Nothing>{finished ? 'The program is complete' : 'Nothing queued'}</Nothing>
+      )}
+    </Panel>
   )
 }

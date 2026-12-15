@@ -100,32 +100,33 @@ describe('Compere program view', () => {
 
     await userEvent.keyboard('3')
     expect(await screen.findByRole('heading', { name: 'Program', hidden: true })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Up next' })).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Up next event' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Floor/ })).toHaveClass('text-gold-400')
 
     await userEvent.keyboard('1')
     expect(await screen.findByText('Next to the floor')).toBeInTheDocument()
   })
 
-  it('lists the program ten to a page, counts pages by the competition name and opens a round to its heats', async () => {
+  it('lists the program six to a page, counts pages by the competition name and opens a round to its heats', async () => {
     renderApp('/compere', Role.Compere, { id: 'staff-compere', name: 'Dante Ibarra' })
     await screen.findByText('Next to the floor')
 
     await userEvent.keyboard('2')
     const program = await screen.findByRole('region', { name: 'Program' })
-    expect(within(program).getAllByRole('listitem').length).toBeLessThanOrEqual(10)
+    expect(within(program).getAllByRole('listitem').length).toBeLessThanOrEqual(6)
+    // It opens on the page of the round on the floor; go to the first page
+    for (let n = Number(counter().textContent!.split('/')[0]); n > 1; n--) await userEvent.keyboard('{ArrowLeft}')
     expect(counter()).toHaveTextContent(/^1 \//)
     await userEvent.keyboard('{ArrowRight}')
     expect(counter()).toHaveTextContent(/^2 \//)
     await userEvent.keyboard('{ArrowLeft}')
-    expect(counter()).toHaveTextContent(/^1 \//)
 
     await userEvent.click(within(program).getAllByRole('button', { expanded: false })[0]!)
     // A row has focus now; the arrow keys still turn the pages
     await userEvent.keyboard('{ArrowRight}')
     expect(counter()).toHaveTextContent(/^2 \//)
     await userEvent.keyboard('{ArrowLeft}')
-    await userEvent.click(within(program).getAllByRole('button', { expanded: false })[0]!)
+    // The row opened above is still open, so read its slides from there
     await userEvent.click(within(program).getAllByRole('button', { name: /^Open/ })[0]!)
     expect(screen.queryByRole('region', { name: 'Program' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Show/ })).toHaveClass('text-gold-400')

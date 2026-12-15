@@ -1,4 +1,4 @@
-import { DEFAULT_AGE_GROUPS, DISCIPLINE_DANCES, ageGroupName, compareLetters, letterNumber } from '@bis/shared'
+import { DEFAULT_AGE_GROUPS, DISCIPLINE_DANCES, ProgramKind, ageGroupName, compareLetters, letterNumber } from '@bis/shared'
 import type {
   Dance,
   Discipline,
@@ -240,3 +240,9 @@ export function sheetDate(iso: string) {
 
 // A side panel's title: everyone for a couple, the first name and a count for a group
 export const namesTitle = (names: string[]) => (names.length > 2 ? `${names[0]} +${names.length - 1} more` : names.join(' & '))
+
+// The round, the grade and what the announcer says aloud: how many are called back, or how many are placed
+export const programDetail = (row: ProgramRow) =>
+  row.kind === ProgramKind.Round && row.roundType
+    ? [ROUND_TYPE_LABEL[row.roundType], eventDanceNames(row), programAction(row)].join(' · ')
+    : ''
