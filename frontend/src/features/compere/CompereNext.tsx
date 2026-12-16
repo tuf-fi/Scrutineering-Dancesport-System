@@ -140,7 +140,7 @@ function Panel({ children }: { children: ReactNode }) {
   return (
     <aside
       aria-label="Up next event"
-      className="flex min-w-0 flex-col gap-[2.6vmin] overflow-hidden rounded-[1.6vmin] border border-white/15 bg-brown-900 p-[max(3vmin,1rem)] shadow-overlay md:fixed md:bottom-0 md:right-0 md:top-20 md:z-20 md:w-[65vmin] md:overflow-y-auto md:rounded-none md:border-y-0 md:border-r-0 md:px-[4.5vmin] md:pb-[4.5vmin] md:pt-[4vmin]"
+      className="flex min-w-0 flex-col gap-[2.6vmin] overflow-hidden rounded-[1.6vmin] border border-white/15 bg-brown-900 p-[max(3vmin,1rem)] shadow-overlay md:fixed md:bottom-0 md:right-0 md:top-14 md:z-20 md:w-[65vmin] md:overflow-y-auto md:rounded-none md:border-y-0 md:border-r-0 md:px-[4.5vmin] md:pb-[4.5vmin] md:pt-[4vmin]"
     >
       <h2 className="-mx-[max(3vmin,1rem)] -mt-[max(3vmin,1rem)] shrink-0 bg-crimson px-[max(3vmin,1rem)] py-[max(2.6vmin,0.875rem)] text-[max(5vmin,1.25rem)] font-bold uppercase leading-none tracking-[0.04em] text-white md:-mx-[4.5vmin] md:-mt-[4vmin] md:px-[4.5vmin]">
         Up next

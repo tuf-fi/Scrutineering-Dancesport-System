@@ -9,7 +9,7 @@ export function CompereLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-brown-950 bg-[radial-gradient(100vmin_70vmin_at_100%_0%,rgb(228_178_46/0.12),transparent_65%)] text-white">
-      <main className="flex flex-1 flex-col p-[4.5vmin] pt-[calc(4.5vmin+3.5rem)] md:pt-[calc(4.5vmin+5rem)]">
+      <main className="flex flex-1 flex-col p-[4.5vmin] pt-[calc(4.5vmin+3.5rem)]">
         <Outlet />
       </main>
     </div>
