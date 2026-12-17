@@ -580,6 +580,8 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
     scrutineer: competition.scrutineer || scrutineer,
     chiefOfAdjudicator: competition.chiefOfAdjudicator,
+    compere: competition.compere,
+    discJockey: competition.discJockey,
     // Everyone who marked any round of the event
     adjudicators: eventAdjudicators(ctx, eventId, rounds, identities),
     listing: finalOut ? built.listing : [],

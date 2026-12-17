@@ -124,7 +124,8 @@ export function addProgramDemo(db: Db): { competitionId: string } {
     })
 
     const minutes = spec.dances.length * 2 + 1
-    push({ kind: ProgramKind.Round, eventId, roundType: spec.round, label: null, minutes })
+    // The last two events are danced together: one sequence number, one start time
+    push({ kind: ProgramKind.Round, eventId, roundType: spec.round, label: null, minutes, together: n === EVENTS.length - 1 })
     if (spec.round === 'semi_final') push({ kind: ProgramKind.Round, eventId, roundType: 'final', label: null, minutes })
     if (n === 3) push({ kind: ProgramKind.Break, eventId: null, roundType: null, label: 'Lunch break', minutes: 45 })
   })

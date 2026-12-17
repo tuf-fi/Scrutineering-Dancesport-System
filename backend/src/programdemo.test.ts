@@ -27,6 +27,13 @@ describe('program demo', () => {
     expect(states.at(-1)).toBe(ProgramStatus.Upcoming)
   })
 
+  it('dances the last two events together, as one sequence', async () => {
+    const rows = (await app.ok<Program>('getProgram', ['td-program-demo'])).rows.filter((r) => r.kind === 'round').slice(-2)
+    expect(rows[1]!.together).toBe(true)
+    expect(rows[1]!.number).toBe(rows[0]!.number)
+    expect(rows[1]!.startTime).toBe(rows[0]!.startTime)
+  })
+
   it('names the couples and their teams on a semi-final call', async () => {
     const list = await app.ok<Announcement[]>('getAnnouncements', [], scrutineer)
     const call = list.find((a) => a.kind === 'call' && a.roundType === 'semi_final')!

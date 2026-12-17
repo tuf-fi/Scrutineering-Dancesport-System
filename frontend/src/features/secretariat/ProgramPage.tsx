@@ -106,6 +106,11 @@ export function ProgramPage() {
   // A redance still waiting goes wherever it will be danced
   const loose = (r: ProgramRow) => r.kind === ProgramKind.Redance && r.status !== ProgramStatus.Completed;
   const movable = (r: ProgramRow) => loose(r) || r.sequence >= firstOpen;
+  // The program shows one number for lines danced together, so the dialogs count those numbers
+  const lastNumber = rows.at(-1)?.number ?? 0;
+  const firstNumber = rows[firstOpen - 1]?.number ?? lastNumber;
+  const sequenceOf = (from: ProgramRow, number: number) =>
+    (number < from.number ? rows.find((r) => r.number === number) : rows.findLast((r) => r.number === number))?.sequence ?? number;
 
   const moveTo = (row: ProgramRow, to: number) =>
     to < firstOpen && !loose(row)
@@ -247,7 +252,7 @@ export function ProgramPage() {
           {
             key: "seq",
             header: "Sequence no.",
-            cell: (r) => r.sequence,
+            cell: (r) => r.number,
             mono: true,
             muted: true,
             widthClass: "w-28",
@@ -355,7 +360,7 @@ export function ProgramPage() {
           {
             key: "minutes",
             header: "Min",
-            cell: (r) => r.minutes,
+            cell: (r) => (r.together ? "–" : r.minutes),
             mono: true,
             align: "right",
             hideBelow: "sm",
@@ -409,7 +414,7 @@ export function ProgramPage() {
           open={editing !== null}
           competitionId={competitionId}
           row={editing === "new" ? null : editing}
-          lastSequence={rows.length}
+          rows={rows}
           onClose={() => setEditing(null)}
         />
       )}
@@ -434,10 +439,10 @@ export function ProgramPage() {
 
       <MovePositionDialog
         title={placing ? programLineName(placing) : null}
-        current={placing?.sequence ?? 1}
-        first={placing && loose(placing) ? 1 : firstOpen}
-        total={rows.length}
-        onMove={(to) => placing && moveTo(placing, to)}
+        current={placing?.number ?? 1}
+        first={placing && loose(placing) ? 1 : firstNumber}
+        total={lastNumber}
+        onMove={(to) => placing && moveTo(placing, sequenceOf(placing, to))}
         onClose={() => setPlacing(null)}
       />
 

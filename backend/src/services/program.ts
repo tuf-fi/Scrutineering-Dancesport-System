@@ -7,6 +7,7 @@ import {
   RoundType,
   clockTime,
   planForEntries,
+  programNumbers,
   programStatuses,
   type BarkerBoard,
   type BarkerEvent,
@@ -61,11 +62,43 @@ const slotRow = (ctx: Ctx, id: string) =>
 const slotsOf = (ctx: Ctx, competitionId: string) =>
   ctx.db.select().from(t.programSlots).where(eq(t.programSlots.competitionId, competitionId)).orderBy(asc(t.programSlots.sequence)).all()
 
-// Keeps the order 1..n with no gaps
+// Keeps the order 1..n with no gaps, and "together" only on a round that follows a round
 function renumber(ctx: Ctx, ordered: Slot[]) {
   ordered.forEach((slot, i) => {
-    if (slot.sequence !== i + 1) ctx.db.update(t.programSlots).set({ sequence: i + 1 }).where(eq(t.programSlots.id, slot.id)).run()
+    const together = slot.together && slot.kind === ProgramKind.Round && ordered[i - 1]?.kind === ProgramKind.Round
+    const patch: Partial<Slot> = {}
+    if (slot.sequence !== i + 1) patch.sequence = i + 1
+    if (slot.together !== together) patch.together = together
+    if (Object.keys(patch).length > 0) ctx.db.update(t.programSlots).set(patch).where(eq(t.programSlots.id, slot.id)).run()
   })
+}
+
+function setTogether(ctx: Ctx, slot: Slot, together: boolean) {
+  if (slot.together === together) return
+  slot.together = together
+  ctx.db.update(t.programSlots).set({ together }).where(eq(t.programSlots.id, slot.id)).run()
+}
+
+// A line that is moved or removed leaves its group, and the line after it in the old place starts a group of its own
+function leaveGroup(ctx: Ctx, order: Slot[], slot: Slot) {
+  const next = order[order.indexOf(slot) + 1]
+  if (!slot.together && next) setTogether(ctx, next, false)
+  setTogether(ctx, slot, false)
+}
+
+// A line dropped in a new place does not pull in the line that is now after it
+function dropGroup(ctx: Ctx, order: Slot[], slot: Slot) {
+  const next = order[order.indexOf(slot) + 1]
+  if (next) setTogether(ctx, next, false)
+}
+
+// The line and the lines danced together with it
+function groupOf(order: Slot[], slot: Slot): Slot[] {
+  let from = order.indexOf(slot)
+  let to = from
+  while (from > 0 && order[from]!.together) from--
+  while (order[to + 1]?.together) to++
+  return order.slice(from, to + 1)
 }
 
 // After the rounds of an event change: lines of rounds that are gone leave the program, and a round without a line
@@ -92,6 +125,7 @@ export function syncEventSlots(ctx: Ctx, event: typeof t.events.$inferSelect, ty
       roundType: type,
       label: null,
       redanceId: null,
+      together: false,
       minutes: defaultMinutes(type, event.dances.length, couples),
     }))
   if (added.length > 0) ctx.db.insert(t.programSlots).values(added).run()
@@ -110,7 +144,7 @@ export function addRedanceSlot(ctx: Ctx, round: typeof t.rounds.$inferSelect, re
   const after = all.findIndex((s) => s.kind === ProgramKind.Round && s.eventId === round.eventId && s.roundType === round.type)
   // A round with no line yet: before the awarding
   const at = Number.isInteger(afterSequence) ? Math.min(Math.max(afterSequence!, 0), all.length) : after >= 0 ? after + 1 : beforeAwarding(all)
-  const added: Slot = { id: newId(), competitionId: event.competitionId, sequence: at + 1, kind: ProgramKind.Redance, eventId: event.id, roundType: round.type, label: null, minutes, redanceId }
+  const added: Slot = { id: newId(), competitionId: event.competitionId, sequence: at + 1, kind: ProgramKind.Redance, eventId: event.id, roundType: round.type, label: null, minutes, together: false, redanceId }
   ctx.db.insert(t.programSlots).values(added).run()
   renumber(ctx, [...all.slice(0, at), added, ...all.slice(at)])
   changed(ctx)
@@ -249,6 +283,8 @@ function build(ctx: Ctx, competitionId: string): Program {
   )
   const roundOf = (slot: Slot) => (slot.eventId && slot.roundType ? data.roundsOf(slot.eventId).find((r) => r.type === slot.roundType) : undefined)
 
+  // A line is danced together only with a round just above it, whatever was stored
+  const grouped = slots.map((x, i) => x.together && x.kind === ProgramKind.Round && slots[i - 1]?.kind === ProgramKind.Round)
   const states = slots.map((slot) => {
     const round = roundOf(slot)
     if (slot.kind === ProgramKind.Redance) return slot.redanceId && redanceById.get(slot.redanceId)?.doneAt ? ProgramStatus.Completed : ProgramStatus.Upcoming
@@ -261,10 +297,19 @@ function build(ctx: Ctx, competitionId: string): Program {
 
   // A competition whose day has passed and that has results is over, including its trailing breaks and the awarding, even if a round was left on the floor
   const over = competition.date < todayHere() && states.includes(ProgramStatus.Completed)
-  const status = over ? states.map(() => ProgramStatus.Completed) : programStatuses(states)
+  const status = over ? states.map(() => ProgramStatus.Completed) : programStatuses(states, grouped)
 
+  const numbers = programNumbers(grouped)
   let elapsed = 0
+  // Lines danced together start with the first of them and take its length
+  let groupStart = start ? clockTime(start, 0) : null
+  let groupMinutes = 0
   const rows = slots.map<ProgramRow>((slot, i) => {
+    if (!grouped[i]) {
+      groupStart = start ? clockTime(start, elapsed) : null
+      groupMinutes = slot.minutes
+      elapsed += slot.minutes
+    }
     const event = slot.eventId ? events.get(slot.eventId) : undefined
     const field = event && slot.roundType ? data.fieldFor(event.id, slot.roundType) : null
     const round = roundOf(slot)
@@ -272,9 +317,11 @@ function build(ctx: Ctx, competitionId: string): Program {
     const row: ProgramRow = {
       slotId: slot.id,
       sequence: slot.sequence,
+      number: numbers[i]!,
+      together: grouped[i]!,
       kind: slot.kind,
-      startTime: start ? clockTime(start, elapsed) : null,
-      minutes: slot.minutes,
+      startTime: groupStart,
+      minutes: groupMinutes,
       label: slot.kind === ProgramKind.Redance ? redanceLabel(slot, event, redanceById, round) : slot.label,
       eventId: event?.id ?? null,
       eventNumber: event?.number ?? null,
@@ -292,7 +339,6 @@ function build(ctx: Ctx, competitionId: string): Program {
       customSet: set.custom,
       status: status[i]!,
     }
-    elapsed += slot.minutes
     return row
   })
   return { start, rows, posted: !competition.programHidden || competition.date < todayHere() }
@@ -439,6 +485,7 @@ export const program = {
       roundType: type,
       label: null,
       redanceId: null,
+      together: false,
       minutes: defaultMinutes(type, event.dances.length, activeEntryRows(ctx, event.id).length),
     }))
     if (added.length > 0) ctx.db.insert(t.programSlots).values(added).run()
@@ -461,7 +508,7 @@ export const program = {
     const minutes = checkMinutes(input.minutes)
     const slots = slotsOf(ctx, competitionId)
     const at = Number.isInteger(input.afterSequence) ? Math.min(Math.max(input.afterSequence!, 0), slots.length) : slots.length
-    const added: Slot = { id: newId(), competitionId, sequence: at + 1, kind: input.kind, eventId: null, roundType: null, label, minutes, redanceId: null }
+    const added: Slot = { id: newId(), competitionId, sequence: at + 1, kind: input.kind, eventId: null, roundType: null, label, minutes, together: false, redanceId: null }
     if (slots.length === 0) startDraft(ctx, competitionId)
     ctx.db.insert(t.programSlots).values(added).run()
     renumber(ctx, [...slots.slice(0, at), added, ...slots.slice(at)])
@@ -473,14 +520,40 @@ export const program = {
   updateProgramSlot(ctx: Ctx, slotId: string, input: ProgramSlotInput): Program {
     const slot = slotRow(ctx, slotId)
     openCompetition(ctx, slot.competitionId)
+    const order = slotsOf(ctx, slot.competitionId)
+    const line = order.find((s) => s.id === slotId)!
     const patch: Partial<Slot> = {}
-    if (input?.minutes !== undefined) patch.minutes = checkMinutes(input.minutes)
+    let minutes = input?.minutes !== undefined ? checkMinutes(input.minutes) : undefined
     if (input?.label !== undefined) {
       if (slot.kind === ProgramKind.Round) return fail('A round is named by its event.')
       if (slot.kind === ProgramKind.Redance) return fail('A redance is named by its event.')
       const label = String(input.label).trim()
       if (!label) return fail('Give it a name, like Lunch.')
       patch.label = label
+    }
+    if (input?.together !== undefined) {
+      if (typeof input.together !== 'boolean') return fail('Choose whether it is danced together with the line above.')
+      if (input.together !== line.together) {
+        const above = order[order.indexOf(line) - 1]
+        if (input.together) {
+          if (line.kind !== ProgramKind.Round || above?.kind !== ProgramKind.Round) return fail('Only a round can be danced together with the round above it.', 409)
+          const rows = build(ctx, slot.competitionId).rows
+          const started = (id: string) => rows.find((r) => r.slotId === id)?.status === ProgramStatus.Completed || rows.find((r) => r.slotId === id)?.status === ProgramStatus.Current
+          if (started(line.id) || started(above.id)) return fail('A round that has started cannot be put together with another.', 409)
+          // One length for the group: the longest, unless a length was given
+          minutes ??= Math.max(...groupOf(order, above).map((s) => s.minutes), line.minutes)
+        }
+        ctx.db.update(t.programSlots).set({ together: input.together }).where(eq(t.programSlots.id, slotId)).run()
+        line.together = input.together
+        record(ctx.db, actor(ctx).id, input.together ? 'Put program lines together' : 'Split program lines', slot.label ?? `Line ${slot.sequence}`)
+      }
+    }
+    if (minutes !== undefined) {
+      patch.minutes = minutes
+      // Lines danced together share one length
+      for (const member of groupOf(order, line)) {
+        if (member.id !== slotId) ctx.db.update(t.programSlots).set({ minutes }).where(eq(t.programSlots.id, member.id)).run()
+      }
     }
     if (Object.keys(patch).length > 0) {
       ctx.db.update(t.programSlots).set(patch).where(eq(t.programSlots.id, slotId)).run()
@@ -498,7 +571,9 @@ export const program = {
     const to = direction === 'up' ? from - 1 : from + 1
     if (to < 0 || to >= order.length) return fail('That line cannot move further.')
     checkMovable(ctx, slot.competitionId, from, to, slot)
+    leaveGroup(ctx, order, order[from]!)
     ;[order[from], order[to]] = [order[to]!, order[from]!]
+    dropGroup(ctx, order, order[to]!)
     renumber(ctx, order)
     record(ctx.db, actor(ctx).id, 'Moved program line', slot.label ?? `Line ${slot.sequence}`, { before: { sequence: from + 1 }, after: { sequence: to + 1 } })
     changed(ctx)
@@ -514,8 +589,11 @@ export const program = {
     if (!Number.isInteger(to) || to < 1 || to > order.length) return fail('That place is not in the program.')
     checkMovable(ctx, slot.competitionId, from, to - 1, slot)
     if (to - 1 !== from) {
+      const line = order[from]!
+      leaveGroup(ctx, order, line)
       order.splice(from, 1)
-      order.splice(to - 1, 0, slot)
+      order.splice(to - 1, 0, line)
+      dropGroup(ctx, order, line)
       renumber(ctx, order)
       record(ctx.db, actor(ctx).id, 'Moved program line', slot.label ?? `Line ${slot.sequence}`, { before: { sequence: from + 1 }, after: { sequence: to } })
       changed(ctx)
@@ -546,6 +624,8 @@ export const program = {
   removeProgramSlot(ctx: Ctx, slotId: string): Program {
     const slot = slotRow(ctx, slotId)
     openCompetition(ctx, slot.competitionId)
+    const order = slotsOf(ctx, slot.competitionId)
+    leaveGroup(ctx, order, order.find((s) => s.id === slotId)!)
     ctx.db.delete(t.programSlots).where(eq(t.programSlots.id, slotId)).run()
     renumber(ctx, slotsOf(ctx, slot.competitionId))
     record(ctx.db, actor(ctx).id, 'Removed program line', slot.label ?? `Line ${slot.sequence}`)

@@ -32,7 +32,8 @@ describe('events on the floor together', () => {
     expect(within(screen.getByRole('complementary', { name: 'Up next event' })).getByText('None after this one')).toBeInTheDocument()
 
     await userEvent.click(within(twin).getByRole('button', { name: 'Heat 2' }))
-    expect(within(await screen.findByRole('region', { name: 'E99 on the floor' })).getByLabelText('What to do, E99')).toHaveTextContent(/^Heat2/)
-    expect(within(screen.getByRole('region', { name: 'E11 on the floor' })).getByLabelText('What to do, E11')).toHaveTextContent(/^Heat1/)
+    // The heat buttons show which heat each event is at
+    expect(within(await screen.findByRole('region', { name: 'E99 on the floor' })).getByRole('button', { name: 'Heat 2' })).toHaveAttribute('aria-current', 'true')
+    expect(within(screen.getByRole('region', { name: 'E11 on the floor' })).getByRole('button', { name: 'Heat 1' })).toHaveAttribute('aria-current', 'true')
   })
 })

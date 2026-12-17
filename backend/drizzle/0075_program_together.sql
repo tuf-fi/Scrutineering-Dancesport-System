@@ -1,0 +1,1 @@
+ALTER TABLE `program_slots` ADD `together` integer DEFAULT false NOT NULL;

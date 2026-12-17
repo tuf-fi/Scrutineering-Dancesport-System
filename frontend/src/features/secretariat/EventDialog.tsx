@@ -32,7 +32,7 @@ function EventForm({
   const [cls, setCls] = useState(event?.class ?? classes[0]?.name ?? '')
   const [discipline, setDiscipline] = useState(event?.discipline ?? Discipline.Latin)
   const [dances, setDances] = useState(event?.dances ?? [])
-  const [type, setType] = useState(event?.isSolo === false ? 'couple' : 'solo')
+  const [type, setType] = useState(event?.isSolo === false ? (event.isDuo ? 'duo' : 'couple') : 'solo')
   const [kind, setKind] = useState(event?.kind ?? kinds.find((k) => k.id === 'standard')?.id ?? kinds[0]?.id ?? '')
   const [province, setProvince] = useState(event?.province ?? '')
   const [syllabus, setSyllabus] = useState(event?.syllabus ?? '')
@@ -76,7 +76,7 @@ function EventForm({
       {
         competitionId,
         id: event?.id,
-        input: { number: Number(n), ageGroup, class: cls, discipline, dances, isSolo: type === 'solo', kind, syllabus: syllabus.trim(), usesPoints: ranking, feeId: feeId || null, ...(closed ? { province: province.trim() } : {}) },
+        input: { number: Number(n), ageGroup, class: cls, discipline, dances, isSolo: type === 'solo', isDuo: type === 'duo', kind, syllabus: syllabus.trim(), usesPoints: ranking, feeId: feeId || null, ...(closed ? { province: province.trim() } : {}) },
       },
       {
         onSuccess: (saved) => {
@@ -102,6 +102,7 @@ function EventForm({
         />
         <Select label="Type" required disabled={locked} value={type} onChange={(e) => setType(e.target.value)}>
           <option value="solo">Solo</option>
+          <option value="duo">Duo</option>
           <option value="couple">Couple</option>
         </Select>
         <Select label="Kind" required disabled={locked} hint="Sets the disciplines and who may enter." value={kind} onChange={(e) => pickKind(e.target.value)}>

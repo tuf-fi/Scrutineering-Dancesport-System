@@ -5,6 +5,7 @@ import {
   RoundStatus,
   RoundType,
   clockTime,
+  programNumbers,
   programStatuses,
   type Program,
   type ProgramAddition,
@@ -27,6 +28,8 @@ interface Slot {
   roundType: RoundType | null
   label: string | null
   minutes: number
+  // Danced together with the line above
+  together?: boolean
 }
 
 const slots = new Map<string, Slot[]>()
@@ -115,19 +118,30 @@ export function programOf(competitionId: string): Program {
     if (round && round.id === currentRoundId()) return ProgramStatus.Current
     return ProgramStatus.Upcoming
   })
-  const status = programStatuses(states)
+  const grouped = list.map((x, i) => Boolean(x.together) && x.kind === ProgramKind.Round && list[i - 1]?.kind === ProgramKind.Round)
+  const status = programStatuses(states, grouped)
+  const numbers = programNumbers(grouped)
 
   let elapsed = 0
+  let groupStart = start ? clockTime(start, 0) : null
+  let groupMinutes = 0
   const rows = list.map<ProgramRow>((slot, i) => {
+    if (!grouped[i]) {
+      groupStart = start ? clockTime(start, elapsed) : null
+      groupMinutes = slot.minutes
+      elapsed += slot.minutes
+    }
     const event = slot.eventId ? events.find((e) => e.id === slot.eventId) : undefined
     const field = event && slot.roundType ? fieldFor(event.id, slot.roundType) : null
     const panel = event ? (panels.find((p) => p.eventId === event.id)?.adjudicatorIds ?? []) : []
     const row: ProgramRow = {
       slotId: slot.id,
       sequence: i + 1,
+      number: numbers[i]!,
+      together: grouped[i]!,
       kind: slot.kind,
-      startTime: start ? clockTime(start, elapsed) : null,
-      minutes: slot.minutes,
+      startTime: groupStart,
+      minutes: groupMinutes,
       label: slot.label,
       eventId: event?.id ?? null,
       eventNumber: event?.number ?? null,
@@ -145,7 +159,6 @@ export function programOf(competitionId: string): Program {
       customSet: Boolean(event && slot.roundType && roundSets.has(setKey(event.id, slot.roundType))),
       status: status[i]!,
     }
-    elapsed += slot.minutes
     return row
   })
   return { start, rows, posted: !unposted.has(competitionId) }
@@ -213,14 +226,38 @@ export function addBreak(competitionId: string, input: { kind: ProgramKind; labe
 }
 
 export function updateSlot(slotId: string, input: ProgramSlotInput): Program {
-  const { competitionId, slot } = find(slotId)
-  if (input.minutes !== undefined) slot.minutes = minutesOf(input.minutes)
+  const { competitionId, list, slot } = find(slotId)
+  let minutes = input.minutes !== undefined ? minutesOf(input.minutes) : undefined
   if (input.label !== undefined) {
     if (slot.kind === ProgramKind.Round) throw new Error('A round is named by its event.')
     if (!input.label.trim()) throw new Error('Give it a name, like Lunch.')
     slot.label = input.label.trim()
   }
+  if (input.together !== undefined && input.together !== Boolean(slot.together)) {
+    const above = list[list.indexOf(slot) - 1]
+    if (input.together) {
+      if (slot.kind !== ProgramKind.Round || above?.kind !== ProgramKind.Round) throw new Error('Only a round can be danced together with the round above it.')
+      minutes ??= Math.max(slot.minutes, above.minutes)
+    }
+    slot.together = input.together
+  }
+  if (minutes !== undefined) {
+    // Lines danced together share one length
+    let from = list.indexOf(slot)
+    let to = from
+    while (from > 0 && list[from]!.together) from--
+    while (list[to + 1]?.together) to++
+    for (const member of list.slice(from, to + 1)) member.minutes = minutes
+    slot.minutes = minutes
+  }
   return programOf(competitionId)
+}
+
+// A line that moves or goes leaves its group, and the line after it starts one of its own
+function leave(list: Slot[], slot: Slot) {
+  const next = list[list.indexOf(slot) + 1]
+  if (!slot.together && next) next.together = false
+  slot.together = false
 }
 
 export function moveSlot(slotId: string, direction: 'up' | 'down'): Program {
@@ -228,7 +265,10 @@ export function moveSlot(slotId: string, direction: 'up' | 'down'): Program {
   const from = list.indexOf(slot)
   const to = direction === 'up' ? from - 1 : from + 1
   if (to < 0 || to >= list.length) throw new Error('That line cannot move further.')
+  leave(list, slot)
   ;[list[from], list[to]] = [list[to]!, list[from]!]
+  const after = list[list.indexOf(slot) + 1]
+  if (after) after.together = false
   return programOf(competitionId)
 }
 
@@ -239,8 +279,11 @@ export function moveSlotTo(slotId: string, to: number): Program {
   const locked = programOf(competitionId).rows.reduce((n, r, i) => (r.status === ProgramStatus.Completed || r.status === ProgramStatus.Current ? i + 1 : n), 0)
   if (to - 1 !== from && from < locked) throw new Error('That line has already run, so it stays where it is.')
   if (to - 1 !== from && to - 1 < locked) throw new Error('Place it after the last round that has run.')
+  leave(list, slot)
   list.splice(from, 1)
   list.splice(to - 1, 0, slot)
+  const after = list[list.indexOf(slot) + 1]
+  if (after) after.together = false
   return programOf(competitionId)
 }
 
@@ -278,6 +321,7 @@ export function removeAll(competitionId: string): Program {
 
 export function removeSlot(slotId: string): Program {
   const { competitionId, list, slot } = find(slotId)
+  leave(list, slot)
   list.splice(list.indexOf(slot), 1)
   return programOf(competitionId)
 }

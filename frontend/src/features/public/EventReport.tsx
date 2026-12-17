@@ -120,7 +120,9 @@ function Officials({ report }: { report: EventReport }) {
   const rows: Array<[string, ReactNode]> = [
     ['Organizer', report.competition.organizer],
     ['Executor', report.competition.executor],
+    ['Compere', report.compere || '–'],
     ['Scrutineer', report.scrutineer || '–'],
+    ['Disc Jockey', report.discJockey || '–'],
     ['Chief of Adjudicator', report.chiefOfAdjudicator || '–'],
   ]
   return (

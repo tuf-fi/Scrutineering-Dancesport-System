@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 import { PaymentStatusBadge } from '../../components/PaymentStatusBadge.tsx'
 import { Button, ButtonLink, Dialog, ErrorState, PageHeader, Skeleton, Table, toast } from '../../components/ui/index.ts'
 import { useEntryRows, useEvent, useScratchEntry, useCatalog } from '../../hooks/index.ts'
-import { competitorName, eventCode, eventDances } from '../../lib/format.ts'
+import { competitorName, eventCode, eventDances, eventType } from '../../lib/format.ts'
 
 export function EventPage() {
   const { eventGrade } = useCatalog()
@@ -44,7 +44,7 @@ export function EventPage() {
       </Link>
       <PageHeader
         title={`${eventCode(event.data)} ${eventGrade(event.data)}`}
-        description={`${eventDances(event.data)} · ${event.data.isSolo ? 'Solo' : 'Couple'} · ${active} of ${rows.length} entries active`}
+        description={`${eventDances(event.data)} · ${eventType(event.data)} · ${active} of ${rows.length} entries active`}
         actions={
           <>
             <ButtonLink variant="secondary" to={`/print/heats/${eventId}`} target="_blank">

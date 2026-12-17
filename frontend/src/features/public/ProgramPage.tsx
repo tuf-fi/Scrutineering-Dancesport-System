@@ -146,7 +146,7 @@ export function ProgramPage() {
                   <span className="col-span-2 flex items-center gap-2.5 font-mono text-xs tabular-nums text-neutral-500 lg:col-span-1 lg:text-small">
                     <StatusDot status={r.status} />
                     <span className="lg:hidden">No. </span>
-                    {r.sequence}
+                    {r.number}
                   </span>
                   <span className="col-span-2 font-mono text-xs font-medium tabular-nums text-gold-700 lg:col-span-1">{formatClock(r.startTime)}</span>
                   <div className="flex min-w-0 flex-col gap-0.5">

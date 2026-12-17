@@ -1,8 +1,10 @@
 import {
+  ProgramKind,
   Role,
   RoundStatus,
   SubmissionStatus,
   checkRoundPlan,
+  programNumbers,
   type RoundHeats,
   type RoundPlanInput,
   type RoundType,
@@ -132,10 +134,11 @@ export const rounds = {
 
   getCompetitionRounds(ctx: Ctx, competitionId: string): RoundRow[] {
     const events = ctx.db.select().from(t.events).where(eq(t.events.competitionId, competitionId)).orderBy(asc(t.events.number)).all()
+    // The sequence number the program shows: rounds danced together share one
+    const slots = ctx.db.select().from(t.programSlots).where(eq(t.programSlots.competitionId, competitionId)).orderBy(asc(t.programSlots.sequence)).all()
+    const numbers = programNumbers(slots.map((s, i) => s.together && s.kind === ProgramKind.Round && slots[i - 1]?.kind === ProgramKind.Round))
     const lines = new Map(
-      ctx.db.select().from(t.programSlots).where(eq(t.programSlots.competitionId, competitionId)).all()
-        .filter((s) => s.eventId && s.roundType)
-        .map((s) => [`${s.eventId}:${s.roundType}`, s.sequence] as const),
+      slots.flatMap((s, i) => (s.eventId && s.roundType ? [[`${s.eventId}:${s.roundType}`, numbers[i]!] as const] : [])),
     )
     const removed = removedByEvent(ctx, events.map((e) => e.id))
     const rows = events.flatMap((event) => {

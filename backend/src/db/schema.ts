@@ -23,6 +23,9 @@ export const competitions = sqliteTable('competitions', {
   // so they stay if an account is deleted. Empty: the report works the scrutineer out, and shows no chief.
   scrutineer: text('scrutineer').notNull().default(''),
   chiefOfAdjudicator: text('chief_of_adjudicator').notNull().default(''),
+  // The Compere (picked from the Compere accounts, kept as text) and the Disc Jockey (typed in)
+  compere: text('compere').notNull().default(''),
+  discJockey: text('disc_jockey').notNull().default(''),
   // YYYY-MM-DD; after these an entry is late or unpaid
   entryDeadline: text('entry_deadline'),
   feeDeadline: text('fee_deadline'),
@@ -84,6 +87,7 @@ export const events = sqliteTable(
     discipline: text('discipline', { enum: oneOf(Discipline) }).notNull(),
     dances: text('dances', { mode: 'json' }).$type<Dance[]>().notNull(),
     isSolo: integer('is_solo', { mode: 'boolean' }).notNull(),
+    isDuo: integer('is_duo', { mode: 'boolean' }).notNull().default(false),
     kind: text('kind').notNull().default('standard'),
     // The province a closed event is open to
     province: text('province').notNull().default(''),
@@ -357,6 +361,8 @@ export const programSlots = sqliteTable(
     // Names a break or the awarding
     label: text('label'),
     minutes: integer('minutes').notNull(),
+    // A round danced together with the line above: one sequence number, one start time and one length
+    together: integer('together', { mode: 'boolean' }).notNull().default(false),
     // Set on a redance line: the redance it stands for
     redanceId: text('redance_id').references(() => redances.id, { onDelete: 'cascade' }),
   },

@@ -359,6 +359,17 @@ describe('the final', () => {
     expect(report.ranking[0]!.rounds.map((r) => r.roundType)).toEqual(['final', 'semi_final'])
   })
 
+  it('keeps the compere and disc jockey on the competition when the compere account is deleted', async () => {
+    const created = await app.ok<{ user: { id: string } }>('createStaffUser', [{ name: 'Temp Compere', username: 'tempcompere@sample.example', role: 'compere', photo: TEST_PHOTO }], admin)
+    expect((await app.ok<{ comperes: string[] }>('getOfficialChoices', [], admin)).comperes).toContain('Temp Compere')
+    const base = { name: 'Test Open', date: today, venue: 'Gym', organizer: 'Org' }
+    await app.ok('saveCompetition', [{ ...base, compere: 'Temp Compere', discJockey: ' DJ Beat ' }, competitionId], admin)
+    await app.ok('deleteStaffUser', [created.user.id], admin)
+    const report = await app.ok<EventReport>('getEventReport', [eventId])
+    expect([report.compere, report.discJockey]).toEqual(['Temp Compere', 'DJ Beat'])
+    expect((await app.ok<{ comperes: string[] }>('getOfficialChoices', [], admin)).comperes).not.toContain('Temp Compere')
+  })
+
   it('records who did every step in the audit log', async () => {
     const log = await app.ok<Array<{ actorId: string; action: string }>>('getAuditLog', [], admin)
     const by = (action: string) => log.filter((l) => l.action === action).map((l) => l.actorId)

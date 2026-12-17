@@ -410,6 +410,8 @@ export function eventReport(eventId: string): EventReport {
     competition: { name: competition.name, date: competition.date, venue: competition.venue, organizer: competition.organizer, executor: competition.executor || competition.organizer },
     scrutineer: competition.scrutineer || (staffUsers.find((u) => u.id === mine[0]?.approvedBy)?.name ?? ''),
     chiefOfAdjudicator: competition.chiefOfAdjudicator ?? '',
+    compere: competition.compere ?? '',
+    discJockey: competition.discJockey ?? '',
     adjudicators: panelOf(published.at(-1)!)
       .flatMap((id) => adjudicators.filter((a) => a.id === id))
       .map((a) => ({ letter: a.letter, name: a.name }))

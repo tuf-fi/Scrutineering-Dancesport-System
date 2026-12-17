@@ -19,7 +19,7 @@ import { DeleteDialog } from '../../components/DeleteDialog.tsx'
 import { useCompetitionEntries, useCompetitions, useDeleteEvent, useEvents, useCatalog } from '../../hooks/index.ts'
 import { useCompetitionChoice } from '../../hooks/useCompetitionChoice.ts'
 import { EventDialog } from './EventDialog.tsx'
-import { DISCIPLINE_LABEL, eventCode, eventDanceNames, eventDances } from '../../lib/format.ts'
+import { DISCIPLINE_LABEL, eventCode, eventDanceNames, eventDances, eventType } from '../../lib/format.ts'
 
 export function EventsPage() {
   const { ageGroups, ageGroupLabel } = useCatalog()
@@ -104,7 +104,7 @@ export function EventsPage() {
           { key: 'age', header: 'Age group', cell: (e) => ageGroupLabel(e.ageGroup), muted: true, hideBelow: 'sm' },
           { key: 'class', header: 'Class', cell: (e) => e.class, muted: true, hideBelow: 'md' },
           { key: 'discipline', header: 'Discipline', cell: (e) => DISCIPLINE_LABEL[e.discipline], muted: true, hideBelow: 'md' },
-          { key: 'type', header: 'Type', cell: (e) => (e.isSolo ? 'Solo' : 'Couple'), muted: true, hideBelow: 'sm' },
+          { key: 'type', header: 'Type', cell: (e) => eventType(e), muted: true, hideBelow: 'sm' },
           { key: 'entries', header: 'Entries', cell: (e) => counts.get(e.id) ?? 0, mono: true, align: 'center' },
           {
             key: 'actions',

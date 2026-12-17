@@ -526,6 +526,27 @@
       "when": 1797174402153,
       "tag": "0074_round_officials",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1797467290156,
+      "tag": "0075_program_together",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1797469713308,
+      "tag": "0076_event_duo",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1797470401856,
+      "tag": "0077_competition_compere_dj",
+      "breakpoints": true
     }
   ]
 }

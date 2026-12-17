@@ -108,8 +108,11 @@ describe('competitions', () => {
     expect(within(dialog).getByLabelText('Name')).toBeEnabled()
     expect(within(dialog).getByLabelText('Chief of Adjudicator')).toBeEnabled()
     expect(within(dialog).getByLabelText('Scrutineer')).toBeEnabled()
-    // Chief of Adjudicator first, the Scrutineer below it
-    expect(within(dialog).getByLabelText('Chief of Adjudicator').compareDocumentPosition(within(dialog).getByLabelText('Scrutineer'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    // Organizer, Executor, Compere, Scrutineer, Disc Jockey, then Chief of Adjudicator
+    const order = ['Organizer', 'Executor', 'Compere', 'Scrutineer', 'Disc Jockey', 'Chief of Adjudicator']
+    for (let i = 1; i < order.length; i++) {
+      expect(within(dialog).getByLabelText(order[i - 1]).compareDocumentPosition(within(dialog).getByLabelText(order[i]))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    }
   })
 
   const bodyRows = () => screen.getAllByRole('row').slice(1)

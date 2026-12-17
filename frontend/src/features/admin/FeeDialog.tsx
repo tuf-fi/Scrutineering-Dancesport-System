@@ -2,7 +2,7 @@ import type { Event, FeeItem, FeeItemInput } from '@bis/shared'
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Input, toast } from '../../components/ui/index.ts'
 import { useSaveFee } from '../../hooks/index.ts'
-import { eventCode, eventDances } from '../../lib/format.ts'
+import { eventCode, eventDances, eventType } from '../../lib/format.ts'
 
 const FORM_ID = 'fee-form'
 const isPesos = (v: string) => /^\d{1,6}$/.test(v.trim())
@@ -130,7 +130,7 @@ function FeeForm({
                     <input type="checkbox" checked={chosen.has(e.id)} onChange={() => toggle(e.id)} className={check} />
                     <span className="w-10 shrink-0 font-mono tabular-nums text-neutral-500">{eventCode(e)}</span>
                     <span className="flex min-w-0 flex-col">
-                      <span>{`${eventDances(e)} · ${e.isSolo ? 'Solo' : 'Couple'}`}</span>
+                      <span>{`${eventDances(e)} · ${eventType(e)}`}</span>
                       {other && <span className="text-neutral-500">Now on {other.name}</span>}
                     </span>
                   </label>

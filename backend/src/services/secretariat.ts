@@ -595,14 +595,15 @@ export const secretariat = {
       discipline: input.discipline,
       dances: input.dances,
       isSolo: Boolean(input.isSolo),
+      isDuo: !input.isSolo && Boolean(input.isDuo),
       kind: input.kind ?? 'standard',
       province: kindOf(catalogOf(ctx).kinds, input.kind)?.closedToProvince ? clean(input.province) : '',
       syllabus: clean(input.syllabus).slice(0, 2000),
     }
     if (id) {
       const event = getEventRow(ctx, id)
-      if (event.isSolo !== values.isSolo && ctx.db.select().from(t.entries).where(eq(t.entries.eventId, id)).get()) {
-        return fail('Remove the entries before changing between solo and couple.', 409)
+      if ((event.isSolo !== values.isSolo || event.isDuo !== values.isDuo) && ctx.db.select().from(t.entries).where(eq(t.entries.eventId, id)).get()) {
+        return fail('Remove the entries before changing between solo, duo and couple.', 409)
       }
       const usesPoints = input.usesPoints ?? event.usesPoints
       const feeId = input.feeId === undefined ? event.feeId : input.feeId || null

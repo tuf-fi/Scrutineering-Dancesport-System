@@ -34,7 +34,7 @@ function Line({ row, round, open, onToggle }: { row: ProgramRow; round?: ShowRou
   const inner = (
     <>
       <StatusDot status={row.status} className="size-[max(1.8vmin,0.5rem)]" />
-      <span className="whitespace-nowrap font-mono text-[max(3.6vmin,0.8125rem)] font-medium tabular-nums text-brown-100">{formatClock(row.startTime)}</span>
+      <span className="whitespace-nowrap font-mono text-[max(3.6vmin,0.8125rem)] font-medium tabular-nums text-brown-100">{row.together ? '' : formatClock(row.startTime)}</span>
       <span className="flex min-w-0 flex-col gap-[0.3vmin]">
         <span className="truncate text-[max(4.6vmin,0.9375rem)] font-semibold leading-tight">
           <Name row={row} />
@@ -63,7 +63,7 @@ function FullProgram({ rows, rounds, paging, onGo }: { rows: ProgramRow[]; round
           const round = r.kind === ProgramKind.Round ? rounds.find((x) => x.eventNumber === r.eventNumber && x.roundType === r.roundType) : undefined
           const isOpen = open === r.slotId
           return (
-            <li key={r.slotId}>
+            <li key={r.slotId} className={cn(r.together && '-mt-[1.2vmin]')}>
               <Line row={r} round={round} open={isOpen} onToggle={() => setOpen(isOpen ? null : r.slotId)} />
               {round && isOpen && <RoundDetail round={round} onGo={onGo} />}
             </li>

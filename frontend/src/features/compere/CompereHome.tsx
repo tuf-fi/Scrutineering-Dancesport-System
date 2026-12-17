@@ -1,4 +1,4 @@
-import { ProgramStatus, pickCurrentCompetition, type Announcement, type Program } from '@bis/shared'
+import { ProgramKind, ProgramStatus, pickCurrentCompetition, type Announcement, type Program } from '@bis/shared'
 import { STAFF_SIGN_IN } from '../../app/nav.ts'
 import { ChevronLeft, ChevronRight, Maximize, Minimize } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -130,23 +130,27 @@ const SMALL_LABEL = 'font-mono text-[max(2.4vmin,0.688rem)] font-medium uppercas
 function Band({ item, items, onGo, compact = false }: { item: Announcement; items: Announcement[]; onGo: (id: string) => void; compact?: boolean }) {
   const { eventGrade } = useCatalog()
   const todo = instruction(item)
-  const figure = compact ? 'text-[max(5.4vmin,1.435rem)]' : 'text-[max(8vmin,1.435rem)]'
+  // Stacked events: the heat buttons already say which heat this is, except for a redance, which they do not name
+  const round = showRounds(items).find((r) => r.key === roundKey(item))
+  const hasButtons = (round?.heats.length ?? 0) > 1 || Boolean(round?.recall)
+  const showHeat = Boolean(todo.heat) && !(compact && hasButtons && !(item.kind === 'call' && item.redance))
+  const figure = compact ? 'text-[max(3.6vmin,1.25rem)]' : 'text-[max(6vmin,1.435rem)]'
 
   return (
     <>
-      <div className={cn('flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[1.6vmin] border-b border-white/15', compact ? 'pb-[max(1.2vmin,0.625rem)]' : 'pb-[max(2vmin,0.9rem)]')}>
+      <div className={cn('flex flex-wrap items-end justify-between gap-x-[4vmin] gap-y-[1.6vmin] border-b border-white/15', compact ? 'pb-[max(0.8vmin,0.4rem)]' : 'pb-[max(1.4vmin,0.7rem)]')}>
         <p className="flex min-w-0 flex-col gap-[0.8vmin]">
-          <span className={cn('flex flex-wrap items-baseline gap-x-[1.4vmin] font-semibold leading-tight tracking-[-0.03em] text-white', compact ? 'text-[max(4.4vmin,1.23rem)]' : 'text-[max(6.2vmin,1.23rem)]')}>
+          <span className={cn('flex flex-wrap items-baseline gap-x-[1.4vmin] font-semibold leading-tight tracking-[-0.03em] text-white', compact ? 'text-[max(3.4vmin,1.1rem)]' : 'text-[max(5vmin,1.23rem)]')}>
             <span className="font-mono font-medium tabular-nums text-gold-400">E{item.eventNumber}</span>
             {eventGrade(item)}
           </span>
-          <span className={cn('font-medium text-brown-100', compact ? 'text-[max(2.8vmin,0.875rem)]' : 'text-[max(3.4vmin,0.875rem)]')}>
+          <span className={cn('font-medium text-brown-100', compact ? 'text-[max(2.2vmin,0.8rem)]' : 'text-[max(2.8vmin,0.875rem)]')}>
             {ROUND_TYPE_LABEL[item.roundType]} <span aria-hidden>·</span> {eventDanceNames(item)}
           </span>
         </p>
 
         <p aria-label={compact ? `What to do, E${item.eventNumber}` : 'What to do'} className="flex items-end gap-x-[max(4vmin,1.5rem)]">
-          {todo.heat && (
+          {showHeat && (
             <span className="flex flex-col gap-[0.6vmin]">
               <span className={SMALL_LABEL}>{item.kind === 'call' && item.redance ? 'Redance, heat' : 'Heat'}</span>
               <span className={cn('font-mono font-semibold leading-none tabular-nums text-white', figure)}>{todo.heat}</span>
@@ -167,7 +171,7 @@ function Band({ item, items, onGo, compact = false }: { item: Announcement; item
         <HeatStrip item={item} items={items} onGo={onGo} compact={compact} />
       </div>
 
-      <FitNumbers label={compact ? `Back numbers, E${item.eventNumber}` : 'Back numbers'} numbers={item.numbers} />
+      <FitNumbers label={compact ? `Back numbers, E${item.eventNumber}` : 'Back numbers'} numbers={item.numbers} compact={compact} />
     </>
   )
 }
@@ -175,12 +179,12 @@ function Band({ item, items, onGo, compact = false }: { item: Announcement; item
 // The sheet the announcer reads from. Events on the floor together are stacked; the next event stays on the right.
 function Sheet({ item, together, items, program, onGo }: { item: Announcement; together: Announcement[]; items: Announcement[]; program: Program | undefined; onGo: (id: string) => void }) {
   return (
-    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_60vmin] md:content-stretch">
-      <div className={cn('flex min-w-0 flex-col', together.length > 1 ? 'gap-[max(3vmin,1.25rem)]' : 'gap-[max(2.4vmin,1.1rem)]')}>
+    <div className="grid flex-1 grid-cols-1 content-start gap-x-[3.5vmin] gap-y-[5vmin] md:grid-cols-[minmax(0,1fr)_min(60vmin,31vw)] md:content-stretch">
+      <div className={cn('flex min-w-0 flex-col', together.length > 1 ? 'gap-[max(2vmin,1rem)]' : 'gap-[max(2.4vmin,1.1rem)]')}>
         <h1 className="sr-only">{EYEBROW[item.kind]}</h1>
         {together.length > 1 ? (
           together.map((a) => (
-            <section key={a.roundId} aria-label={`E${a.eventNumber} on the floor`} className="flex flex-1 flex-col gap-[max(1.4vmin,0.75rem)]">
+            <section key={a.roundId} aria-label={`E${a.eventNumber} on the floor`} className="flex flex-1 flex-col gap-[max(1vmin,0.5rem)]">
               <Band item={a} items={items} onGo={onGo} compact />
             </section>
           ))
@@ -488,7 +492,12 @@ export function CompereHome() {
   }, [data, items, view])
 
   // Events on the floor together share the sheet, each at the heat last opened
-  const onFloor = (useCompetitionRounds(latest?.id ?? '').data ?? []).filter((r) => r.onFloor).sort((a, b) => a.eventNumber - b.eventNumber)
+  // Rounds the program dances together with this one count as on the floor with it, even before the second has started
+  const line = current?.kind === 'call' ? programRows.find((r) => r.kind === ProgramKind.Round && r.eventNumber === current.eventNumber && r.roundType === current.roundType) : undefined
+  const group = line ? programRows.filter((r) => r.number === line.number) : []
+  const onFloor = (useCompetitionRounds(latest?.id ?? '').data ?? [])
+    .filter((r) => r.onFloor || (group.length > 1 && group.some((g) => g.eventNumber === r.eventNumber && g.roundType === r.type)))
+    .sort((a, b) => a.eventNumber - b.eventNumber)
   const [heatAt, setHeatAt] = useState<Record<string, string>>({})
   const together =
     current?.kind === 'call' && onFloor.some((r) => r.roundId === current.roundId)
@@ -617,6 +626,11 @@ export function CompereHome() {
       <button type="button" aria-label="Previous announcement" disabled={items.length === 0 || (index === 0 && !offSlides)} onClick={() => go(index - 1)} className="grid size-10 place-items-center rounded-md hover:text-white disabled:opacity-30">
         <ChevronLeft aria-hidden className="size-5" />
       </button>
+      {(!offSlides || (showEvents && paging.pages > 1)) && (
+        <span className="min-w-[4.5ch] whitespace-nowrap text-center font-mono text-small font-medium tabular-nums text-white" role="status">
+          {showEvents ? `${paging.page + 1} / ${paging.pages}` : `${index + 1} / ${items.length}`}
+        </span>
+      )}
       <button type="button" aria-label="Next announcement" disabled={items.length === 0 || (index === items.length - 1 && !offSlides)} onClick={() => go(index + 1)} className="grid size-10 place-items-center rounded-md hover:text-white disabled:opacity-30">
         <ChevronRight aria-hidden className="size-5" />
       </button>
@@ -653,15 +667,10 @@ export function CompereHome() {
   return (
     <div ref={setHost} className={cn('relative flex flex-1 flex-col gap-[3.5vmin]', !awake && 'cursor-none')}>
       {/* The fixed Up next panel takes the right edge of a sheet, so the name and the count stop at its left edge */}
-      <div className={cn('flex items-center justify-between gap-6', (offSlides ? showFloor && programRows.length > 0 : current.kind !== 'result' && current.kind !== 'results') && 'md:pr-[65vmin]')}>
-        <Brand image={latest?.image} height="h-[11vmin]" className="flex" />
-        <div className="flex items-center gap-[3vmin] text-[2.9vmin] font-medium text-brown-100">
-          <span>{competitionName}</span>
-          {(!offSlides || (showEvents && paging.pages > 1)) && (
-            <span className="whitespace-nowrap font-mono tabular-nums text-white" role="status">
-              {showEvents ? `${paging.page + 1} / ${paging.pages}` : `${index + 1} / ${items.length}`}
-            </span>
-          )}
+      <div className={cn('flex items-center justify-between gap-6', (offSlides ? showFloor && programRows.length > 0 : current.kind !== 'result' && current.kind !== 'results') && 'md:pr-[min(65vmin,34vw)]')}>
+        <Brand image={latest?.image} height="h-[11vmin]" className="flex shrink-0" />
+        <div className="flex min-w-0 items-center justify-end gap-[3vmin] text-[max(3.5vmin,1rem)] font-bold leading-tight text-gold-400">
+          <span className="line-clamp-2 min-w-0 text-balance text-right">{competitionName}</span>
         </div>
       </div>
 
@@ -670,7 +679,7 @@ export function CompereHome() {
 <CompereProgram full program={program.data} error={program.isError} rounds={rounds} paging={paging} onGo={open} />
         </div>
       ) : showFloor || !current ? (
-        <div key="floor" className={cn('grid flex-1 animate-fade-in grid-cols-1 gap-x-[3.5vmin] gap-y-[5vmin]', programRows.length > 0 && 'md:grid-cols-[minmax(0,1fr)_60vmin]')}>
+        <div key="floor" className={cn('grid flex-1 animate-fade-in grid-cols-1 gap-x-[3.5vmin] gap-y-[5vmin]', programRows.length > 0 && 'md:grid-cols-[minmax(0,1fr)_min(60vmin,31vw)]')}>
           <div className="flex min-w-0 flex-col gap-[4vmin]">
             <CompereLive competitionId={latest?.id ?? ''} />
             <CompereProgram program={program.data} error={program.isError} />
@@ -708,8 +717,8 @@ export function CompereHome() {
 function Brand({ image, height, className }: { image?: string | null; height: string; className: string }) {
   return (
     <div className={cn('items-center gap-[1.6vmin]', className)}>
-      <img src={logo} alt="BIS" className={cn(height, 'w-auto select-none mix-blend-lighten')} />
-      {image && <img src={image} alt="" className={cn(height, 'w-auto select-none')} />}
+      <img src={logo} alt="BIS" className={cn(height, 'w-auto shrink-0 select-none mix-blend-lighten')} />
+      {image && <img src={image} alt="" className={cn(height, 'w-auto shrink-0 select-none')} />}
     </div>
   )
 }

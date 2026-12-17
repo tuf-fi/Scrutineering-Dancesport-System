@@ -14,7 +14,7 @@ function fit(count: number, width: number, height: number, gap: number) {
 }
 
 // Back numbers as large as the space allows; on phones they are a plain scrolling grid
-export function FitNumbers({ numbers, label, className }: { numbers: number[]; label: string; className?: string }) {
+export function FitNumbers({ numbers, label, className, compact = false }: { numbers: number[]; label: string; className?: string; compact?: boolean }) {
   const wide = useMediaQuery('(min-width: 768px)')
   const [list, setList] = useState<HTMLUListElement | null>(null)
   const [box, setBox] = useState({ width: 0, height: 0, gap: 0 })
@@ -29,7 +29,7 @@ export function FitNumbers({ numbers, label, className }: { numbers: number[]; l
   const best = wide && box.width > 0 && box.height > 0 ? fit(numbers.length, box.width, box.height, box.gap) : undefined
 
   return (
-    <div className={cn('relative md:min-h-[14vmin] md:flex-1', className)}>
+    <div className={cn('relative md:flex-1', compact ? 'md:min-h-[8vmin]' : 'md:min-h-[14vmin]', className)}>
       <ul
         ref={setList}
         aria-label={label}

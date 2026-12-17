@@ -341,6 +341,7 @@ export const getOfficialChoices = () =>
   reply<OfficialChoices>({
     scrutineers: staffUsers.filter((s) => s.role === Role.Scrutineer).map((s) => s.name).sort(),
     chiefsOfAdjudicator: staffUsers.filter((s) => s.role === Role.Chairperson).map((s) => s.name).sort(),
+    comperes: staffUsers.filter((s) => s.role === Role.Compere).map((s) => s.name).sort(),
   })
 export const getStaffUsers = () => reply(staffUsers.map((s) => ({ ...s, twoStep: totpOf(s.id).enabled })))
 export const getAuditLog = (actorId?: string) => reply(actorId ? auditLog.filter((e) => e.actorId === actorId) : auditLog)
@@ -401,6 +402,8 @@ export const saveCompetition = (actorId: string, input: CompetitionInput, id?: s
       executor: input.executor?.trim() || undefined,
       scrutineer: input.scrutineer?.trim() || undefined,
       chiefOfAdjudicator: input.chiefOfAdjudicator?.trim() || undefined,
+      compere: input.compere?.trim() || undefined,
+      discJockey: input.discJockey?.trim() || undefined,
       entryDeadline: input.entryDeadline || null,
       feeDeadline: input.feeDeadline || null,
       ...(input.image === undefined ? {} : { image: input.image || null }),

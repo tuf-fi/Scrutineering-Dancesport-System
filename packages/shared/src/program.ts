@@ -10,9 +10,29 @@ export function clockTime(start: string, plusMinutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
+// The sequence number each line shows: lines danced together share the number of the first
+export function programNumbers(together: boolean[]): number[] {
+  let n = 0
+  return together.map((t) => (t && n > 0 ? n : ++n))
+}
+
 // Each line's status from the state of its round: null for a break or the awarding, which have no round.
 // A break is over once a later round has started, and the first line still to come after the current one is next.
-export function programStatuses(rounds: Array<ProgramStatus | null>): ProgramStatus[] {
+// Lines flagged together are one step: they share a status, and only the first of them can be next.
+export function programStatuses(rounds: Array<ProgramStatus | null>, together: boolean[] = []): ProgramStatus[] {
+  if (together.some(Boolean)) {
+    const groups: number[][] = []
+    rounds.forEach((_, i) => (together[i] && groups.length > 0 ? groups.at(-1)!.push(i) : groups.push([i])))
+    const merged = groups.map((g) => {
+      const states = g.map((i) => rounds[i]!)
+      const done = states.filter((s) => s === ProgramStatus.Completed).length
+      if (states.length === 1) return states[0]!
+      if (states.includes(ProgramStatus.Current) || (done > 0 && done < states.length)) return ProgramStatus.Current
+      return done === states.length ? ProgramStatus.Completed : ProgramStatus.Upcoming
+    })
+    const merged2 = programStatuses(merged)
+    return groups.flatMap((g, k) => g.map(() => merged2[k]!))
+  }
   let lastDone = -1
   rounds.forEach((s, i) => {
     if (s === ProgramStatus.Completed || s === ProgramStatus.Current) lastDone = i

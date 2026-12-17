@@ -19,7 +19,7 @@ const CHIP = 'rounded-md px-[max(2.4vmin,0.625rem)] py-[max(1vmin,0.25rem)] text
 
 // Every heat of the round on screen, and its recalled slide, so the announcer sees them all and can jump to one
 export function HeatStrip({ item, items, onGo, compact = false }: { item: Announcement; items: Announcement[]; onGo: (id: string) => void; compact?: boolean }) {
-  const chip = cn(CHIP, compact && 'py-[max(0.6vmin,0.25rem)] text-[max(2.6vmin,0.875rem)]')
+  const chip = cn(CHIP, compact && 'py-[max(0.4vmin,0.2rem)] text-[max(2.2vmin,0.8rem)]')
   const round = showRounds(items).find((r) => r.key === roundKey(item))
   const heats = round?.heats ?? []
   const recall = round?.recall
@@ -44,21 +44,23 @@ export function HeatStrip({ item, items, onGo, compact = false }: { item: Announ
 }
 
 const TEXT = 'text-[max(3.4vmin,0.875rem)] font-medium text-brown-100'
+const TEXT_SMALL = 'text-[max(2.4vmin,0.8rem)] font-medium text-brown-100'
 
 // One event coming up: what it is, who is in it, and the way to it
-function Upcoming({ status, state, title, meta, note, children }: { status: ProgramStatus; state: ReactNode; title: ReactNode; meta?: string; note?: string; children?: ReactNode }) {
+function Upcoming({ status, state, title, meta, note, children, compact = true }: { status: ProgramStatus; state: ReactNode; title: ReactNode; meta?: string; note?: string; children?: ReactNode; compact?: boolean }) {
+  const text = compact ? TEXT_SMALL : TEXT
   return (
-    <div className="flex flex-col gap-[2.6vmin] md:min-h-0 md:flex-1">
-      <div className="flex flex-col gap-[1vmin]">
-        <p className={cn('flex items-center gap-[1.2vmin]', TEXT)}>
+    <div className={cn('flex flex-col md:min-h-0 md:flex-1', compact ? 'gap-[1.6vmin]' : 'gap-[2.6vmin]')}>
+      <div className={cn('flex flex-col', compact ? 'gap-[0.6vmin]' : 'gap-[1vmin]')}>
+        <p className={cn('flex items-center gap-[1.2vmin]', text)}>
           <StatusDot status={status} className="size-[max(1.2vmin,0.5rem)] ring-2 ring-white/80" />
           {state}
         </p>
-        <p className="text-balance text-[max(5vmin,1.25rem)] font-bold leading-[1.1] tracking-[-0.02em] text-white">
+        <p className={cn('text-balance font-bold leading-[1.1] tracking-[-0.02em] text-white', compact ? 'text-[max(3.4vmin,1.1rem)]' : 'text-[max(5vmin,1.25rem)]')}>
           {title}
         </p>
-        {meta && <p className={TEXT}>{meta}</p>}
-        {note && <p className={TEXT}>{note}</p>}
+        {meta && <p className={text}>{meta}</p>}
+        {note && <p className={text}>{note}</p>}
       </div>
       {children}
     </div>
@@ -92,7 +94,7 @@ function State({ status, at }: { status: ProgramStatus; at?: string | null }) {
 
 const WAITING = 'Who is in it is set once the round before is approved.'
 
-function Details({ round, program }: { round: ShowRound; program: Program | undefined }) {
+function Details({ round, program, compact = true }: { round: ShowRound; program: Program | undefined; compact?: boolean }) {
   const row = program?.rows.find((r) => r.kind === ProgramKind.Round && r.eventNumber === round.eventNumber && r.roundType === round.roundType)
   const sample = round.sample
   const status = row?.status ?? ProgramStatus.Upcoming
@@ -104,6 +106,7 @@ function Details({ round, program }: { round: ShowRound; program: Program | unde
       title={<EventTitle event={sample} />}
       meta={`${ROUND_TYPE_LABEL[round.roundType]} · ${eventDanceNames(sample)}`}
       note={note}
+      compact={compact}
     >
       {round.heats.length > 0 ? (
         <ul aria-label="Heats of the next event" className="flex flex-col gap-[2vmin] md:min-h-0 md:flex-1">
@@ -113,7 +116,7 @@ function Details({ round, program }: { round: ShowRound; program: Program | unde
                 {round.heats.length > 1 ? `Heat ${h.heat}` : 'All entries'}
                 <span aria-hidden className="h-px flex-1 bg-white/15" />
               </p>
-              <FitNumbers label={`Back numbers, heat ${h.heat}`} numbers={h.numbers} />
+              <FitNumbers label={`Back numbers, heat ${h.heat}`} numbers={h.numbers} compact={compact} />
             </li>
           ))}
         </ul>
@@ -136,13 +139,21 @@ function NextResults({ next }: { next: Announcement }) {
 }
 
 // The column on the right, always under the red band
-function Panel({ children }: { children: ReactNode }) {
+function Panel({ children, compact = true }: { children: ReactNode; compact?: boolean }) {
   return (
     <aside
       aria-label="Up next event"
-      className="flex min-w-0 flex-col gap-[2.6vmin] overflow-hidden rounded-[1.6vmin] border border-white/15 bg-brown-900 p-[max(3vmin,1rem)] shadow-overlay md:fixed md:bottom-0 md:right-0 md:top-14 md:z-20 md:w-[65vmin] md:overflow-y-auto md:rounded-none md:border-y-0 md:border-r-0 md:px-[4.5vmin] md:pb-[4.5vmin] md:pt-[4vmin]"
+      className={cn(
+        'flex min-w-0 flex-col overflow-hidden rounded-[1.6vmin] border border-white/15 bg-brown-900 p-[max(3vmin,1rem)] shadow-overlay md:fixed md:bottom-0 md:right-0 md:top-14 md:z-20 md:w-[min(65vmin,34vw)] md:overflow-y-auto md:rounded-none md:border-y-0 md:border-r-0',
+        compact ? 'gap-[1.8vmin] md:px-[4.5vmin] md:pb-[3vmin] md:pt-[2.6vmin]' : 'gap-[2.6vmin] md:px-[4.5vmin] md:pb-[4.5vmin] md:pt-[4vmin]',
+      )}
     >
-      <h2 className="-mx-[max(3vmin,1rem)] -mt-[max(3vmin,1rem)] shrink-0 bg-crimson px-[max(3vmin,1rem)] py-[max(2.6vmin,0.875rem)] text-[max(5vmin,1.25rem)] font-bold uppercase leading-none tracking-[0.04em] text-white md:-mx-[4.5vmin] md:-mt-[4vmin] md:px-[4.5vmin]">
+      <h2
+        className={cn(
+          '-mx-[max(3vmin,1rem)] -mt-[max(3vmin,1rem)] shrink-0 bg-crimson px-[max(3vmin,1rem)] font-bold uppercase leading-none tracking-[0.04em] text-white',
+          compact ? 'py-[max(1.6vmin,0.6rem)] text-[max(3.4vmin,1.1rem)] md:-mx-[4.5vmin] md:-mt-[2.6vmin] md:px-[4.5vmin]' : 'py-[max(2.6vmin,0.875rem)] text-[max(5vmin,1.25rem)] md:-mx-[4.5vmin] md:-mt-[4vmin] md:px-[4.5vmin]',
+        )}
+      >
         Up next
       </h2>
       {children}
@@ -151,11 +162,11 @@ function Panel({ children }: { children: ReactNode }) {
 }
 
 function Nothing({ children = 'None after this one' }: { children?: ReactNode }) {
-  return <p className="text-balance text-[max(5vmin,1.25rem)] font-medium leading-[1.2] text-white/70">{children}</p>
+  return <p className="text-balance text-[max(3.6vmin,1.1rem)] font-medium leading-[1.2] text-white/70">{children}</p>
 }
 
 // The event after the one on screen
-export function NextPanel({ item, items, program, floor = [] }: { item: Announcement; items: Announcement[]; program: Program | undefined; floor?: string[] }) {
+export function NextPanel({ item, items, program, floor = [], compact = true }: { item: Announcement; items: Announcement[]; program: Program | undefined; floor?: string[]; compact?: boolean }) {
   const rounds = showRounds(items).filter((r) => r.heats.length > 0 || r.sample.kind === 'call')
   const at = rounds.findIndex((r) => r.key === roundKey(item))
   // Past the calls: the first later slide of another event or round
@@ -164,8 +175,8 @@ export function NextPanel({ item, items, program, floor = [] }: { item: Announce
   const next = item.kind === 'call' ? rounds.slice(at + 1).find((r) => !floor.includes(r.sample.roundId)) : undefined
   const after = item.kind === 'call' ? undefined : items.slice(here + 1).find((a) => roundKey(a) !== roundKey(item))
   return (
-    <Panel>
-      {next ? <Details round={next} program={program} /> : after ? <NextResults next={after} /> : <Nothing />}
+    <Panel compact={compact}>
+      {next ? <Details round={next} program={program} compact={compact} /> : after ? <NextResults next={after} /> : <Nothing />}
     </Panel>
   )
 }

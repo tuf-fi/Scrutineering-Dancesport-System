@@ -53,9 +53,9 @@ function writePanel(ctx: Ctx, event: typeof t.events.$inferSelect, ids: string[]
 export const admin = {
   // Names of the Scrutineer and Chairperson of Adjudicators accounts, for the competition form; the competition keeps the chosen name as text
   getOfficialChoices(ctx: Ctx): OfficialChoices {
-    const names = (role: 'scrutineer' | 'chairperson') =>
+    const names = (role: 'scrutineer' | 'chairperson' | 'compere') =>
       ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(and(eq(t.staffUsers.role, role), eq(t.staffUsers.disabled, false))).orderBy(t.staffUsers.name).all().map((r) => r.name)
-    return { scrutineers: names('scrutineer'), chiefsOfAdjudicator: names('chairperson') }
+    return { scrutineers: names('scrutineer'), chiefsOfAdjudicator: names('chairperson'), comperes: names('compere') }
   },
 
   saveCompetition(ctx: Ctx, input: CompetitionInput, id?: string): Competition {
@@ -67,6 +67,8 @@ export const admin = {
       executor: clean(input?.executor).slice(0, 100),
       scrutineer: clean(input?.scrutineer).slice(0, 120),
       chiefOfAdjudicator: clean(input?.chiefOfAdjudicator).slice(0, 120),
+      compere: clean(input?.compere).slice(0, 120),
+      discJockey: clean(input?.discJockey).slice(0, 120),
       entryDeadline: clean(input?.entryDeadline) || null,
       feeDeadline: clean(input?.feeDeadline) || null,
     }
@@ -99,6 +101,8 @@ export const admin = {
         ...values,
         ...(input.scrutineer === undefined ? { scrutineer: before.scrutineer } : {}),
         ...(input.chiefOfAdjudicator === undefined ? { chiefOfAdjudicator: before.chiefOfAdjudicator } : {}),
+        ...(input.compere === undefined ? { compere: before.compere } : {}),
+        ...(input.discJockey === undefined ? { discJockey: before.discJockey } : {}),
         ...(image === undefined ? {} : { image }),
         ...(input.paymentRequired === undefined ? {} : { paymentRequired: input.paymentRequired }),
         ...(input.holdResults === undefined ? {} : { holdResults: input.holdResults }),

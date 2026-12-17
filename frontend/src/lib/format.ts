@@ -154,6 +154,8 @@ export const formatDateTime = (iso: string) =>
   })
 
 // The event number as printed on sheets, e.g. E47
+export const eventType = (event: Pick<Event, 'isSolo' | 'isDuo'>) => (event.isSolo ? 'Solo' : event.isDuo ? 'Duo' : 'Couple')
+
 export const eventCode = (event: Pick<Event, 'number'>) => `E${event.number}`
 
 export const eventDanceNames = (event: Pick<Event, 'dances'>) =>

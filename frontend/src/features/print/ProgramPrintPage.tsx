@@ -102,7 +102,7 @@ export function ProgramPrintPage() {
               {rows.map((r) =>
                 (r.kind === ProgramKind.Round || r.kind === ProgramKind.Redance) && r.eventNumber !== null && r.ageGroup && r.roundType ? (
                   <tr key={r.slotId} className="break-inside-avoid border-b border-neutral-300">
-                    <td className={`${td} ${num} ${keep}`}>{r.sequence}</td>
+                    <td className={`${td} ${num} ${keep}`}>{r.number}</td>
                     <td className={`${td} ${num} ${keep}`}>{formatClock(r.startTime)}</td>
                     <td className={`${td} ${num} ${keep}`}>{eventCode({ number: r.eventNumber })}</td>
                     <td className={td}>
@@ -121,7 +121,7 @@ export function ProgramPrintPage() {
                   </tr>
                 ) : (
                   <tr key={r.slotId} className="break-inside-avoid border-b border-neutral-300 font-semibold">
-                    <td className={`${td} ${num} ${keep}`}>{r.sequence}</td>
+                    <td className={`${td} ${num} ${keep}`}>{r.number}</td>
                     <td className={`${td} ${num} ${keep}`}>{formatClock(r.startTime)}</td>
                     <td className={td} colSpan={6}>
                       {r.label}

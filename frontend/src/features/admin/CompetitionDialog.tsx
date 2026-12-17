@@ -13,6 +13,8 @@ interface Values {
   executor: string
   scrutineer: string
   chiefOfAdjudicator: string
+  compere: string
+  discJockey: string
   entryDeadline: string
   feeDeadline: string
   image: string
@@ -87,8 +89,12 @@ function CompetitionForm({ initial, onSubmit }: { initial: Values; onSubmit: (va
       <div className="sm:col-span-2">
         <Input label="Executor" hint="Who runs the scoring. Printed on result sheets. Leave empty to use the organizer." value={values.executor} onChange={set('executor')} />
       </div>
-      <NamePicker label="Chief of Adjudicator" value={values.chiefOfAdjudicator} names={choices?.chiefsOfAdjudicator ?? []} onChange={set('chiefOfAdjudicator')} hint="Printed on every event report, result sheet and certificate of this competition. Chosen from the Chairperson of Adjudicators accounts." />
+      <NamePicker label="Compere" value={values.compere} names={choices?.comperes ?? []} onChange={set('compere')} hint="Chosen from the Compere accounts." />
       <NamePicker label="Scrutineer" value={values.scrutineer} names={choices?.scrutineers ?? []} onChange={set('scrutineer')} hint="Printed on every event report, result sheet and certificate of this competition. Chosen from the Scrutineer accounts." />
+      <div className="sm:col-span-2">
+        <Input label="Disc Jockey" value={values.discJockey} onChange={set('discJockey')} />
+      </div>
+      <NamePicker label="Chief of Adjudicator" value={values.chiefOfAdjudicator} names={choices?.chiefsOfAdjudicator ?? []} onChange={set('chiefOfAdjudicator')} hint="Printed on every event report, result sheet and certificate of this competition. Chosen from the Chairperson of Adjudicators accounts." />
       <div className="sm:col-span-2">
         <Input label="Venue" required value={values.venue} onChange={set('venue')} error={errors.venue} />
       </div>
@@ -218,13 +224,15 @@ export function CompetitionDialog({
                 executor: competition.executor ?? '',
                 scrutineer: competition.scrutineer ?? '',
                 chiefOfAdjudicator: competition.chiefOfAdjudicator ?? '',
+                compere: competition.compere ?? '',
+                discJockey: competition.discJockey ?? '',
                 entryDeadline: competition.entryDeadline ?? '',
                 feeDeadline: competition.feeDeadline ?? '',
                 image: competition.image ?? '',
                 paymentRequired: competition.paymentRequired,
                 holdResults: competition.holdResults ?? false,
               }
-            : { name: '', date: '', venue: '', organizer: '', executor: '', scrutineer: '', chiefOfAdjudicator: '', entryDeadline: '', feeDeadline: '', image: '', paymentRequired: true, holdResults: false }
+            : { name: '', date: '', venue: '', organizer: '', executor: '', scrutineer: '', chiefOfAdjudicator: '', compere: '', discJockey: '', entryDeadline: '', feeDeadline: '', image: '', paymentRequired: true, holdResults: false }
         }
         onSubmit={submit}
       />

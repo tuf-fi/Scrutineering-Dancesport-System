@@ -29,6 +29,8 @@ export interface Competition {
   // Printed on the event reports: names picked from the Scrutineer and Chairperson of Adjudicators accounts, kept as text so they stay if an account is deleted
   scrutineer?: string
   chiefOfAdjudicator?: string
+  compere?: string
+  discJockey?: string
   // YYYY-MM-DD; after these the secretariat is warned that an entry is late or unpaid
   entryDeadline?: string | null
   feeDeadline?: string | null
@@ -83,6 +85,8 @@ export interface Event {
   discipline: Discipline
   dances: Dance[]
   isSolo: boolean
+  // Two dancers like a couple, but entered as a duo; isSolo is false
+  isDuo?: boolean
   // A missing kind is a standard event
   kind?: EventKind
   // The province a closed event is open to
@@ -485,8 +489,12 @@ export interface ScheduleItem {
 // One line of the running order: a round, a break or the awarding
 export interface ProgramRow {
   slotId: Id
-  // 1 is first
+  // The place in the line-up, 1 is first; what moving and "after line" count
   sequence: number
+  // The sequence number the program shows: lines danced together share one
+  number: number
+  // Danced together with the line above: same number, same start, same minutes
+  together: boolean
   kind: ProgramKind
   // "HH:MM" on the 24 hour clock; null until the secretariat sets the start time
   startTime: string | null
@@ -545,8 +553,11 @@ export interface RoundSetRow {
 }
 
 export interface ProgramSlotInput {
+  // On a group of lines danced together, sets the minutes of all of them
   minutes?: number
   label?: string
+  // Dance this round together with the line above it, or apart from it
+  together?: boolean
 }
 
 // Two-step sign-in for the signed-in staff member
@@ -1374,12 +1385,15 @@ export interface EventReportRound {
 export interface OfficialChoices {
   scrutineers: string[]
   chiefsOfAdjudicator: string[]
+  comperes: string[]
 }
 
 export interface EventReport {
   competition: { name: string; date: string; venue: string; organizer: string; executor: string }
   scrutineer: string
   chiefOfAdjudicator: string
+  compere: string
+  discJockey: string
   adjudicators: Array<{ letter: string; name: string }>
   // The final first, then each earlier round from the latest back: who was placed or cut in it
   listing: Array<{ roundType: RoundType; isFinal: boolean; rows: EventReportPlaced[] }>
