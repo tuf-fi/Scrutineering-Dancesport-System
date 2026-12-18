@@ -11,6 +11,7 @@ import { useAnnouncements, useCompetitions, useCompetitionRounds, useProgram, us
 import { cn } from '../../lib/cn.ts'
 import { ROUND_TYPE_LABEL, eventDanceNames, ordinal } from '../../lib/format.ts'
 import { AccountMenu } from '../../app/layouts/AccountMenu.tsx'
+import { StopImitating } from '../../app/layouts/ImitateRole.tsx'
 import { NotificationBell } from '../../app/layouts/NotificationBell.tsx'
 import { useSignOut } from '../../app/useSignOut.ts'
 import { useAuth } from '../../stores/auth.ts'
@@ -637,6 +638,7 @@ export function CompereHome() {
       <FullScreenButton onClick={fullscreen} />
       <span aria-hidden className="mx-2 h-6 w-px bg-white/10" />
       <NotificationBell />
+      <StopImitating />
       {user && <AccountMenu name={user.name} profile={{ to: '/account', label: 'My account' }} onSignOut={signOut} />}
     </div>
   </nav>  )

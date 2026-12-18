@@ -11,8 +11,10 @@ import { SignatureSection } from './SignatureSection.tsx'
 // until it is saved: on their first sign-in, and for an account made before signatures existed. Everyone else goes straight in.
 export function SignatureGate({ children }: { children: ReactNode }) {
   const role = useAuth((s) => s.user?.role)
+  const dev = useAuth((s) => s.user?.dev === true)
   const signOut = useSignOut(STAFF_SIGN_IN)
-  const signs = signsResults(role)
+  // The Dev account never signs anything
+  const signs = signsResults(role) && !dev
   const mine = useMySignature(signs)
 
   if (!signs) return <>{children}</>

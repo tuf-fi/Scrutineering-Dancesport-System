@@ -8,15 +8,17 @@ import { ConnectionStatus } from '../../components/ConnectionStatus.tsx'
 import { NotificationBell } from './NotificationBell.tsx'
 import { useScrollActive } from '../../hooks/useScrollActive.ts'
 import { cn } from '../../lib/cn.ts'
-import { ROLE_LABEL } from '../../lib/format.ts'
 import { useConnection } from '../../stores/connection.ts'
 import { useAuth } from '../../stores/auth.ts'
 import { STAFF_SIGN_IN, type NavItem } from '../nav.ts'
 import { useSignOut } from '../useSignOut.ts'
+import { roleText } from '../imitate.ts'
+import { ImitateRole } from './ImitateRole.tsx'
 
 // Phones and tablets: a slim black bar, and the same grouped sections as the laptop sidebar in a drawer from the right
 export function MobileNav({ items }: { items: NavItem[] }) {
   const user = useAuth((s) => s.user)
+  const imitating = useAuth((s) => s.imitating)
   const signOut = useSignOut(STAFF_SIGN_IN)
   const [open, setOpen] = useState(false)
   const online = useConnection((s) => s.online)
@@ -63,9 +65,10 @@ export function MobileNav({ items }: { items: NavItem[] }) {
               <Avatars names={[user.name]} size="lg" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-small font-semibold text-neutral-900">{user.name}</span>
-                <span className="truncate text-xs text-neutral-500">{(user.dev ? 'Dev' : ROLE_LABEL[user.role])}</span>
+                <span className="truncate text-xs text-neutral-500">{roleText(user.dev, imitating, user.role)}</span>
               </span>
             </Link>
+            <ImitateRole />
             <nav ref={navRef} aria-label="Sections" className="no-scrollbar flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
               {groups.map((group, i) => (
                 <div key={group.label || i} role="group" aria-label={group.label || undefined} className="flex flex-col gap-0.5">

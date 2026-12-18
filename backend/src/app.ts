@@ -30,6 +30,9 @@ import { MAX_PHOTO, floorRounds, pictureVersion } from './services/shared.ts'
 import { registerSeo } from './seo.ts'
 import { SITE_IMAGE_KEYS } from './services/site.ts'
 
+// Thrown to undo what the Dev account just tried
+class RolledBack extends Error {}
+
 export interface AppDeps {
   config: Config
   sqlite: Sqlite
@@ -345,7 +348,21 @@ export async function buildApp({ config, sqlite, db, hub: givenHub, mailer = cre
     try {
       allowed(route.access, ctx)
       if (route.write) pauseWhileOffline(ctx, name, route.access)
-      const data = route.write ? sqlite.transaction(() => route.run(ctx, args))() : route.run(ctx, args)
+      // The Dev account tries things out: the change runs and answers like any other, then is rolled back, so nothing it does is kept
+      const trying = route.write && ctx.user?.dev === true
+      let data: unknown
+      if (trying) {
+        try {
+          sqlite.transaction(() => {
+            data = route.run(ctx, args)
+            throw new RolledBack()
+          })()
+        } catch (error) {
+          if (!(error instanceof RolledBack)) throw error
+        }
+        return { data: data ?? null }
+      }
+      data = route.write ? sqlite.transaction(() => route.run(ctx, args))() : route.run(ctx, args)
       // Only after the change is saved do other screens hear about it
       for (const task of deferred) {
         try {

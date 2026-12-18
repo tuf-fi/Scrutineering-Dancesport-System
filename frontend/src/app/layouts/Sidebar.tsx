@@ -5,7 +5,7 @@ import { Avatars } from '../../components/Avatars.tsx'
 import logo from '../../assets/logo.png'
 import { Brand } from '../../components/Brand.tsx'
 import { cn } from '../../lib/cn.ts'
-import { ROLE_LABEL } from '../../lib/format.ts'
+import type { Role } from '@bis/shared'
 import { useScrollActive } from '../../hooks/useScrollActive.ts'
 import { useMyNotifications } from '../../hooks/index.ts'
 import { useAuth } from '../../stores/auth.ts'
@@ -13,6 +13,8 @@ import { useConnection } from '../../stores/connection.ts'
 import { useUi } from '../../stores/ui.ts'
 import { STAFF_SIGN_IN, type NavItem } from '../nav.ts'
 import { useSignOut } from '../useSignOut.ts'
+import { roleText } from '../imitate.ts'
+import { ImitateRole } from './ImitateRole.tsx'
 
 // A label that appears beside an icon when the sidebar is collapsed
 function Tip({ children }: { children: string }) {
@@ -120,7 +122,7 @@ function NotificationsRow({ collapsed }: { collapsed: boolean }) {
 }
 
 // The signed-in person: a card that opens their account page, where they can change their name and password
-function AccountLink({ user }: { user: NonNullable<ReturnType<typeof useAuth.getState>['user']> }) {
+function AccountLink({ user, imitating }: { user: NonNullable<ReturnType<typeof useAuth.getState>['user']>; imitating: Role | null }) {
   return (
     <NavLink
       to="/account"
@@ -134,7 +136,7 @@ function AccountLink({ user }: { user: NonNullable<ReturnType<typeof useAuth.get
       <Avatars names={[user.name]} size="lg" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-small font-semibold text-neutral-900">{user.name}</span>
-        <span className="truncate text-xs text-neutral-500">{(user.dev ? 'Dev' : ROLE_LABEL[user.role])}</span>
+        <span className="truncate text-xs text-neutral-500">{roleText(user.dev, imitating, user.role)}</span>
       </span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-neutral-300 transition-colors group-hover:text-neutral-500" strokeWidth={1.75} />
     </NavLink>
@@ -143,6 +145,7 @@ function AccountLink({ user }: { user: NonNullable<ReturnType<typeof useAuth.get
 
 export function Sidebar({ items }: { items: NavItem[] }) {
   const user = useAuth((s) => s.user)
+  const imitating = useAuth((s) => s.imitating)
   const collapsed = useUi((s) => s.sidebarCollapsed)
   const toggle = useUi((s) => s.toggleSidebar)
   const signOut = useSignOut(STAFF_SIGN_IN)
@@ -196,7 +199,7 @@ export function Sidebar({ items }: { items: NavItem[] }) {
           </div>
           <NavLink to="/account" aria-label="My account" className="group relative rounded-full focus-visible:outline-2 focus-visible:outline-gold-500">
             <Avatars names={[user.name]} />
-            <Tip>{`${user.name} · ${(user.dev ? 'Dev' : ROLE_LABEL[user.role])}`}</Tip>
+            <Tip>{`${user.name} · ${roleText(user.dev, imitating, user.role)}`}</Tip>
           </NavLink>
         </div>
       ) : (
@@ -205,7 +208,8 @@ export function Sidebar({ items }: { items: NavItem[] }) {
             <Brand size="md" plate={false} />
             <div className="absolute right-3 top-3 text-white/70 [&_button:hover]:bg-white/10 [&_button:hover]:text-white">{toggleButton}</div>
           </div>
-          <AccountLink user={user} />
+          <AccountLink user={user} imitating={imitating} />
+          <ImitateRole />
         </div>
       )}
 

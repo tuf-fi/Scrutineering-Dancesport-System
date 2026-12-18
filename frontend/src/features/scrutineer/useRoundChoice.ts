@@ -23,7 +23,7 @@ export function useRoundChoice(pin = false, filters = false) {
   const plan = usePlanRounds()
   const tried = useRef('')
   // Only the competition running now gets its rounds planned, not one picked from the past
-  const mayPlan = (role === Role.Scrutineer || role === Role.Chairperson) && competitionId === now.competitionId
+  const mayPlan = (role === Role.Scrutineer || role === Role.Chairperson || role === Role.Admin) && competitionId === now.competitionId
   useEffect(() => {
     if (!mayPlan || !competitionId || !events.data || !entries.data || !rounds.data) return
     const planned = new Set(rounds.data.map((r) => r.eventId))
@@ -84,8 +84,8 @@ export function useRoundChoice(pin = false, filters = false) {
     setRoundId: (id: string) => change({ round: id }),
     competitions,
     setCompetitionId: (id: string) => change({ competition: id, round: null }),
-    // The admin does not run or approve rounds, only publishes them; the chairperson can do everything else the scrutineer can
-    readOnly: role === Role.Admin,
+    // The admin can run rounds like the scrutineer, and is the one who publishes them
+    readOnly: false,
     isAdmin: role === Role.Admin,
     isChairperson: role === Role.Chairperson,
   }

@@ -28,6 +28,12 @@ describe('rounds dashboard', () => {
 })
 
 describe('heats', () => {
+  it('gives the admin the same controls as the scrutineer', async () => {
+    renderApp('/scrutineer/heats', Role.Admin, admin)
+    await waitFor(() => expect(bodyRows()[0]).toHaveTextContent(/\d/))
+    expect(screen.getByRole('button', { name: 'Split evenly' })).toBeEnabled()
+  })
+
   it('splits a round evenly into heats and saves them, and keeps the chairperson out', async () => {
     renderApp('/scrutineer/heats', Role.Scrutineer, scrutineer)
     await waitFor(() => expect(bodyRows()[0]).toHaveTextContent(/\d/))

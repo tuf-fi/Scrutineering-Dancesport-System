@@ -1,5 +1,5 @@
 import { Role, RoundType, listedInBicolAthletes, type AdjudicatorAssignment, type CompetitorHistoryLine, type MedalAward, type PaymentStatus, type RankingFilter } from '@bis/shared'
-import { and, asc, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, lte, ne, notInArray, sql } from 'drizzle-orm'
 import { found, type Ctx } from '../core/context.ts'
 import * as t from '../db/schema.ts'
 import {
@@ -279,7 +279,7 @@ export const reads = {
     ctx.db
       .select({ id: t.auditLog.id, actorId: t.auditLog.actorId, action: t.auditLog.action, target: t.auditLog.target, at: t.auditLog.at })
       .from(t.auditLog)
-      .where(typeof actorId === 'string' && actorId ? eq(t.auditLog.actorId, actorId) : undefined)
+      .where(and(typeof actorId === 'string' && actorId ? eq(t.auditLog.actorId, actorId) : undefined, notInArray(t.auditLog.actorId, ctx.db.select({ id: t.staffUsers.id }).from(t.staffUsers).where(eq(t.staffUsers.hidden, true)))))
       .orderBy(desc(t.auditLog.at))
       .limit(500)
       .all()

@@ -14,13 +14,14 @@ import { Sidebar } from './Sidebar.tsx'
 // Smaller screens: a black top bar with a menu drawer holding the same sections.
 export function StaffLayout() {
   const user = useAuth((s) => s.user)
+  const imitating = useAuth((s) => s.imitating)
   const collapsed = useUi((s) => s.sidebarCollapsed)
   const desktop = useMediaQuery('(min-width: 1024px)')
   // The fees page uses the whole width; the other screens stay in a readable column
   const { pathname } = useLocation()
   const wide = ['/admin/fees', '/admin/points', '/account'].some((p) => pathname.startsWith(p))
   if (!user) return null
-  const items = user.dev ? devNav : staffNav[user.role as StaffRole] ?? (user.role === Role.Compere ? compereNav : user.role === Role.Barker ? barkerNav : [])
+  const items = user.dev && !imitating ? devNav : staffNav[user.role as StaffRole] ?? (user.role === Role.Compere ? compereNav : user.role === Role.Barker ? barkerNav : [])
 
   return (
     <div
