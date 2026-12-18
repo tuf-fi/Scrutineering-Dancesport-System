@@ -1,5 +1,5 @@
 import type { StaffUser, TotpSetup, TotpStatus } from '@bis/shared'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { checkSecondStep, saveSecondStep } from '../auth/signin.ts'
 import { decryptSecret, encryptSecret } from '../auth/vault.ts'
 import { hashPassword, verifyPassword } from '../auth/password.ts'
@@ -83,7 +83,7 @@ export const security = {
 
   // For someone who lost their phone and their recovery codes: it goes off, and they are signed out everywhere
   resetTotp(ctx: Ctx, id: string): void {
-    const row = found(ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, String(id))).get(), 'Staff account')
+    const row = found(ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.id, String(id)), eq(t.staffUsers.hidden, false))).get(), 'Staff account')
     if (!row.totpEnabled) return fail('Two-step sign-in is not on for this account.', 409)
     ctx.db.update(t.staffUsers).set({ totpEnabled: false, totpSecret: null, totpLastStep: 0, totpRecovery: [] }).where(eq(t.staffUsers.id, row.id)).run()
     bumpSessionVersion(ctx, 'staff', row.id)

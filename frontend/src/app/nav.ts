@@ -135,6 +135,13 @@ export const barkerNav: NavItem[] = [
 ]
 
 
+// The developer account: the admin's menu plus every other staff screen, each once
+export const devNav: NavItem[] = (() => {
+  const all = [...staffNav.admin, ...staffNav.scrutineer, ...staffNav.secretariat, ...staffNav.chairperson, ...compereNav, ...barkerNav]
+  const seen = new Set<string>()
+  return all.filter((i) => !seen.has(i.to) && !seen.has(i.label + i.group) && seen.add(i.to) && seen.add(i.label + i.group))
+})()
+
 // Staff and adjudicators sign in here; it is not linked from any public page
 export const STAFF_SIGN_IN = '/staff-access'
 

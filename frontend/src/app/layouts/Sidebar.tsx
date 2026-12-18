@@ -134,7 +134,7 @@ function AccountLink({ user }: { user: NonNullable<ReturnType<typeof useAuth.get
       <Avatars names={[user.name]} size="lg" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-small font-semibold text-neutral-900">{user.name}</span>
-        <span className="truncate text-xs text-neutral-500">{ROLE_LABEL[user.role]}</span>
+        <span className="truncate text-xs text-neutral-500">{(user.dev ? 'Dev' : ROLE_LABEL[user.role])}</span>
       </span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-neutral-300 transition-colors group-hover:text-neutral-500" strokeWidth={1.75} />
     </NavLink>
@@ -196,7 +196,7 @@ export function Sidebar({ items }: { items: NavItem[] }) {
           </div>
           <NavLink to="/account" aria-label="My account" className="group relative rounded-full focus-visible:outline-2 focus-visible:outline-gold-500">
             <Avatars names={[user.name]} />
-            <Tip>{`${user.name} · ${ROLE_LABEL[user.role]}`}</Tip>
+            <Tip>{`${user.name} · ${(user.dev ? 'Dev' : ROLE_LABEL[user.role])}`}</Tip>
           </NavLink>
         </div>
       ) : (

@@ -63,7 +63,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
               <Avatars names={[user.name]} size="lg" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-small font-semibold text-neutral-900">{user.name}</span>
-                <span className="truncate text-xs text-neutral-500">{ROLE_LABEL[user.role]}</span>
+                <span className="truncate text-xs text-neutral-500">{(user.dev ? 'Dev' : ROLE_LABEL[user.role])}</span>
               </span>
             </Link>
             <nav ref={navRef} aria-label="Sections" className="no-scrollbar flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">

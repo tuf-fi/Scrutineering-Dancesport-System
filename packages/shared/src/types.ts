@@ -429,6 +429,8 @@ export interface SessionUser {
   id: Id
   name: string
   role: Role
+  // The developer account: opens every staff screen
+  dev?: true
   // Adjudicators only: their letter on the panel
   letter?: string
   // Sign-up only: a confirmation link was emailed to the new account

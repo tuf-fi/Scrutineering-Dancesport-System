@@ -670,6 +670,8 @@ export const staffUsers = sqliteTable('staff_users', {
   signature: text('signature'),
   passwordHash: text('password_hash').notNull(),
   disabled: integer('disabled', { mode: 'boolean' }).notNull().default(false),
+  // The developer account: never listed or edited under Staff accounts, and it can open every staff screen
+  hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
   // A signed token carries the version it was made at; raising it signs the person out everywhere
   sessionVersion: integer('session_version').notNull().default(0),
   // Two-step sign-in: the shared secret of an authenticator app (base32). It is only asked for once totpEnabled is set,

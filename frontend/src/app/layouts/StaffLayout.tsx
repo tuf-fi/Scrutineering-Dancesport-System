@@ -6,7 +6,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.ts'
 import { cn } from '../../lib/cn.ts'
 import { useAuth } from '../../stores/auth.ts'
 import { useUi } from '../../stores/ui.ts'
-import { barkerNav, compereNav, staffNav, type StaffRole } from '../nav.ts'
+import { barkerNav, compereNav, devNav, staffNav, type StaffRole } from '../nav.ts'
 import { MobileNav } from './MobileNav.tsx'
 import { Sidebar } from './Sidebar.tsx'
 
@@ -20,7 +20,7 @@ export function StaffLayout() {
   const { pathname } = useLocation()
   const wide = ['/admin/fees', '/admin/points', '/account'].some((p) => pathname.startsWith(p))
   if (!user) return null
-  const items = staffNav[user.role as StaffRole] ?? (user.role === Role.Compere ? compereNav : user.role === Role.Barker ? barkerNav : [])
+  const items = user.dev ? devNav : staffNav[user.role as StaffRole] ?? (user.role === Role.Compere ? compereNav : user.role === Role.Barker ? barkerNav : [])
 
   return (
     <div

@@ -51,6 +51,16 @@ describe('route guards', () => {
     expect(router.state.location.pathname).toBe('/scrutineer/live')
   })
 
+  it('lets the dev account into the announcer screen, which an ordinary admin cannot open', async () => {
+    useAuth.setState({ user: { id: 'test-dev', name: 'Dev', role: Role.Admin, dev: true } })
+    const router = renderAt('/compere')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/compere'))
+    cleanup()
+    signedInAs(Role.Admin)
+    const other = renderAt('/compere')
+    await waitFor(() => expect(other.state.location.pathname).toBe('/admin/competitions'))
+  })
+
   it('shows the connection in the staff top bar only when the server cannot be reached', async () => {
     signedInAs(Role.Admin)
     renderAt('/admin')

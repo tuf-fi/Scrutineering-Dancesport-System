@@ -335,13 +335,13 @@ export function deleteImpact(ctx: Ctx, kind: DeleteKind, id: string): DeleteImpa
     }
   }
   if (kind === 'staff') {
-    const row = one('SELECT name, role, disabled FROM staff_users WHERE id = ?')
+    const row = one('SELECT name, role, disabled FROM staff_users WHERE id = ? AND hidden = 0')
     if (!row) return fail('Staff account not found.', 404)
     if (count(ctx, 'results WHERE approved_by = ?', id) > 0) {
       const name = String((one('SELECT name FROM staff_users WHERE id = ?') as Row).name)
       return { ...base, name, items: [], blocked: `${name} approved results, and their name is printed on those sheets. Disable the account instead.` }
     }
-    const admins = count(ctx, "staff_users WHERE role = 'admin' AND disabled = 0")
+    const admins = count(ctx, "staff_users WHERE role = 'admin' AND disabled = 0 AND hidden = 0")
     const blocked = id === user.id ? "You can't delete your own account." : row.role === Role.Admin && admins === 1 ? 'There must be at least one admin.' : null
     return { ...base, name: String(row.name), blocked, items: [] }
   }

@@ -272,7 +272,7 @@ export const reads = {
       .sort((a, b) => b.competitionDate.localeCompare(a.competitionDate) || a.eventNumber - b.eventNumber)
   },
 
-  getStaffUsers: (ctx: Ctx) => ctx.db.select().from(t.staffUsers).orderBy(desc(sql`rowid`)).all().map(toStaff),
+  getStaffUsers: (ctx: Ctx) => ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.hidden, false)).orderBy(desc(sql`rowid`)).all().map(toStaff),
 
   // The latest 500 entries, or the latest 500 of one account, so a quiet account's activity is never pushed out by others
   getAuditLog: (ctx: Ctx, actorId?: string) =>

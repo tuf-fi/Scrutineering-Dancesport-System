@@ -50,7 +50,7 @@ export function staffSession(ctx: Ctx, username: string, password: string, code?
     if (!used.ok) return fail('That code is not right.', 401)
     saveSecondStep(ctx, row, used)
   }
-  return { id: row.id, name: row.name, role: row.role }
+  return { id: row.id, name: row.name, role: row.role, ...(row.hidden ? { dev: true as const } : {}) }
 }
 
 const UNKNOWN_PIN = "That PIN isn't recognised. Check your PIN card and try again."
@@ -167,7 +167,7 @@ export function resolveSession(ctx: Ctx, given: Pick<SessionUser, 'id' | 'role'>
   const version = claims.sv ?? 0
   if (STAFF_ROLES.includes(claims.role)) {
     const row = ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, claims.id)).get()
-    return row && !row.disabled && row.sessionVersion === version ? { id: row.id, name: row.name, role: row.role } : null
+    return row && !row.disabled && row.sessionVersion === version ? { id: row.id, name: row.name, role: row.role, ...(row.hidden ? { dev: true as const } : {}) } : null
   }
   if (claims.role === Role.Adjudicator) {
     const row = ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, claims.id)).get()

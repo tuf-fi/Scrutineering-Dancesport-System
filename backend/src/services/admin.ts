@@ -19,7 +19,7 @@ function staffRole(role: unknown): Role {
 }
 
 const adminCount = (ctx: Ctx) =>
-  ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.role, Role.Admin), eq(t.staffUsers.disabled, false))).all().length
+  ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.role, Role.Admin), eq(t.staffUsers.disabled, false), eq(t.staffUsers.hidden, false))).all().length
 
 // The events in an age group whose first round has started, so what the group meant is part of their record
 function startedEventIds(ctx: Ctx, ageGroup: string): Set<string> {
@@ -54,7 +54,7 @@ export const admin = {
   // Names of the Scrutineer and Chairperson of Adjudicators accounts, for the competition form; the competition keeps the chosen name as text
   getOfficialChoices(ctx: Ctx): OfficialChoices {
     const names = (role: 'scrutineer' | 'chairperson' | 'compere') =>
-      ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(and(eq(t.staffUsers.role, role), eq(t.staffUsers.disabled, false))).orderBy(t.staffUsers.name).all().map((r) => r.name)
+      ctx.db.select({ name: t.staffUsers.name }).from(t.staffUsers).where(and(eq(t.staffUsers.role, role), eq(t.staffUsers.disabled, false), eq(t.staffUsers.hidden, false))).orderBy(t.staffUsers.name).all().map((r) => r.name)
     return { scrutineers: names('scrutineer'), chiefsOfAdjudicator: names('chairperson'), comperes: names('compere') }
   },
 
@@ -252,7 +252,7 @@ export const admin = {
   },
 
   updateStaffUser(ctx: Ctx, id: string, input: { name: string; role: Role; photo?: string }): StaffUser {
-    const user = found(ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, id)).get(), 'Staff account')
+    const user = found(ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.id, id), eq(t.staffUsers.hidden, false))).get(), 'Staff account')
     const name = clean(input?.name)
     if (!name) return fail('Enter a name.')
     const role = staffRole(input.role)
@@ -267,7 +267,7 @@ export const admin = {
   },
 
   deleteStaffUser(ctx: Ctx, id: string, cascade?: boolean): { id: string } {
-    const user = found(ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, id)).get(), 'Staff account')
+    const user = found(ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.id, id), eq(t.staffUsers.hidden, false))).get(), 'Staff account')
     confirmCascade(ctx, 'staff', id, cascade)
     keepMissingOfficials(ctx.db)
     removeCascade(ctx, 'staff', id)
@@ -280,14 +280,14 @@ export const admin = {
     if (kind !== 'staff' && kind !== 'adjudicator') return fail('Choose staff or an adjudicator.')
     const name =
       kind === 'staff'
-        ? found(ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, String(id))).get(), 'Staff account').name
+        ? found(ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.id, String(id)), eq(t.staffUsers.hidden, false))).get(), 'Staff account').name
         : found(ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, String(id))).get(), 'Adjudicator').name
     bumpSessionVersion(ctx, kind, String(id))
     record(ctx.db, actor(ctx).id, 'Signed out everywhere', name)
   },
 
   resetStaffPassword(ctx: Ctx, id: string): { tempPassword: string } {
-    const user = found(ctx.db.select().from(t.staffUsers).where(eq(t.staffUsers.id, id)).get(), 'Staff account')
+    const user = found(ctx.db.select().from(t.staffUsers).where(and(eq(t.staffUsers.id, id), eq(t.staffUsers.hidden, false))).get(), 'Staff account')
     const tempPassword = temporaryPassword()
     ctx.db.update(t.staffUsers).set({ passwordHash: hashPassword(tempPassword) }).where(eq(t.staffUsers.id, id)).run()
     bumpSessionVersion(ctx, 'staff', id)
