@@ -494,7 +494,7 @@ export const deleteStaffUser = (actorId: string, id: string, cascade?: boolean) 
     return { id }
   })
 
-export const updateAdjudicator = (actorId: string, id: string, input: { name: string; letter?: string; photo?: string }) =>
+export const updateAdjudicator = (actorId: string, id: string, input: { name: string; letter?: string; photo?: string; counted?: boolean }) =>
   settle<Adjudicator>(() => {
     const adjudicator = found(adjudicators.find((a) => a.id === id), 'Adjudicator')
     const name = input.name.trim()
@@ -507,6 +507,7 @@ export const updateAdjudicator = (actorId: string, id: string, input: { name: st
     adjudicator.name = name
     adjudicator.letter = letter
     adjudicator.photo = photo
+    if (input.counted !== undefined) adjudicator.counted = input.counted
     adjudicators.sort((a, b) => compareLetters(a.letter, b.letter))
     record(actorId, 'Edited adjudicator', `${adjudicator.letter} ${name}`)
     return adjudicator
@@ -540,7 +541,7 @@ export const revokeSessions = (actorId: string, kind: AccountKind, id: string) =
     record(actorId, 'Signed out everywhere', `${kind} ${id}`)
   })
 
-export const createAdjudicator = (actorId: string, input: { name: string; letter: string; photo: string }) =>
+export const createAdjudicator = (actorId: string, input: { name: string; letter: string; photo: string; counted?: boolean }) =>
   settle<Adjudicator>(() => {
     const letter = input.letter.toUpperCase()
     const name = input.name.trim()
@@ -548,7 +549,7 @@ export const createAdjudicator = (actorId: string, input: { name: string; letter
     if (!isAdjudicatorLetter(letter)) throw new Error('Use a letter from A to Z, or two or three such as AA.')
     if (!input.photo) throw new Error('Add a photo.')
     if (adjudicators.some((a) => a.letter === letter)) throw new Error(`Letter ${letter} is already taken.`)
-    const adjudicator: Adjudicator = { id: `adj-${letter.toLowerCase()}`, name, letter, photo: input.photo }
+    const adjudicator: Adjudicator = { id: `adj-${letter.toLowerCase()}`, name, letter, photo: input.photo, counted: input.counted !== false }
     adjudicators.push(adjudicator)
     adjudicators.sort((a, b) => compareLetters(a.letter, b.letter))
     record(actorId, 'Added adjudicator', `${letter} ${name}`)

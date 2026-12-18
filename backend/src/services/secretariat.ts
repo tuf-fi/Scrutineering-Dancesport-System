@@ -349,7 +349,7 @@ export const secretariat = {
     const result: ImportResult = { created: 0, skipped: [] }
     const teams = ctx.db.select().from(t.teams).where(isNull(t.teams.retiredAt)).all()
     ;(Array.isArray(rows) ? rows : []).forEach((row, i) => {
-      const line = i + 2
+      const line = typeof row?.line === 'number' ? row.line : i + 2
       const team = teams.find((c) => c.name.toLowerCase() === clean(row?.teamName).toLowerCase())
       if (!team) return void result.skipped.push({ line, reason: `Unknown team "${clean(row?.teamName)}".` })
       let names: string[]

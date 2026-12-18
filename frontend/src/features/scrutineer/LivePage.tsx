@@ -170,6 +170,7 @@ function Board({ row, final, select, competitionId, canRedance }: { row: RoundRo
               <li key={s.adjudicatorId} className="flex items-center gap-x-3 gap-y-2 border-b border-white/10 py-3.5 last:border-b-0 sm:gap-x-4">
                 <span className="w-4 shrink-0 font-mono text-xs tabular-nums text-white/40">{person?.letter ?? '?'}</span>
                 <span className={`min-w-0 flex-1 truncate text-body ${state.name}`}>{person?.name ?? s.adjudicatorId}</span>
+                {s.counted === false && <span className="shrink-0 whitespace-nowrap rounded-full border border-white/20 px-2 py-0.5 text-xs text-brown-100">Not counted</span>}
                 <span className={`inline-flex shrink-0 items-center gap-1.5 text-small ${state.note}`}>
                   {time && <Check aria-hidden size={14} strokeWidth={2.5} className="text-success" />}
                   {state.label}

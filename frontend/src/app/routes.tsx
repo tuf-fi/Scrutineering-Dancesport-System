@@ -54,6 +54,7 @@ import { HeatListPage } from '../features/print/HeatListPage.tsx'
 import { PrintIndexPage } from '../features/print/PrintIndexPage.tsx'
 import { ProgramPrintPage } from '../features/print/ProgramPrintPage.tsx'
 import { PinCardsPage } from '../features/print/PinCardsPage.tsx'
+import { ProgramQrPrintPage } from '../features/print/ProgramQrPrintPage.tsx'
 import { MemberCardsPage } from '../features/print/MemberCardsPage.tsx'
 import { MyCardPage } from '../features/card/MyCardPage.tsx'
 import { CheckMemberPage } from '../features/public/CheckMemberPage.tsx'
@@ -324,6 +325,7 @@ export const routes: RouteObject[] = [
               { path: 'certificates/:eventId', element: <CertificatesPage /> },
               { path: 'blank-sheets/:eventId', element: <BlankSheetsPage /> },
               { path: 'pin-cards/:competitionId', element: <PinCardsPage /> },
+              { path: 'program-qr/:competitionId', element: <ProgramQrPrintPage /> },
               { path: 'member-cards/:kind', element: <MemberCardsPage /> },
             ],
           },

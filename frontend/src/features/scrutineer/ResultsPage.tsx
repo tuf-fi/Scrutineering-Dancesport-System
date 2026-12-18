@@ -89,13 +89,13 @@ export function ResultsPage() {
         <RoundSelect label="Event" rounds={list} value={roundId} onChange={setRoundId} />
         <ToolbarActions>
           {row && isFinal && !decided && status !== RoundStatus.Pending ? (
-            <Button className="rounded-lg" onClick={() => toast.info('The final results can be printed once the chairperson has approved them.')}>
+            <Button variant="secondary" className="rounded-lg" onClick={() => toast.info('The final results can be printed once the chairperson has approved them.')}>
               Print summary
               <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
             </Button>
           ) : row && status !== RoundStatus.Pending ? (
             <ButtonLink
-              className="rounded-lg"
+              variant="secondary" className="rounded-lg"
               to={row.recallNumber === null ? `/print/results/${row.eventId}` : `/print/recall/${row.eventId}?round=${roundId}`}
               target="_blank"
             >
@@ -103,7 +103,7 @@ export function ResultsPage() {
               <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
             </ButtonLink>
           ) : (
-            <Button className="rounded-lg" disabled>
+            <Button variant="secondary" className="rounded-lg" disabled>
               Print summary
               <ArrowUpRight aria-hidden size={16} strokeWidth={2} />
             </Button>
@@ -127,7 +127,7 @@ export function ResultsPage() {
             </Button>
           )}
           {isAdmin && approvedFinals + approvedEarlier > 0 && (
-            <Button variant="secondary" onClick={() => setPublishingAll(true)}>
+            <Button onClick={() => setPublishingAll(true)}>
               Publish all ({approvedFinals + (includeEarlier ? approvedEarlier : 0)})
             </Button>
           )}

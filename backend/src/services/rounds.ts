@@ -37,6 +37,7 @@ import {
   redanceMembers,
   freezeRound,
   roundAdjudicatorIds,
+  countedAdjudicatorIds,
   floorRounds,
   planFor,
   removedByEvent,
@@ -263,6 +264,7 @@ export const rounds = {
     ctx.defer(() => {
       ctx.hub.floor(roundId)
       ctx.hub.submissions(roundId, submissionSnapshot(ctx, roundId))
+      ctx.hub.alert([Role.Compere, Role.Barker], { title: 'Round on the floor', detail: `E${event.number} · ${round.type.replace(/_/g, ' ')}`, link: '/compere' })
     })
   },
 
@@ -363,16 +365,18 @@ function markingTask(ctx: Ctx, round: typeof t.rounds.$inferSelect): MarkingTask
 export function submissionSnapshot(ctx: Ctx, roundId: string): AdjudicatorSubmission[] {
   const round = getRoundRow(ctx, roundId)
   const panel = roundAdjudicatorIds(ctx, round)
+  const counted = new Set(countedAdjudicatorIds(ctx, round))
   const done = new Map(
     ctx.db.select().from(t.submissions).where(eq(t.submissions.roundId, roundId)).all().map((s) => [s.adjudicatorId, s.submittedAt]),
   )
   const live = round.status === 'marking'
   const clock = Date.now()
-  return panel.map((adjudicatorId) => {
+  return panel.map((adjudicatorId): AdjudicatorSubmission => {
+    const flag = counted.has(adjudicatorId) ? {} : { counted: false as const }
     const submittedAt = done.get(adjudicatorId) ?? null
-    if (submittedAt) return { roundId, adjudicatorId, status: SubmissionStatus.Submitted, submittedAt }
+    if (submittedAt) return { roundId, adjudicatorId, status: SubmissionStatus.Submitted, submittedAt, ...flag }
     const seen = live ? ctx.hub.lastSeen(adjudicatorId) : null
-    if (seen === null) return { roundId, adjudicatorId, status: SubmissionStatus.Waiting, submittedAt: null }
+    if (seen === null) return { roundId, adjudicatorId, status: SubmissionStatus.Waiting, submittedAt: null, ...flag }
     const quiet = clock - seen > QUIET_MS
     return {
       roundId,
@@ -381,6 +385,7 @@ export function submissionSnapshot(ctx: Ctx, roundId: string): AdjudicatorSubmis
       submittedAt: null,
       quietSince: quiet ? new Date(seen).toISOString() : null,
       holdingMarks: ctx.hub.holding(adjudicatorId) === roundId,
+      ...flag,
     }
   })
 }

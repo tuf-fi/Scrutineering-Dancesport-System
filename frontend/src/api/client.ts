@@ -190,9 +190,9 @@ export const confirmTotpSetup = (_actorId: string, code: string) => call<{ recov
 export const disableTotp = (_actorId: string, password: string, code: string) => call<void>('disableTotp', password, code)
 export const resetTotp = (_actorId: string, id: string) => call<void>('resetTotp', id)
 export const revokeSessions = (_actorId: string, kind: AccountKind, id: string) => call<void>('revokeSessions', kind, id)
-export const createAdjudicator = (_actorId: string, input: { name: string; letter: string; photo: string }) =>
+export const createAdjudicator = (_actorId: string, input: { name: string; letter: string; photo: string; counted?: boolean }) =>
   call<Adjudicator>('createAdjudicator', input)
-export const updateAdjudicator = (_actorId: string, id: string, input: { name: string; letter?: string; photo?: string }) =>
+export const updateAdjudicator = (_actorId: string, id: string, input: { name: string; letter?: string; photo?: string; counted?: boolean }) =>
   call<Adjudicator>('updateAdjudicator', id, input)
 export const deleteAdjudicator = (_actorId: string, id: string, cascade?: boolean) => call<{ id: string }>('deleteAdjudicator', id, cascade)
 export const generatePins = (_actorId: string, competitionId: string, adjudicatorId?: string) =>

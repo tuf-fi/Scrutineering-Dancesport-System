@@ -15,6 +15,15 @@ const E11 = 'comp-sorsogon-2026:e11'
 const sheetRows = () => screen.getAllByRole('row').slice(1)
 
 describe('printouts', () => {
+  it('prints a large program QR code with the competition name and the link below', async () => {
+    renderApp('/print/program-qr/comp-sorsogon-2026', Role.Scrutineer, staff)
+    const page = await screen.findByRole('article', { name: 'Program QR code' })
+    expect(await within(page).findByRole('img', { name: /^QR code for the program of / })).toBeInTheDocument()
+    expect(within(page).getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(within(page).getByText(/\/competitions\/comp-sorsogon-2026\/program$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument()
+  })
+
   it('prints the qualified list in the layout of the paper sheet', async () => {
     renderApp(`/print/recall/${E12}?round=${E12}:round_1`, Role.Scrutineer, staff)
     expect(await screen.findByRole('heading', { name: 'Qualified Solos for the semi-final' })).toBeInTheDocument()

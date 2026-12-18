@@ -276,6 +276,10 @@ export interface Adjudicator {
   letter: string
   // A picture of the adjudicator; a new adjudicator always has one
   photo?: string | null
+  // False when they mark for experience: their marks are never counted or shown in results. Missing means counted.
+  counted?: boolean
+  // Position in the order they were added, for sorting newest first; missing in sample data
+  added?: number
   // Deleted after marking: kept so past results show who marked; on no new panel, and the letter can be given again
   retired?: boolean
 }
@@ -338,6 +342,8 @@ export interface AdjudicatorSubmission {
   quietSince?: Timestamp | null
   // The phone has confirmed marks for this round saved on it that the server does not have yet
   holdingMarks?: boolean
+  // False for an adjudicator marking for experience; their marks are not counted. Missing means counted.
+  counted?: false
 }
 
 export interface Result {

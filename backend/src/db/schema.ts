@@ -228,6 +228,8 @@ export const adjudicators = sqliteTable(
     letter: text('letter').notNull(),
     // A picture of the adjudicator, as a data URL
     photo: text('photo'),
+    // False for an adjudicator who marks for experience: their marks are kept but never counted or shown in results
+    counted: integer('counted', { mode: 'boolean' }).notNull().default(true),
     // See staff_users: a new PIN sign-in raises it, so an adjudicator is signed in on one phone at a time
     sessionVersion: integer('session_version').notNull().default(0),
     // Set when deleted after marking: the row stays so past results keep their letter, name and marks, and the letter can be used again
@@ -249,6 +251,7 @@ export const roundAdjudicators = sqliteTable(
       .references(() => adjudicators.id),
     letter: text('letter').notNull(),
     name: text('name').notNull(),
+    counted: integer('counted', { mode: 'boolean' }).notNull().default(true),
   },
   (t) => [primaryKey({ columns: [t.roundId, t.adjudicatorId] })],
 )

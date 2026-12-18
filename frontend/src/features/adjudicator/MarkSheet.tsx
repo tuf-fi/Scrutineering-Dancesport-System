@@ -201,7 +201,6 @@ export function MarkSheet({ task, next, initial = {}, onChange, onSubmit, busy =
           setSignature(null)
           setStep('review')
         }}
-        className={compact ? undefined : 'rounded-none'}
         title={sign ? (step === 'review' ? (isFinal ? 'Review your placings' : 'Review your selection') : 'Sign to finalize') : confirm.title}
         description={sign ? (step === 'review' ? 'Check the numbers. You cannot change them once they are sent.' : 'Your signature finalizes your marks for this round.') : confirm.description}
         actions={
@@ -209,7 +208,7 @@ export function MarkSheet({ task, next, initial = {}, onChange, onSubmit, busy =
             <Button
               variant="secondary"
               {...(compact ? {} : { size: 'lg' as const })}
-              className={compact ? 'flex-1 whitespace-nowrap' : 'flex-1 whitespace-nowrap rounded-none'}
+              className="flex-1 whitespace-nowrap"
               onClick={() => {
                 if (sign && step === 'sign') {
                   setStep('review')
@@ -224,7 +223,7 @@ export function MarkSheet({ task, next, initial = {}, onChange, onSubmit, busy =
             </Button>
             <Button
               {...(compact ? {} : { size: 'lg' as const })}
-              className={compact ? 'flex-[2] whitespace-nowrap' : 'flex-[2] whitespace-nowrap rounded-none'}
+              className="flex-[2] whitespace-nowrap"
               disabled={busy || (sign && step === 'sign' && !signature)}
               onClick={() => {
                 if (sign && step === 'review') return setStep('sign')

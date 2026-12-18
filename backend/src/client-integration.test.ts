@@ -93,7 +93,7 @@ describe('every role, using the functions the screens call', () => {
     useDevice('secretariat')
     await client.signInStaff('secretariat@sample.example', SAMPLE_PASSWORD)
     const result = await client.importCompetitorsCsv('ignored-actor-id', '"Cruz, Mia",,Unknown Team')
-    expect(result.skipped).toEqual([{ line: 2, reason: 'Unknown team "Unknown Team".' }])
+    expect(result.skipped).toEqual([{ line: 1, reason: 'Unknown team "Unknown Team".' }])
     const rows = await client.getCompetitorRows('comp-sorsogon-2026')
     const [first, second] = [rows.find((r) => r.backNumber !== null), rows.find((r) => r.backNumber === null) ?? rows[1]]
     // The server's own message comes through to the screen

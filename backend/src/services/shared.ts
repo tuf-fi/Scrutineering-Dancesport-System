@@ -340,6 +340,16 @@ export function roundAdjudicatorIds(ctx: Ctx, round: { id?: string; eventId: str
   return set.length > 0 ? set : panelAdjudicatorIds(ctx, round.eventId)
 }
 
+// Who marks a round and whose marks count: the flag frozen when it started, otherwise the live one.
+// An adjudicator who does not count still marks and submits, but never shows in a result.
+export function countedAdjudicatorIds(ctx: Ctx, round: { id?: string; eventId: string; type: string }): string[] {
+  const ids = roundAdjudicatorIds(ctx, round)
+  const frozen = round.id ? frozenOf(ctx, round.id) : []
+  const live = new Map(ctx.db.select({ id: t.adjudicators.id, counted: t.adjudicators.counted }).from(t.adjudicators).all().map((a) => [a.id, a.counted]))
+  const flag = new Map(frozen.map((f) => [f.adjudicatorId, f.counted]))
+  return ids.filter((id) => flag.get(id) ?? live.get(id) ?? true)
+}
+
 // The letter and name each adjudicator had in this round. A letter given to someone else since, or an adjudicator
 // deleted since, does not change it.
 export function roundIdentities(ctx: Ctx, round: { id: string }): Map<string, { letter: string; name: string }> {
@@ -355,7 +365,7 @@ export function freezeRound(ctx: Ctx, round: { id: string; eventId: string; type
   const ids = roundAdjudicatorIds(ctx, { eventId: round.eventId, type: round.type })
   if (ids.length === 0) return
   const rows = ctx.db.select().from(t.adjudicators).where(inArray(t.adjudicators.id, ids)).all()
-  for (const a of rows) ctx.db.insert(t.roundAdjudicators).values({ roundId: round.id, adjudicatorId: a.id, letter: a.letter, name: a.name }).run()
+  for (const a of rows) ctx.db.insert(t.roundAdjudicators).values({ roundId: round.id, adjudicatorId: a.id, letter: a.letter, name: a.name, counted: a.counted }).run()
 }
 
 // The rounds on the floor, newest first. A competition can have several at once, each with its own adjudicators

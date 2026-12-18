@@ -24,6 +24,7 @@ import {
   type SkatingTable,
   type TieDecision,
   compareLetters,
+  Role,
 } from '@bis/shared'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { actor, fail, found, type Ctx } from '../core/context.ts'
@@ -54,6 +55,7 @@ import {
   fullFieldOf,
   removedFrom,
   roundAdjudicatorIds,
+  countedAdjudicatorIds,
   roundAdvanced,
   roundsOfEvent,
   saveHeats,
@@ -64,6 +66,12 @@ import {
 
 const marksOf = (ctx: Ctx, roundId: string): Mark[] =>
   ctx.db.select().from(t.marks).where(eq(t.marks.roundId, roundId)).all().map(toMark)
+
+// The marks that count: those of adjudicators who count in this round, which is all but the ones marking for experience
+const countedMarksOf = (ctx: Ctx, round: { id: string; eventId: string; type: string }): Mark[] => {
+  const counted = new Set(countedAdjudicatorIds(ctx, round))
+  return marksOf(ctx, round.id).filter((m) => counted.has(m.adjudicatorId))
+}
 
 const peopleOf = (ctx: Ctx, ids: string[]) =>
   new Map(
@@ -80,10 +88,17 @@ function staffName(ctx: Ctx, id: string | null): string | null {
 }
 
 // Marks an approved round published, records it and tells the screens
+// Tells the roles whose turn it is next, so the next step does not wait for someone to look
+function tell(ctx: Ctx, roundRow: { eventId: string; type: string }, roles: Role[], title: string, detail: string, link: string) {
+  const event = getEventRow(ctx, roundRow.eventId)
+  ctx.defer(() => ctx.hub.alert(roles, { title, detail: `E${event.number} · ${roundRow.type.replace(/_/g, ' ')}${detail ? ` · ${detail}` : ''}`, link }))
+}
+
 function publishApproved(ctx: Ctx, round: typeof t.rounds.$inferSelect) {
   const event = getEventRow(ctx, round.eventId)
   ctx.db.update(t.rounds).set({ status: 'published', publishedAt: now() }).where(eq(t.rounds.id, round.id)).run()
   record(ctx.db, actor(ctx).id, 'Published round', `Event ${event.number}, ${round.type}`, { before: { status: 'approved' }, after: { status: 'published' } })
+  tell(ctx, round, [Role.Secretariat, Role.Compere, Role.Scrutineer], 'Results published', 'now public on the website', '/scrutineer/results')
   // A published final counts towards the standings, whatever was stored when it was approved
   if (round.recallNumber === null) recomputeEventPoints(ctx, event.id)
   ctx.defer(() => {
@@ -120,7 +135,7 @@ export function callbackFor(ctx: Ctx, round: typeof t.rounds.$inferSelect, recal
   const full = fullFieldOf(ctx, round)
   const dances = dancesIn(roundMarks)
   const whole = (id: string) => dances.every((dance) => roundMarks.filter((m) => m.adjudicatorId === id && m.dance === dance).length === recall)
-  const counted = roundAdjudicatorIds(ctx, round).filter((id) => roundMarks.some((m) => m.adjudicatorId === id) && whole(id))
+  const counted = countedAdjudicatorIds(ctx, round).filter((id) => roundMarks.some((m) => m.adjudicatorId === id) && whole(id))
   const tallied = tallyCallback({
     competitorIds: full,
     adjudicatorIds: counted,
@@ -144,7 +159,7 @@ function recallTable(ctx: Ctx, roundId: string): RecallTable {
   if (round.recallNumber === null) return fail('A final is placed, not recalled.', 409)
   const recall = round.recallNumber
   const { result, field, counted } = callbackFor(ctx, round, recall)
-  const panel = roundAdjudicatorIds(ctx, round)
+  const panel = countedAdjudicatorIds(ctx, round)
   const submitted = new Set(counted)
   const numbers = backNumbers(ctx, competitionIdOf(ctx, round.eventId), field)
   const people = peopleOf(ctx, field)
@@ -217,13 +232,16 @@ function withoutRemoved(ctx: Ctx, eventId: string, rows: SkatingRow[]): SkatingR
 
 function skatingTable(ctx: Ctx, roundId: string): SkatingTable {
   const round = getRoundRow(ctx, roundId)
-  const panel = roundAdjudicatorIds(ctx, round)
-  const roundMarks = marksOf(ctx, roundId)
+  const fullPanel = roundAdjudicatorIds(ctx, round)
+  const panel = countedAdjudicatorIds(ctx, round)
+  const everyMark = marksOf(ctx, roundId)
+  const roundMarks = countedMarksOf(ctx, round)
   const isPlacing = roundMarks.some((m) => m.kind === 'placing') || round.recallNumber === null
   const who = roundIdentities(ctx, round)
   const adjudicatorList = panel.map((id) => ({ id, letter: who.get(id)?.letter ?? '?' }))
   const markedBy = new Set(roundMarks.map((m) => m.adjudicatorId))
-  const complete = panel.length > 0 && panel.every((id) => markedBy.has(id))
+  const submittedBy = new Set(everyMark.map((m) => m.adjudicatorId))
+  const complete = fullPanel.length > 0 && fullPanel.every((id) => submittedBy.has(id))
   const ids = [...new Set(roundMarks.map((m) => m.competitorId)), ...fieldOf(ctx, round)]
   const numbers = backNumbers(ctx, competitionIdOf(ctx, round.eventId), ids)
   const people = peopleOf(ctx, ids)
@@ -329,6 +347,7 @@ export const scrutiny = {
     ctx.db.delete(t.tieDecisions).where(eq(t.tieDecisions.roundId, roundId)).run()
     ctx.db.insert(t.tieDecisions).values({ roundId, choice, proposedBy: user.id, proposedAt: now() }).run()
     record(ctx.db, user.id, 'Proposed tie decision', roundId, { before: previous, after: { choice } })
+    tell(ctx, round, [Role.Chairperson], 'Tie decision to confirm', 'the scrutineer proposed how to settle the tie', '/scrutineer/recall')
   },
 
   confirmTieDecision(ctx: Ctx, roundId: string): void {
@@ -338,6 +357,7 @@ export const scrutiny = {
     const user = actor(ctx)
     ctx.db.update(t.tieDecisions).set({ confirmedBy: user.id, confirmedAt: now() }).where(eq(t.tieDecisions.roundId, roundId)).run()
     record(ctx.db, user.id, 'Confirmed tie decision', roundId, { after: { choice: decision.choice } })
+    tell(ctx, round, [Role.Scrutineer], 'Tie decision confirmed', 'the round can go to the chairperson', '/scrutineer/recall')
   },
 
 // Ties in a final that the Skating System leaves shared, and what has been decided about them
@@ -376,6 +396,7 @@ export const scrutiny = {
     ctx.db.delete(t.finalTieDecisions).where(eq(t.finalTieDecisions.roundId, roundId)).run()
     ctx.db.insert(t.finalTieDecisions).values({ roundId, mode, order: mode === 'order' ? list : [], proposedBy: user.id, proposedAt: now() }).run()
     record(ctx.db, user.id, 'Proposed final tie decision', roundId, { before: previous, after: { mode, order: mode === 'order' ? list : [] } })
+    tell(ctx, round, [Role.Chairperson], 'Tie decision to confirm', 'the scrutineer proposed how to settle the tie', '/scrutineer/results')
   },
 
   confirmFinalTie(ctx: Ctx, roundId: string): void {
@@ -385,6 +406,7 @@ export const scrutiny = {
     const user = actor(ctx)
     ctx.db.update(t.finalTieDecisions).set({ confirmedBy: user.id, confirmedAt: now() }).where(eq(t.finalTieDecisions.roundId, roundId)).run()
     record(ctx.db, user.id, 'Confirmed final tie decision', roundId, { after: { mode: decision.mode, order: decision.order } })
+    tell(ctx, round, [Role.Scrutineer], 'Tie decision confirmed', 'the final can go to the chairperson', '/scrutineer/results')
   },
 
   // The scrutineer hands the round to the chairperson; only the chairperson can approve it
@@ -402,6 +424,7 @@ export const scrutiny = {
     }
     ctx.db.update(t.rounds).set({ approvalRequestedAt: now(), approvalRequestedBy: user.id }).where(eq(t.rounds.id, roundId)).run()
     record(ctx.db, user.id, 'Sent round to the chairperson', `Event ${event.number}, ${round.type}`)
+    tell(ctx, round, [Role.Chairperson], 'Round waiting for approval', 'sent by the scrutineer', round.recallNumber === null ? '/scrutineer/results' : '/scrutineer/recall')
     ctx.defer(() => ctx.hub.floor(null))
   },
 
@@ -457,6 +480,8 @@ export const scrutiny = {
     ctx.db.update(t.rounds).set({ status: 'approved', onFloorAt: null }).where(eq(t.rounds.id, roundId)).run()
     record(ctx.db, user.id, 'Approved round', `Event ${event.number}, ${round.type}`, { before: { status: round.status }, after: { status: 'approved' } })
     keepOfficials(ctx.db, roundId, user.id)
+    if (round.recallNumber === null) tell(ctx, round, [Role.Admin, Role.Scrutineer], 'Final approved, ready to publish', 'the admin publishes it on Results', '/admin/results')
+    else tell(ctx, round, [Role.Scrutineer, Role.Compere], 'Round approved', 'the couples who go through are set, the next round can start', '/scrutineer/live')
     ctx.defer(() => {
       ctx.hub.floor(null)
       ctx.hub.submissions(roundId, submissionSnapshot(ctx, roundId))
@@ -542,12 +567,12 @@ function eventReport(ctx: Ctx, eventId: string): EventReport {
   const roundInputs = counted.map((round) => {
     const decided = roundAdvanced(round.status)
     const isFinal = decided && round.recallNumber === null
-    const marks = decided ? marksOf(ctx, round.id) : []
+    const marks = decided ? countedMarksOf(ctx, round) : []
     const markedBy = new Set(marks.map((m) => m.adjudicatorId))
     return {
       type: round.type,
       isFinal,
-      adjudicators: roundAdjudicatorIds(ctx, round)
+      adjudicators: countedAdjudicatorIds(ctx, round)
         .filter((id) => markedBy.has(id))
         .map((id) => ({ id, letter: identities.get(round.id)?.get(id)?.letter ?? '?' }))
         .sort((a, b) => compareLetters(a.letter, b.letter)),
@@ -605,8 +630,8 @@ function finalDecisionOf(ctx: Ctx, roundId: string) {
 
 // The final's places by the Skating System, before any tie decision
 function finalOf(ctx: Ctx, round: typeof t.rounds.$inferSelect) {
-  const panel = roundAdjudicatorIds(ctx, round)
-  const placings = marksOf(ctx, round.id).filter((m) => m.kind === 'placing')
+  const panel = countedAdjudicatorIds(ctx, round)
+  const placings = countedMarksOf(ctx, round).filter((m) => m.kind === 'placing')
   return placeFinal({
     competitorIds: [...new Set(placings.map((m) => m.competitorId))],
     adjudicatorIds: panel,
@@ -677,7 +702,7 @@ export function computePlaces(ctx: Ctx, round: typeof t.rounds.$inferSelect, exc
     .map((r) => {
       const next = sequence.find((n) => n.position === r.position + 1)
       const xCounts: Record<string, number> = {}
-      for (const m of marksOf(ctx, r.id)) xCounts[m.competitorId] = (xCounts[m.competitorId] ?? 0) + 1
+      for (const m of countedMarksOf(ctx, r)) xCounts[m.competitorId] = (xCounts[m.competitorId] ?? 0) + 1
       return {
         roundType: r.type,
         competitorIds: kept(fieldOf(ctx, r)),
@@ -831,12 +856,12 @@ function announcements(ctx: Ctx): Announcement[] {
 function eventAdjudicators(ctx: Ctx, eventId: string, published: { id: string; eventId: string; type: string }[], identities: Map<string, Map<string, { letter: string; name: string }>>) {
   const found = new Map<string, { letter: string; name: string }>()
   if (published.length === 0) {
-    const live = new Map(ctx.db.select().from(t.adjudicators).all().map((a) => [a.id, { letter: a.letter, name: a.name }]))
+    const live = new Map(ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.counted, true)).all().map((a) => [a.id, { letter: a.letter, name: a.name }]))
     for (const id of panelAdjudicatorIds(ctx, eventId)) if (live.has(id)) found.set(id, live.get(id)!)
   }
   for (const round of published) {
     const who = identities.get(round.id) ?? roundIdentities(ctx, round)
-    for (const id of roundAdjudicatorIds(ctx, round)) if (who.has(id) && !found.has(id)) found.set(id, who.get(id)!)
+    for (const id of countedAdjudicatorIds(ctx, round)) if (who.has(id) && !found.has(id)) found.set(id, who.get(id)!)
   }
   return [...found.values()].sort((a, b) => compareLetters(a.letter, b.letter) || a.name.localeCompare(b.name))
 }

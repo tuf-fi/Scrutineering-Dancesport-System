@@ -13,12 +13,13 @@ function AdjudicatorForm({
 }: {
   adjudicator: Adjudicator | null
   freeLetters: string[]
-  onSubmit: (values: { name: string; letter: string; photo: string }) => void
+  onSubmit: (values: { name: string; letter: string; photo: string; counted: boolean }) => void
 }) {
   const [name, setName] = useState(adjudicator?.name ?? '')
   const [photo, setPhoto] = useState(adjudicator?.photo ?? '')
   const [photoError, setPhotoError] = useState<string | undefined>()
   const [picked, setPicked] = useState(adjudicator?.letter ?? '')
+  const [counted, setCounted] = useState(adjudicator?.counted !== false)
   const [error, setError] = useState<string | undefined>()
   const letters = adjudicator ? [...freeLetters, adjudicator.letter].sort(compareLetters) : freeLetters
   // The letter shown is always one that is open to them right now, even if the list changed while the form was open
@@ -30,7 +31,7 @@ function AdjudicatorForm({
     setError(undefined)
     if (!photo) return setPhotoError('Add a photo.')
     setPhotoError(undefined)
-    onSubmit({ name, letter, photo })
+    onSubmit({ name, letter, photo, counted })
   }
 
   return (
@@ -44,6 +45,13 @@ function AdjudicatorForm({
           </option>
         ))}
       </Select>
+      <label className="flex cursor-pointer items-start gap-3 text-small text-neutral-900">
+        <input type="checkbox" checked={counted} onChange={(e) => setCounted(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-neutral-900" />
+        <span className="flex flex-col gap-0.5">
+          Marks count in the results
+          <span className="text-neutral-600">Turn off for an adjudicator who marks for experience. They still mark, but their marks are left out of the results everywhere.</span>
+        </span>
+      </label>
     </form>
   )
 }
@@ -71,7 +79,7 @@ export function AdjudicatorDialog({
     onClose()
   }
 
-  function submit(values: { name: string; letter: string; photo: string }) {
+  function submit(values: { name: string; letter: string; photo: string; counted: boolean }) {
     setFailure(null)
     if (adjudicator) {
       update.mutate(
@@ -100,7 +108,7 @@ export function AdjudicatorDialog({
       open={open}
       onClose={close}
       title={editing ? 'Edit adjudicator' : 'Add an adjudicator'}
-      description={editing ? 'Change the name, photo or letter.' : 'Pick the letter they will mark under.'}
+      description={editing ? 'Change the name, photo, letter or whether their marks count.' : 'Pick the letter they will mark under.'}
       actions={
         <>
           <Button variant="ghost" onClick={close}>

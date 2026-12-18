@@ -21,7 +21,8 @@ export interface Comparison {
 export function compareResults(sqlite: Sqlite, competitionId: string, csv: string): Comparison {
   const paper = new Map<string, number>()
   const unreadable: string[] = []
-  const lines = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  // Lines starting with # (or "#, when a spreadsheet quoted the note) are notes
+  const lines = csv.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^"?#/.test(l))
   for (const [i, line] of lines.entries()) {
     const cells = line.split(',').map((c) => c.trim())
     if (i === 0 && /[a-z]/i.test(cells[0] ?? '')) continue

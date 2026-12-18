@@ -1,5 +1,5 @@
 import type { Competition } from '@bis/shared'
-import { ListOrdered, Pencil, Trash2 } from 'lucide-react'
+import { ListOrdered, Pencil, QrCode as QrCodeIcon, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   Button,
@@ -12,6 +12,7 @@ import {
   Toolbar,
   ToolbarActions,
 } from '../../components/ui/index.ts'
+import { PublicPageQr } from '../../components/PublicPageQr.tsx'
 import { BulkDeleteDialog, type BulkTarget } from '../../components/BulkDeleteDialog.tsx'
 import { DeleteDialog } from '../../components/DeleteDialog.tsx'
 import { useCompetitions, useDeleteCompetition, useEvents } from '../../hooks/index.ts'
@@ -78,7 +79,10 @@ export function CompetitionsPage() {
         paginationLabel="Competitions pagination"
         detailTitle={(c) => c.name}
         bulk={{ noun: 'competition', actions: [{ label: 'Delete', icon: Trash2, tone: 'danger', run: (picked, done) => setBulkDelete({ rows: picked.map((c) => ({ id: c.id, label: c.name })), done }) }] }}
-        detailSections={(c) => [{ id: 'events', label: 'Events', icon: ListOrdered, content: <CompetitionEvents competitionId={c.id} /> }]}
+        detailSections={(c) => [
+          { id: 'events', label: 'Events', icon: ListOrdered, content: <CompetitionEvents competitionId={c.id} /> },
+          { id: 'qr', label: 'Live QR', icon: QrCodeIcon, content: <PublicPageQr path={`/live/${c.id}`} name={c.name} what="live program" /> },
+        ]}
         empty={
           needle || year !== 'all'
             ? { title: 'No competitions match', description: 'Try a different year, name, venue or organizer.' }

@@ -295,7 +295,7 @@ export const admin = {
     return { tempPassword }
   },
 
-  createAdjudicator(ctx: Ctx, input: { name: string; letter: string; photo: string }): Adjudicator {
+  createAdjudicator(ctx: Ctx, input: { name: string; letter: string; photo: string; counted?: boolean }): Adjudicator {
     const letter = clean(input?.letter).toUpperCase()
     const name = clean(input?.name)
     if (!name) return fail('Enter a name.')
@@ -304,13 +304,14 @@ export const admin = {
     if (ctx.db.select().from(t.adjudicators).where(and(eq(t.adjudicators.letter, letter), isNull(t.adjudicators.retiredAt))).get()) {
       return fail(`Letter ${letter} is already taken.`, 409)
     }
-    const row = { id: newId(), name, letter, photo, retired: false }
-    ctx.db.insert(t.adjudicators).values({ id: row.id, name, letter, photo }).run()
-    record(ctx.db, actor(ctx).id, 'Added adjudicator', `${letter} ${name}`)
+    const counted = input?.counted !== false
+    const row = { id: newId(), name, letter, photo, counted, retired: false }
+    ctx.db.insert(t.adjudicators).values({ id: row.id, name, letter, photo, counted }).run()
+    record(ctx.db, actor(ctx).id, 'Added adjudicator', `${letter} ${name}${counted ? '' : ' (not counted)'}`)
     return row
   },
 
-  updateAdjudicator(ctx: Ctx, id: string, input: { name: string; letter?: string; photo?: string }): Adjudicator {
+  updateAdjudicator(ctx: Ctx, id: string, input: { name: string; letter?: string; photo?: string; counted?: boolean }): Adjudicator {
     const adjudicator = found(ctx.db.select().from(t.adjudicators).where(eq(t.adjudicators.id, id)).get(), 'Adjudicator')
     const name = clean(input?.name)
     if (!name) return fail('Enter a name.')
@@ -325,9 +326,11 @@ export const admin = {
         return fail(`Letter ${letter} is already taken.`, 409)
       }
     }
-    ctx.db.update(t.adjudicators).set({ name, letter, photo }).where(eq(t.adjudicators.id, id)).run()
-    record(ctx.db, actor(ctx).id, 'Edited adjudicator', `${letter} ${name}`, { before: { name: adjudicator.name, letter: adjudicator.letter }, after: { name, letter } })
-    return { id, name, letter, photo, retired: false }
+    // Rounds already started keep whether this adjudicator counted, as they keep the letter
+    const counted = input?.counted === undefined ? adjudicator.counted : input.counted !== false
+    ctx.db.update(t.adjudicators).set({ name, letter, photo, counted }).where(eq(t.adjudicators.id, id)).run()
+    record(ctx.db, actor(ctx).id, 'Edited adjudicator', `${letter} ${name}`, { before: { name: adjudicator.name, letter: adjudicator.letter, counted: adjudicator.counted }, after: { name, letter, counted } })
+    return { id, name, letter, photo, counted, retired: false }
   },
 
   deleteAdjudicator(ctx: Ctx, id: string, cascade?: boolean): { id: string } {

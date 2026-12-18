@@ -1,10 +1,10 @@
-import { PAST_COLUMNS, PAST_HELP, PAST_SHEETS, type PastImportReport, type PastIssue, type PastWorkbook } from '@bis/shared'
+import { PAST_COLUMNS, PAST_HELP, PAST_SHEETS, pastMarker, type PastImportReport, type PastIssue, type PastWorkbook } from '@bis/shared'
 import { Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Button, PageHeader, Table, toast, type Column } from '../../components/ui/index.ts'
 import { useImportPastCompetition } from '../../hooks/index.ts'
 import { coverPhoto } from '../../lib/image.ts'
-import { pastTemplate, readPastWorkbook } from '../../lib/pastWorkbook.ts'
+import { pastTemplate, readPastCsv } from '../../lib/pastCsv.ts'
 
 const COUNT_LABEL: Array<[keyof PastImportReport['counts'], string]> = [
   ['events', 'Events'],
@@ -25,11 +25,11 @@ const issueColumns: Column<PastIssue>[] = [
 
 const issueKey = (i: PastIssue) => `${i.sheet}:${i.row}:${i.message}`
 
-async function downloadTemplate() {
-  const url = URL.createObjectURL(await pastTemplate())
+function downloadTemplate() {
+  const url = URL.createObjectURL(pastTemplate())
   const link = document.createElement('a')
   link.href = url
-  link.download = 'past-competition-template.xlsx'
+  link.download = 'past-competition.csv'
   link.click()
   URL.revokeObjectURL(url)
 }
@@ -56,19 +56,19 @@ export function PastImportPage() {
     setReport(null)
     setFailure(null)
     try {
-      const read = await readPastWorkbook(file)
+      const read = readPastCsv(await file.text())
       setFileName(file.name)
       setSheets(read)
       check(read, image)
-    } catch {
+    } catch (e) {
       setSheets(null)
       setFileName('')
-      setFailure('That file could not be read. Use the Excel template (.xlsx).')
+      setFailure(e instanceof Error ? e.message : 'That file could not be read.')
     }
+    if (filePicker.current) filePicker.current.value = ''
   }
 
   function removeFile() {
-    if (filePicker.current) filePicker.current.value = ''
     setFileName('')
     setSheets(null)
     setReport(null)
@@ -109,7 +109,7 @@ export function PastImportPage() {
         title="Past competition"
         description="Add a competition that was run before the system, with its marks, results and ranking points, so its records show here like any other."
         actions={
-          <Button onClick={() => void downloadTemplate()}>
+          <Button onClick={downloadTemplate}>
             Download template
           </Button>
         }
@@ -117,9 +117,9 @@ export function PastImportPage() {
 
       <section aria-label="Upload" className="flex flex-col gap-4 border-t border-neutral-200 pt-4">
         <div className="flex flex-wrap items-center gap-3">
-          <input ref={filePicker} type="file" accept=".xlsx" aria-label="Workbook" className="sr-only" onChange={(e) => void chooseFile(e.target.files?.[0])} />
+          <input ref={filePicker} type="file" accept=".csv,text/csv" aria-label="CSV file" className="sr-only" onChange={(e) => void chooseFile(e.target.files?.[0])} />
           <Button variant="secondary" onClick={() => filePicker.current?.click()}>
-            {sheets ? 'Import another record' : 'Import previous record'}
+            {sheets ? 'Choose another file' : 'Choose the CSV file'}
           </Button>
           {fileName && <span className="min-w-0 truncate text-small text-neutral-600">{fileName}</span>}
           {sheets && (
@@ -136,7 +136,7 @@ export function PastImportPage() {
           </Button>
           {image ? <img src={image} alt="" className="h-12 w-10 rounded-sm object-cover" /> : <span className="text-small text-neutral-500">Every competition has a photo on its card.</span>}
         </div>
-        {checking && <p className="text-small text-neutral-600">Checking the workbook…</p>}
+        {checking && <p className="text-small text-neutral-600">Checking the file…</p>}
         {failure && (
           <p role="alert" className="text-small text-danger">
             {failure}
@@ -187,12 +187,12 @@ export function PastImportPage() {
         </section>
       )}
 
-      <section aria-label="What the workbook holds" className="flex flex-col gap-3 border-t border-neutral-200 pt-4">
-        <h2 className="text-small font-semibold text-neutral-900">What the workbook holds</h2>
+      <section aria-label="What the file holds" className="flex flex-col gap-3 border-t border-neutral-200 pt-4">
+        <h2 className="text-small font-semibold text-neutral-900">What the CSV holds</h2>
         <dl className="grid gap-x-6 gap-y-3 text-small sm:grid-cols-[10rem_1fr]">
           {PAST_SHEETS.map((name) => (
             <div key={name} className="contents">
-              <dt className="font-medium text-neutral-900">{name}</dt>
+              <dt className="font-mono font-medium text-neutral-900">{pastMarker(name)}</dt>
               <dd className="flex flex-col gap-0.5 text-neutral-600">
                 <span>{PAST_HELP[name]}</span>
                 <span className="font-mono text-neutral-500">{PAST_COLUMNS[name].join(', ')}</span>

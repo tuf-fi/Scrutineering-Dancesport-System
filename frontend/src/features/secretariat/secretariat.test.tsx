@@ -480,6 +480,19 @@ describe('program', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Give it a name')
   })
 
+  it('opens a QR code that leads to the public program', async () => {
+    renderApp('/secretariat/program', Role.Secretariat)
+    await userEvent.click(await screen.findByRole('button', { name: 'Generate QR' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Program QR code' })
+    expect(await within(dialog).findByRole('img', { name: /^QR code for the program of / })).toBeInTheDocument()
+    expect(within(dialog).getByText(/\/competitions\/[^/]+\/program$/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Print' }))
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/^\/print\/program-qr\/.+/), '_blank')
+    open.mockRestore()
+  })
+
   it('rotates the adjudicators of the rounds, and sets one round by hand', async () => {
     renderApp('/secretariat/program', Role.Secretariat)
     await userEvent.click(await screen.findByRole('button', { name: 'Rotate adjudicators' }))

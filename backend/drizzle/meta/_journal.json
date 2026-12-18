@@ -547,6 +547,13 @@
       "when": 1797470401856,
       "tag": "0077_competition_compere_dj",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797552265645,
+      "tag": "0078_adjudicator_counted",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,11 @@ import { useOutbox } from '../stores/outbox.ts'
 // Many changes can arrive at once (ten phones submitting); refetch once they settle
 const SETTLE_MS = 300
 
+// Spectators, athletes, coaches and teams are many and sit on one venue network. A random wait spreads their refetches,
+// so a change does not land as one wave that makes the staff and adjudicator screens wait.
+const SPREAD_MS = 5000
+const spreads = (role: Role | null) => role === null || role === Role.Public || role === Role.Athlete || role === Role.Coach || role === Role.Team
+
 // Keeps the screens in step with the server: connects the socket, refetches when something changes,
 // reports whether the server can be reached, and sends the phone's heartbeat
 export function useRealtime() {
@@ -38,7 +43,7 @@ export function useRealtime() {
       onDisconnect: () => setOnline(false),
       onChange: () => {
         clearTimeout(timer)
-        timer = setTimeout(() => void queryClient.invalidateQueries(), SETTLE_MS)
+        timer = setTimeout(() => void queryClient.invalidateQueries(), SETTLE_MS + (spreads(role) ? Math.random() * SPREAD_MS : 0))
       },
     })
     return () => {

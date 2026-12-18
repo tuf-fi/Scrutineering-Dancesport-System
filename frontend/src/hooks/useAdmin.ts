@@ -70,7 +70,7 @@ export const useDeleteStaff = () =>
 
 export const useUpdateAdjudicator = () =>
   useWrite(
-    (v: { id: string; name: string; letter?: string; photo?: string }) => api.updateAdjudicator(actor(), v.id, { name: v.name, letter: v.letter, photo: v.photo }),
+    (v: { id: string; name: string; letter?: string; photo?: string; counted?: boolean }) => api.updateAdjudicator(actor(), v.id, { name: v.name, letter: v.letter, photo: v.photo, counted: v.counted }),
     () => [['adjudicators']],
   )
 
@@ -85,7 +85,7 @@ export const useResetStaffPassword = () =>
 
 export const useCreateAdjudicator = () =>
   useWrite(
-    (v: { name: string; letter: string; photo: string }) => api.createAdjudicator(actor(), v),
+    (v: { name: string; letter: string; photo: string; counted?: boolean }) => api.createAdjudicator(actor(), v),
     () => [['adjudicators']],
   )
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CompetitionSelect } from "../../components/CompetitionSelect.tsx";
 import { HeatSplit } from '../../components/HeatSplit.tsx';
 import { ProgramStatusBadge } from "../../components/ProgramStatusBadge.tsx";
+import { PublicPageQr } from "../../components/PublicPageQr.tsx";
 import {
   Button,
   ButtonLink,
@@ -85,6 +86,7 @@ export function ProgramPage() {
   const remove = useRemoveProgramSlot(competitionId ?? "");
   const removeAll = useRemoveProgram(competitionId ?? "");
   const [removingAll, setRemovingAll] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const setPosted = useSetProgramPosted(competitionId ?? "");
   // The line being edited, or 'new' while adding a break
@@ -155,28 +157,34 @@ export function ProgramPage() {
         />
         <ToolbarActions>
           {!finished && (
-          <Button
-            variant="secondary"
-            disabled={!competitionId || generate.isPending}
-            onClick={() =>
-              rows.length > 0
-                ? setAdding(true)
-                : generate.mutate(undefined, {
-                    ...fail,
-                    onSuccess: (result) => {
-                      if (result.rows.length > 0) toast.success("Program generated from the events");
-                      else toast.error("Nothing to add: no event has any entries yet.");
-                    },
-                  })
-            }
-          >
-            {generate.isPending
-              ? "Generating…"
-              : rows.length
-                ? "Add new events"
-                : "Generate"}
-          </Button>
+            <Button
+              variant="secondary"
+              disabled={!competitionId || generate.isPending}
+              onClick={() =>
+                rows.length > 0
+                  ? setAdding(true)
+                  : generate.mutate(undefined, {
+                      ...fail,
+                      onSuccess: (result) => {
+                        if (result.rows.length > 0) toast.success("Program generated from the events");
+                        else toast.error("Nothing to add: no event has any entries yet.");
+                      },
+                    })
+              }
+            >
+              {generate.isPending
+                ? "Generating…"
+                : rows.length
+                  ? "Add new events"
+                  : "Generate"}
+            </Button>
           )}
+          {!finished && (
+            <Button variant="secondary" disabled={!competitionId} onClick={() => setEditing("new")}>
+              Add break
+            </Button>
+          )}
+          {!finished && competitionId && rows.length > 0 && <AddRedanceButton competitionId={competitionId} />}
           {!finished && competitionId &&
             rows.some((r) => r.kind === ProgramKind.Round) && (
               <Button
@@ -186,15 +194,6 @@ export function ProgramPage() {
                 Rotate adjudicators
               </Button>
             )}
-          {competitionId && rows.length > 0 && (
-            <ButtonLink
-              variant="secondary"
-              to={programPrintPath(competitionId, "", "all")}
-              target="_blank"
-            >
-              Print
-            </ButtonLink>
-          )}
           {!finished && competitionId && rows.length > 0 && (
             <Button
               variant="secondary"
@@ -215,10 +214,18 @@ export function ProgramPage() {
               Remove program
             </Button>
           )}
-          {!finished && competitionId && rows.length > 0 && <AddRedanceButton competitionId={competitionId} />}
-          {!finished && (
-            <Button disabled={!competitionId} onClick={() => setEditing("new")}>
-              Add break
+          {competitionId && rows.length > 0 && (
+            <ButtonLink
+              variant="secondary"
+              to={programPrintPath(competitionId, "", "all")}
+              target="_blank"
+            >
+              Print
+            </ButtonLink>
+          )}
+          {competitionId && rows.length > 0 && (
+            <Button onClick={() => setQrOpen(true)}>
+              Generate QR
             </Button>
           )}
         </ToolbarActions>
@@ -433,6 +440,23 @@ export function ProgramPage() {
           competitionId={competitionId}
           onClose={() => setRotating(0)}
         />
+      )}
+
+      {competitionId && (
+        <Dialog
+          open={qrOpen}
+          onClose={() => setQrOpen(false)}
+          title="Program QR code"
+          description={
+            program.data?.posted === false
+              ? "Scanning it opens the public program. The public sees the lines only once the program is posted."
+              : "Scanning it opens the public program of this competition."
+          }
+        >
+          <div className="px-6 pb-6">
+            <PublicPageQr path={`/competitions/${competitionId}/program`} name={list.find((c) => c.id === competitionId)?.name ?? ""} what="program" stacked printPath={`/print/program-qr/${competitionId}`} />
+          </div>
+        </Dialog>
       )}
 
       {competitionId && <AddEventsDialog open={adding} competitionId={competitionId} onClose={() => setAdding(false)} />}

@@ -55,7 +55,7 @@ export function PrintLayout() {
   }
 
   return (
-    <div className="min-h-dvh bg-neutral-100 print:min-h-0 print:bg-white">
+    <div className="flow-root min-h-dvh bg-neutral-100 print:min-h-0 print:bg-white">
       <div className="print:hidden sticky top-0 z-10 flex items-center justify-end border-b border-neutral-200 bg-white px-4 py-2.5 sm:px-8">
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" disabled={saving} onClick={() => void save()}>

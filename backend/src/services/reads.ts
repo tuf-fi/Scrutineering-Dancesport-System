@@ -79,11 +79,11 @@ export const reads = {
 
   getAdjudicators: (ctx: Ctx) =>
     ctx.db
-      .select()
+      .select({ a: t.adjudicators, added: sql<number>`rowid` })
       .from(t.adjudicators)
       .orderBy(...byLetter(t.adjudicators.letter))
       .all()
-      .map((a) => ({ id: a.id, name: a.name, letter: a.letter, photo: a.photo ?? null, retired: a.retiredAt !== null })),
+      .map(({ a, added }) => ({ id: a.id, name: a.name, letter: a.letter, photo: a.photo ?? null, counted: a.counted, added, retired: a.retiredAt !== null })),
 
   getAdjudicatorPins: (ctx: Ctx, competitionId: string) =>
     ctx.db.select().from(t.adjudicatorPins).where(eq(t.adjudicatorPins.competitionId, competitionId)).all().map(toPin),
@@ -277,7 +277,7 @@ export const reads = {
   // The latest 500 entries, or the latest 500 of one account, so a quiet account's activity is never pushed out by others
   getAuditLog: (ctx: Ctx, actorId?: string) =>
     ctx.db
-      .select()
+      .select({ id: t.auditLog.id, actorId: t.auditLog.actorId, action: t.auditLog.action, target: t.auditLog.target, at: t.auditLog.at })
       .from(t.auditLog)
       .where(typeof actorId === 'string' && actorId ? eq(t.auditLog.actorId, actorId) : undefined)
       .orderBy(desc(t.auditLog.at))

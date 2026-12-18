@@ -10,11 +10,14 @@ export interface CompetitorCsvDetails {
 export interface CompetitorCsvRow {
   names: string[]
   teamName: string
+  // The line of the file it came from, so a skipped row is reported where the spreadsheet shows it
+  line?: number
   details?: CompetitorCsvDetails
 }
 
 // Reads CSV the way spreadsheets write it: quoted fields may hold commas, line breaks and "" for a quote
-export function parseCsv(text: string): string[][] {
+// Blank lines are dropped unless keepBlank is set, which keeps every line so rows stay numbered as the spreadsheet shows them
+export function parseCsv(text: string, keepBlank = false): string[][] {
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''
@@ -25,7 +28,7 @@ export function parseCsv(text: string): string[][] {
   }
   const endRow = () => {
     endCell()
-    if (row.some((c) => c !== '')) rows.push(row)
+    if (keepBlank || row.some((c) => c !== '')) rows.push(row)
     row = []
   }
 
@@ -57,11 +60,13 @@ export function parseCsv(text: string): string[][] {
 
 // Reads "Dancer, Partner, Team" lines; the partner is empty for a solo dancer. Further columns follow the entry form:
 // Province, Coach, then for the dancer and for the partner: Date of birth, Contact no.,
-// Email, Address.
+// Email, Address. Lines starting with # are notes and are skipped, like blank lines.
 export function parseCompetitorCsv(text: string): CompetitorCsvRow[] {
-  const rows = parseCsv(text)
-  if (rows[0]?.[0]?.toLowerCase().startsWith('dancer')) rows.shift()
-  return rows.map((cells) => {
+  const lines = parseCsv(text, true)
+    .map((cells, i) => ({ cells, line: i + 1 }))
+    .filter(({ cells }) => cells.some((c) => c !== '') && !cells[0]!.startsWith('#'))
+  if (lines[0]?.cells[0]?.toLowerCase().startsWith('dancer')) lines.shift()
+  return lines.map(({ cells, line }) => {
     const [first = '', second = '', team = '', province = '', coachName = ''] = cells
     const names = [first, second].filter(Boolean)
     const dancer = (from: number): DancerDetails => ({
@@ -70,7 +75,7 @@ export function parseCompetitorCsv(text: string): CompetitorCsvRow[] {
       email: cells[from + 2] ?? '',
       address: cells[from + 3] ?? '',
     })
-    const row: CompetitorCsvRow = { names, teamName: team }
+    const row: CompetitorCsvRow = { names, teamName: team, line }
     if (cells.slice(3).some((c) => c !== '')) {
       row.details = {
         province,
